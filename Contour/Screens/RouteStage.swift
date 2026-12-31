@@ -3,13 +3,15 @@ import MapKit
 import SwiftUI
 
 /// The page of an activity with a route: the map fills the screen, and the page lies over it.
-/// Pulling the page down uncovers the whole map, pulling it up brings it back.
+/// Pulling the page down uncovers the map, pulling it down once more leaves only its edge, and pulling it up brings it back.
+/// The uncovered map moves and zooms freely, out to the whole world.
 struct RouteStage<Page: View>: View {
     let run: Run
     @Binding var open: Bool
     @ViewBuilder let page: Page
     @AppStorage("picture") private var look = "standard"
     @State private var tilt = false
+    @State private var deep = false
     @State private var playing = false
     @State private var part: Double?
     @State private var pull: CGFloat = 0
@@ -18,14 +20,15 @@ struct RouteStage<Page: View>: View {
 
     var body: some View {
         GeometryReader { g in
-            let tall = g.size.height, low = tall - 113 * U, shift = open ? low - up + pull : 0
+            let tall = g.size.height, low = tall - (deep ? 40 : 113) * U, shift = open ? low - up + pull : 0
             ZStack(alignment: .topLeading) {
-                RouteMap(path: run.line, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? tall - low + 14 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
+                RouteMap(path: run.line, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
                 ScrollView {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: up)
                             .overlay(alignment: .bottomTrailing) { round(playing ? "g-pause" : "g-play", 60, 26).padding(.trailing, 16 * U).padding(.bottom, 16 * U).onTapGesture { playing.toggle() }.accessibilityElement(children: .ignore).accessibilityLabel(playing ? "Pause" : "Play the route").accessibilityAddTraits(.isButton) }
                             .contentShape(Rectangle()).onTapGesture { set(true) }
+                            .simultaneousGesture(MagnifyGesture().onChanged { _ in if !open { set(true) } })
                         page.frame(maxWidth: .infinity, minHeight: tall - up, alignment: .top).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous))
                             // more of the page's colour below its end, for when the finger pulls past it
                             .background(alignment: .bottom) { Color.page.frame(height: 500).offset(y: 480) }
@@ -40,7 +43,13 @@ struct RouteStage<Page: View>: View {
         }
         .ignoresSafeArea().sensoryFeedback(.impact(weight: .light), trigger: open)
     }
-    private func set(_ on: Bool) { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { open = on; pull = 0; if !on { tilt = false } } }
+    private func set(_ on: Bool) { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { open = on; pull = 0; deep = false; if !on { tilt = false } } }
+
+    private func settle(_ way: CGFloat) {
+        if !deep, way < -90 { return set(false) }
+        if deep, way < -320 * U { return set(false) }
+        withAnimation(.spring(duration: 0.38, bounce: 0.06)) { deep = deep ? way > -40 : way > 40; pull = 0 }
+    }
 
     /// What can be touched while the map is uncovered.
     private func over(_ tall: CGFloat, _ low: CGFloat) -> some View {
@@ -57,8 +66,8 @@ struct RouteStage<Page: View>: View {
                 Text(Units.distance(run.dist * part) + "  ·  " + Units.clock(run.sec * part)).font(.u(13.4, .semibold)).monospacedDigit().foregroundStyle(.white).pad(.horizontal, 14).frame(height: 36 * U).background(Color.page, in: Capsule()).offset(x: 16 * U, y: low - 64 * U)
             }
             Color.clear.frame(height: tall - low).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged { pull = min(0, $0.translation.height) }.onEnded { set($0.predictedEndTranslation.height > -90) })
-                .onTapGesture { set(false) }.accessibilityElement().accessibilityLabel("Show the activity").accessibilityAddTraits(.isButton).accessibilityAction { set(false) }
+                .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged { pull = min(deep ? 0 : 73 * U, $0.translation.height) }.onEnded { settle($0.predictedEndTranslation.height) })
+                .onTapGesture { if deep { settle(-100) } else { set(false) } }.accessibilityElement().accessibilityLabel("Show the activity").accessibilityAddTraits(.isButton).accessibilityAction { set(false) }
                 .offset(y: low)
         }
         .buttonStyle(Quiet())
