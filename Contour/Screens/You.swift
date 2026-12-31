@@ -46,13 +46,14 @@ struct YouView: View {
                 VStack(alignment: .leading, spacing: 0) { Text(log.shownName).font(.u(19.6, .bold)).frame(height: 26 * U); Text("\(log.runs.count.formatted()) activit\(log.runs.count == 1 ? "y" : "ies")").font(.u(14.6)).frame(height: 27 * U) }
             }
             .pad(.top, 4)
-            HStack(spacing: 8 * U) { Color.hot.mask { Icon("g-flame", 16) }.size(16); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
+            HStack(spacing: 8 * U) { Tinted("g-flame", 16, .hot); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
             HStack(spacing: 8 * U) { Text(Units.far(month.dist) + " this month"); Text("•").font(.u(9)); Text(Units.far(year.dist) + " this year") }.font(.u(14.6)).frame(height: 20 * U).pad(.top, 14.5)
             HStack(spacing: 12 * U) {
                 Button("Edit profile") { naming = true }.buttonStyle(Pill())
                 ShareLink(item: "\(log.shownName) on Contour\n\(log.streak) week streak\n\(Units.far(month.dist)) this month, \(Units.far(year.dist)) this year") { Text("Share profile") }.buttonStyle(Pill())
             }
             .pad(.top, 16)
+            Color.clear.frame(height: 8 * U)
         }
         .pad(.horizontal, 16).wide().background(Color.page)
     }
@@ -62,7 +63,7 @@ struct YouView: View {
             ForEach(Array([("Progress", "g-progress"), ("Activities", "g-waves"), ("Gallery", "g-grid"), ("More", "g-list")].enumerated()), id: \.offset) { i, x in
                 Button { withAnimation(.easeOut(duration: 0.2)) { part = i } } label: {
                     VStack(spacing: 3.8 * U) { Icon(x.1, 26).opacity(part == i ? 1 : 0.76); Text(x.0).font(.u(10.8, .semibold)).foregroundStyle(part == i ? .white : Color(hex: 0xC2C2BD)).frame(height: 14 * U) }
-                        .pad(.top, 17.8).frame(width: 81.8 * U, height: 63.4 * U, alignment: .top).overlay(alignment: .bottom) { if part == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }.tappable()
+                        .pad(.top, 9.8).frame(width: 81.8 * U, height: 55.4 * U, alignment: .top).overlay(alignment: .bottom) { if part == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }.tappable()
                 }
                 .buttonStyle(Quiet()).accessibilityAddTraits(part == i ? .isSelected : [])
             }
@@ -152,7 +153,7 @@ private struct ProgressPart: View {
         let part = s.weekRuns > 0 ? Double(w.count) / Double(s.weekRuns) : s.week > 0 ? far / s.week : 0
         return Tile {
             Heading("Goals")
-            ZStack { Circle().stroke(Color(hex: 0x3A3A38), lineWidth: 2.4 * U); Circle().trim(from: 0, to: min(1, part)).stroke(Color.good, style: StrokeStyle(lineWidth: 2.4 * U, lineCap: .round)).rotationEffect(.degrees(-90)); Icon("g-walk", 18) }.size(38).pad(.top, 19)
+            Ring(part: min(1, part), pieces: s.weekRuns > 1 && s.weekRuns < 9 ? s.weekRuns : 1).size(38).pad(.top, 19)
             Text("Weekly Goal").font(.u(14.6)).foregroundStyle(Color.soft).pad(.top, 13)
             Text(s.weekRuns > 0 ? "\(w.count)/\(s.weekRuns) runs" : s.week > 0 ? Units.far(far) + " of " + Units.far(s.week) : "Tap to set one").font(.u(10.8)).foregroundStyle(Color.dim).pad(.top, 5)
             Spacer(minLength: 0)
@@ -186,7 +187,7 @@ private struct ProgressPart: View {
                 VStack(alignment: .leading, spacing: 0) { Text(Date.now.formatted(.dateTime.month(.wide))).font(.u(26, .bold)); Text(Date.now.formatted(.dateTime.year())).font(.u(21.4)).foregroundStyle(Color(hex: 0xC4C4BF)) }
                 Spacer()
                 HStack(alignment: .bottom, spacing: 4 * U) { ForEach(0..<8, id: \.self) { i in Capsule().fill(i == 7 ? Color.hot : Color.hot.opacity(0.3)).frame(width: 4 * U, height: pt(max(4.0, 50.0 * secs[i] / top))) } }
-                    .pad(.trailing, 10).pad(.bottom, 14).size(112, 82).background { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.07), lineWidth: 1) }
+                    .pad(.trailing, 10).pad(.bottom, 14).size(112, 82).background { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.09), lineWidth: 1).background { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.05), lineWidth: 1).background(Color.page, in: RoundedRectangle(cornerRadius: 8 * U)).pad(.horizontal, 6).offset(y: 8 * U) }.background(Color.page) }
                     .frame(width: 112 * U, alignment: .trailing)
             }
             .pad(.top, 12)
@@ -201,9 +202,26 @@ private struct ProgressPart: View {
                 let d = Calendar.current.dateComponents([.day], from: Day.date(n.value), to: Calendar.current.startOfDay(for: .now)).day ?? 0
                 Source(icon: n.key == "Typed in" ? "g-pen" : "g-dev", title: n.key, text: d < 1 ? "Last used today" : d < 2 ? "Last used yesterday" : "Last used \(d) days ago", go: false)
             }
-            NavigationLink { DevicesView() } label: { Source(icon: "g-get", title: "Connect Apple Health", text: "Your watch’s workouts come in by themselves") }.buttonStyle(Quiet())
-            NavigationLink(value: Stop.claude) { Source(icon: "g-chat", title: "Connect to Claude", text: "Chat about your own activities and training") }.buttonStyle(Quiet())
+            NavigationLink { DevicesView() } label: { Source(icon: "g-link", title: "Connect Apple Health", text: "Your watch’s workouts come in by themselves") }.buttonStyle(Quiet())
+            NavigationLink(value: Stop.claude) { Source(icon: "g-blocks", title: "Connect to Claude", text: "Chat about your own activities and training") }.buttonStyle(Quiet())
             NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.6, .semibold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.wide(.trailing)
+        }
+    }
+}
+
+/// The weekly goal, one piece for every run.
+private struct Ring: View {
+    let part: Double, pieces: Int
+    var body: some View {
+        let gap = pieces > 1 ? 0.035 : 0, one = 1 / Double(pieces)
+        ZStack {
+            ForEach(0..<pieces, id: \.self) { i in
+                let a = Double(i) * one + gap / 2, b = Double(i + 1) * one - gap / 2, end = min(b, max(a, part))
+                Circle().trim(from: a, to: b).stroke(Color(hex: 0x3A3A38), lineWidth: 2.4 * U)
+                if end > a { Circle().trim(from: a, to: end).stroke(Color.good, lineWidth: 2.4 * U) }
+            }
+            .rotationEffect(.degrees(-90))
+            Icon("g-walk", 18)
         }
     }
 }
@@ -265,7 +283,7 @@ struct StreakTile: View {
         Tile {
             HStack(spacing: 6 * U) { Heading("Streak"); Spacer(); Text("This month").font(.u(11)).foregroundStyle(Color.dim); Go() }
             HStack(alignment: .top) {
-                VStack(spacing: 0) { Color.hot.mask { Icon("g-flame", 66) }.size(66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 8)
+                VStack(spacing: 0) { Tinted("g-flame", 64, .hot).size(66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 11)
                 Spacer()
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(10 * U), spacing: 8 * U), count: 7), spacing: 8 * U) {
                     ForEach(0..<(lead + n), id: \.self) { i in Circle().fill(i < lead ? .clear : days.contains(Day.text(Day.add(first, i - lead))) ? .white : Color(hex: 0x242422)).size(10) }

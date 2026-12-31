@@ -54,9 +54,9 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Button { making = .post } label: { Label("Post", systemImage: "text.below.photo") }
-                        Button { making = .photos } label: { Label("Photos", systemImage: "photo") }
-                        Button { making = .manual } label: { Label("Manual Activity", systemImage: "waveform.path.ecg.rectangle") }
+                        Button { making = .post } label: { Label { Text("Post") } icon: { Image(uiImage: Art.tab("g-post", 24)) } }
+                        Button { making = .photos } label: { Label { Text("Photos") } icon: { Image(uiImage: Art.tab("g-photo", 24)) } }
+                        Button { making = .manual } label: { Label { Text("Manual Activity") } icon: { Image(uiImage: Art.tab("g-manual", 24)) } }
                     } label: { BarIcon("g-plus", 30) }.accessibilityLabel("Add")
                 }
                 Gap(place: .topBarLeading)
@@ -140,7 +140,7 @@ private struct Streak: View {
             NavigationLink(value: Stop.progress("streak")) {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
-                        Color.hot.mask { Icon("g-flame", 43) }.size(43, 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
+                        Tinted("g-flame", 43, .hot).size(43, 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
                         Text(log.streak == 1 ? "Week" : "Weeks").font(.u(11, .semibold)).foregroundStyle(Color.hot).frame(height: 14 * U).pad(.top, 2)
                     }
                     .frame(width: 60 * U).offset(x: 26 * U, y: 62.5 * U)

@@ -120,8 +120,8 @@ extension Day {
     }
     static func nice(_ s: String) -> String { date(s).formatted(.dateTime.month(.abbreviated).day().year()) }
     /// Today at 1:38 PM, Yesterday at 8:20 AM, December 28, 2026 at 1:56 PM
-    static func when(_ day: String, _ time: String) -> String {
-        let d = date(day), c = Calendar.current, word = c.isDateInToday(d) ? "Today" : c.isDateInYesterday(d) ? "Yesterday" : d.formatted(.dateTime.month(.wide).day().year())
+    static func when(_ day: String, _ time: String, short: Bool = false) -> String {
+        let d = date(day), c = Calendar.current, word = c.isDateInToday(d) ? "Today" : c.isDateInYesterday(d) ? "Yesterday" : d.formatted(.dateTime.month(short ? .abbreviated : .wide).day().year())
         let p = time.split(separator: ":").compactMap { Int($0) }
         guard p.count >= 2, let t = c.date(bySettingHour: p[0], minute: p[1], second: 0, of: d) else { return word }
         return word + " at " + t.formatted(date: .omitted, time: .shortened)

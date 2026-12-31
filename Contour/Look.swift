@@ -102,6 +102,13 @@ struct Icon: View {
     var body: some View { Image(uiImage: Art.image(name)).resizable().scaledToFit().size(size).accessibilityHidden(true) }
 }
 
+/// An icon in one colour.
+struct Tinted: View {
+    let name: String, size: CGFloat, color: Color
+    init(_ name: String, _ size: CGFloat, _ color: Color) { self.name = name; self.size = size; self.color = color }
+    var body: some View { color.mask { Icon(name, size) }.size(size).accessibilityHidden(true) }
+}
+
 struct Face: View {
     let size: CGFloat
     @EnvironmentObject private var log: Log
@@ -142,11 +149,11 @@ struct Gap: ToolbarContent {
 
 struct Pill: ButtonStyle {
     enum Look { case fill, outline, hot, grey }
-    var look = Look.outline, height: CGFloat = 34, size: CGFloat = 12.8, wide = true
+    var look = Look.outline, height: CGFloat = 34, size: CGFloat = 12.8, wide = true, side: CGFloat = 14
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.u(size, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(look == .hot ? Color.hot : .white)
-            .padding(.horizontal, 14 * U)
+            .padding(.horizontal, side * U)
             .frame(maxWidth: wide ? .infinity : nil).frame(height: height * U)
             .background { switch look { case .fill: Capsule().fill(Color.hot); case .grey: Capsule().fill(Color.field); default: Color.clear } }
             .overlay { switch look { case .outline: Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.9); case .hot: Capsule().strokeBorder(Color.hot.opacity(0.6), lineWidth: 0.9); default: EmptyView() } }

@@ -9,7 +9,7 @@ from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 have = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png"))
-long = [["you", "progress1", "progress2", "progress3", "progress4"], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed"], ["more", "more2"]]
+long = [["you", "progress1", "progress2", "progress3", "progress4"], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed", "feed2"], ["more", "more2"]]
 title = {"home": "Home", "feed": "Home, further down", "menu": "Add menu", "post": "New post", "posted": "After posting", "add": "Add Activity", "search": "Search", "notices": "Notifications", "claude": "Claude Live Link", "events": "Groups, Events", "clubs": "Groups, Clubs",
          "challenges": "Groups, Challenges", "you": "You, Progress", "activities": "You, Activities", "gallery": "You, Gallery", "more": "You, More", "settings": "Settings", "devices": "Manage Devices", "weights": "Weight workout", "muscles": "Choosing muscles",
          "muscles2": "Choosing muscles, after tapping", "weights2": "Weight workout, after saving", "run": "Run", "map": "Run, map open", "map-far": "Run, map open further", "map-play": "Run, playing the route"}

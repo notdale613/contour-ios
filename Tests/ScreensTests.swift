@@ -40,7 +40,7 @@ final class ScreensTests: XCTestCase {
         tap("Search"); shot("search"); back()
         tap("Notifications"); shot("notices"); back()
         tap("Claude"); shot("claude"); back()
-        app.swipeUp(); shot("feed", wait: 4)
+        app.swipeUp(); shot("feed", wait: 4); app.swipeUp(velocity: 600); shot("feed2", wait: 4)
     }
 
     func testGroups() {
@@ -73,6 +73,9 @@ final class ScreensTests: XCTestCase {
         // pulling the page down uncovers the map
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
         XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map", wait: 4)
+        // once more leaves only the edge of the page, and up again brings it back
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.875)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))); shot("map-far", wait: 3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.965)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))); sleep(2); XCTAssertTrue(app.buttons["3D"].exists)
         tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 4); tap("Pause"); tap("3D"); tap("Show the activity"); sleep(2)
         XCTAssertFalse(app.buttons["3D"].exists)
         for i in 1...4 { app.swipeUp(velocity: 900); shot("run\(i)") }

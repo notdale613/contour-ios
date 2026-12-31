@@ -62,13 +62,13 @@ struct GroupsView: View {
 
     @ViewBuilder private var clubs: some View {
         Band {
-            HStack { Text("Create your own club").font(.u(14.6)); Spacer(); Button("Create a Club") { form = .club(nil) }.buttonStyle(Pill(look: .hot, height: 31, size: 11.6, wide: false)) }.pad(.horizontal, 16).frame(height: 54 * U)
+            HStack { Text("Create your own club").font(.u(14.6)); Spacer(); Button("Create a Club") { form = .club(nil) }.buttonStyle(Pill(look: .hot, height: 31, size: 10.8, wide: false, side: 11.5)) }.pad(.horizontal, 16).frame(height: 54 * U)
         }
         Band {
-            VStack(alignment: .leading, spacing: 13 * U) {
+            VStack(alignment: .leading, spacing: 16.5 * U) {
                 Text("Explore Local Events").font(.u(21.4, .bold))
                 Text("Find runs and races near you, and turn plans into \(Units.metric ? "kilometers" : "miles").").font(.u(14.6)).lineSpacing(2.5 * U)
-                Button("Find Your Next Event") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 7)
+                Button("Find Your Next Event") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 5.5)
             }
             .pad(.horizontal, 16).pad(.top, 18).pad(.bottom, 24)
         }

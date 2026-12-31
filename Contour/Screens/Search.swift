@@ -88,13 +88,13 @@ struct NoticesView: View {
                 ForEach(list) { n in
                     NavigationLink(value: n.run.map(Stop.run) ?? .progress("trophies")) {
                         HStack(alignment: .top, spacing: 12 * U) {
-                            if let a = n.art { Icon(a, 40) } else { Face(size: 40) }
-                            VStack(alignment: .leading, spacing: 5 * U) {
+                            if let a = n.art { Icon(a, a.hasPrefix("e-") ? 48 : 40).size(40) } else { Face(size: 40) }
+                            VStack(alignment: .leading, spacing: 5.4 * U) {
                                 Text(n.title).font(.u(14, .bold)); Text(n.text).font(.u(12.6)).multilineTextAlignment(.leading); Text(n.when).font(.u(12.6))
                             }
                             Spacer(minLength: 0)
                         }
-                        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 12.5).tappable()
+                        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 12.8).tappable()
                     }
                     .buttonStyle(Quiet())
                 }
@@ -103,7 +103,7 @@ struct NoticesView: View {
         .background(.black).navigationTitle("Notifications").navigationBarTitleDisplayMode(.inline)
     }
     private var notes: [Note] {
-        var a = log.runs.prefix(12).map { r in Note(id: r.id, title: "All Done!", text: "Your \(r.word.lowercased()) activity is ready to view.", when: Day.when(r.day, r.time), sort: r.day + r.time, art: nil, run: r.id) }
+        var a = log.runs.prefix(12).map { r in Note(id: r.id, title: "All Done!", text: "Your \(r.word.lowercased()) activity is ready to view.", when: Day.when(r.day, r.time, short: true), sort: r.day + r.time, art: nil, run: r.id) }
         a += log.trophies.prefix(12).map { t in Note(id: t.id, title: t.id.contains("-") ? "Challenge Completed" : "New Trophy", text: "Nice work! \(t.title).", when: Day.nice(t.day), sort: t.day + "24", art: t.art, run: nil) }
         for l in ["1 mile", "5K", "10K"] { if let e = log.efforts(l).first, e.exact { a.append(Note(id: "b" + l, title: "New Record", text: "Your fastest \(l): \(Units.clock(e.sec)).", when: Day.nice(e.run.day), sort: e.run.day + "23", art: "g-medal-gold", run: e.run.id)) } }
         return a.sorted { $0.sort > $1.sort }

@@ -23,24 +23,24 @@ struct PostView: View {
                     TextField("", text: $text, prompt: Text("What’s going on?").foregroundStyle(Color(hex: 0x8A8A86)), axis: .vertical).font(.u(19)).focused($typing).foregroundStyle(.white)
                     Pictures(pictures: $pictures)
                 }
-                .padding(16 * U)
+                .padding(16 * U).pad(.top, 3)
             }
             .background(.black)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 28 * U) {
+                HStack(spacing: 24 * U) {
                     Button { talk.toggle() } label: {
                         HStack(spacing: 17 * U) {
-                            RoundedRectangle(cornerRadius: 3 * U).fill(talk ? Color.hot : .clear).strokeBorder(Color.hot, lineWidth: 1.5).size(22).overlay { if talk { Image(systemName: "checkmark").font(.u(12, .heavy)).foregroundStyle(.black) } }
+                            RoundedRectangle(cornerRadius: 3 * U).fill(talk ? Color.hot : .clear).strokeBorder(Color.hot, lineWidth: 1.5).size(22).overlay { if talk { Image(systemName: "checkmark").font(.u(12, .heavy)).foregroundStyle(Color.raised) } }
                             Text("Allow Comments").font(.u(13)).foregroundStyle(Color(hex: 0xC4C4BF))
                         }
                         .frame(height: 44 * U).tappable()
                     }
                     .buttonStyle(Quiet()).accessibilityAddTraits(talk ? .isSelected : [])
                     Spacer()
-                    Button { typing.toggle() } label: { Image(systemName: "text.alignleft").font(.u(24, .bold)).size(32, 44) }.accessibilityLabel("Keyboard")
-                    Button { picking = true } label: { Image(systemName: "photo").font(.u(25)).size(32, 44) }.accessibilityLabel("Add photos")
+                    Button { typing.toggle() } label: { Tinted("g-text", 32, .hot).size(32, 44) }.accessibilityLabel("Keyboard")
+                    Button { picking = true } label: { Tinted("g-photo", 33, .hot).size(33, 44) }.accessibilityLabel("Add photos")
                 }
-                .foregroundStyle(Color.hot).pad(.leading, 25).pad(.trailing, 16).frame(height: 64 * U).background(Color.page).overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 0.5) }
+                .foregroundStyle(Color.hot).pad(.leading, 25).pad(.trailing, 16).frame(height: 64 * U).background(Color.raised).overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 0.5) }
             }
             .bar("")
             .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 6, matching: .images)
@@ -49,7 +49,7 @@ struct PostView: View {
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .interactiveDismissDisabled(ready)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { BarIcon("g-close", 22) }.accessibilityLabel("Close") }
+                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close") }
                 ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
             }
         }
@@ -129,7 +129,7 @@ struct AddView: View {
                     TextField("", text: $notes, prompt: hint("How’d it go? Write down more about your activity."), axis: .vertical).lineLimit(3...8).frame(minHeight: 66 * U, alignment: .top).modifier(Box(height: 93))
                     Menu { Picker("Kind", selection: $kind) { ForEach(Self.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { drop(name) { Icon(Art.kind(kind), 18) } }
                     PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) {
-                        VStack(spacing: 7 * U) { Image(systemName: "photo").font(.u(21)); Text("Add Photos").font(.u(12.8, .semibold)) }.foregroundStyle(.white)
+                        VStack(spacing: 7 * U) { Icon("g-photo", 25); Text("Add Photos").font(.u(12.8, .semibold)) }.foregroundStyle(.white)
                             .wide(.center).frame(height: 116 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 6 * U))
                     }
                     Pictures(pictures: $pictures)

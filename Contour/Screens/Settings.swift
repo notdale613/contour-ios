@@ -19,17 +19,30 @@ extension SetRow where End == Go { init(_ t: String, _ x: String = "") { title =
 /// A line with an icon and two texts.
 struct IconRow: View {
     let icon: String, title: String, text: String
-    var size: CGFloat = 32, mark: Mark = .go, white = false
+    var size: CGFloat = 32, mark: Mark = .go, big = false
     enum Mark { case go, tick, none }
+    private var plain: CGFloat { icon == "g-dev" ? (big ? 34 : 30) : (big ? 30 : 27) }
     var body: some View {
-        HStack(spacing: 14 * U) {
-            Group { if white { Color.white.mask { Icon(icon, 27) } } else { Icon(icon, size == 32 ? 27 : size) } }.size(38)
+        HStack(alignment: big ? .top : .center, spacing: big ? 8 * U : 14 * U) {
+            Group { if icon == "g-heart-on" { Tinted(icon, 31, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
+                .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
             VStack(alignment: .leading, spacing: 4 * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                .frame(maxWidth: big ? 216 * U : nil, alignment: .leading)
             Spacer(minLength: 0)
-            switch mark { case .go: Go(); case .tick: Image(systemName: "checkmark").font(.u(16)).foregroundStyle(Color.hot); case .none: EmptyView() }
+            Group {
+                switch mark {
+                case .go: Go()
+                case .tick: Tick().stroke(Color.hot, style: StrokeStyle(lineWidth: 2.2 * U)).size(19, 13).pad(.trailing, 10)
+                case .none: EmptyView()
+                }
+            }
+            .frame(maxHeight: big ? .infinity : nil)
         }
-        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 14).frame(minHeight: 70 * U).tappable()
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, big ? 16 : 14).frame(minHeight: 70 * U).fixedSize(horizontal: false, vertical: true).tappable()
     }
+}
+private struct Tick: Shape {
+    func path(in r: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.minX + r.width * 0.34, y: r.maxY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); return p }
 }
 
 struct SettingsView: View {
@@ -53,7 +66,7 @@ struct SettingsView: View {
                 NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 36) }
                 Strip("Account " + log.settings.name)
                 NavigationLink { DevicesView() } label: { IconRow(icon: "g-dev", title: "Connect an app or device", text: "Your watch’s workouts come in through Apple Health") }
-                NavigationLink { ClaudeView() } label: { IconRow(icon: "g-chat", title: "AI Assistants", text: "Connect Claude for personalized conversations on your activities and training") }
+                NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: "Connect Claude for personalized conversations on your activities and training") }
                 NavigationLink { DevicesView() } label: { SetRow("Manage apps and devices") }
                 Button { host.lookNow(); looked = true } label: { SetRow(title: "Check Apple Health Now", text: looked ? host.healthStatus : "") { EmptyView() } }
                 Button { naming = true } label: { SetRow("Change Name") }
@@ -143,16 +156,16 @@ struct DevicesView: View {
         let recent = Day.text(Day.add(.now, -90)), names = Set(log.runs.filter { $0.day > recent && !$0.from.isEmpty && $0.from != "Typed in" }.map(\.from)).sorted()
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Strip("Manage devices").pad(.top, 14)
+                Strip("Manage devices").pad(.top, 6)
                 Group {
-                    Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device to Contour", text: "Let your watch’s own app save its workouts to Apple Health. Contour picks them up from there.") }
-                    ForEach(names, id: \.self) { IconRow(icon: "g-dev", title: $0, text: "Workouts come in by themselves", mark: .tick) }
+                    Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device to Contour", text: "Let your watch’s own app save its workouts to Apple Health. Contour picks them up from there.", big: true) }
+                    ForEach(names, id: \.self) { IconRow(icon: "g-dev", title: $0, text: "Workouts come in by themselves", mark: .tick, big: true) }
                     Strip("Tools")
-                    NavigationLink { ClaudeView() } label: { IconRow(icon: "g-chat", title: "AI Assistants", text: live.connected ? "Claude can read your training" : "Connect Claude for personalized conversations on your activities and training", mark: live.connected ? .tick : .go) }
+                    NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: live.connected ? "Claude can read your training" : "Connect Claude for personalized conversations on your activities and training", mark: live.connected ? .tick : .go, big: true) }
                     Strip("Services")
-                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : "Connected with Apple Health. Tap to look for new workouts.", mark: log.runs.isEmpty ? .go : .tick, white: true) }
+                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : "Connected with Apple Health. Tap to look for new workouts.", mark: log.runs.isEmpty ? .go : .tick, big: true) }
                     Strip("Backup")
-                    NavigationLink { BackupView() } label: { IconRow(icon: "s-folder", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud") }
+                    NavigationLink { BackupView() } label: { IconRow(icon: "g-folder", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud", big: true) }
                 }
                 .background(Color.page)
             }
