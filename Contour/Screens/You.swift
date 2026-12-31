@@ -3,6 +3,7 @@ import SwiftUI
 struct YouView: View {
     @EnvironmentObject private var log: Log
     @State private var part = 0
+    @State private var look = ActivitiesPart.Look()
     @State private var small = false
     @State private var making = false
     @State private var naming = false
@@ -16,7 +17,7 @@ struct YouView: View {
                     header
                     Color.clear.frame(height: 0).id("parts")
                     Section {
-                        Group { switch part { case 0: ProgressPart(); case 1: ActivitiesPart(); case 2: GalleryPart(); default: MorePart() } }
+                        Group { switch part { case 0: ProgressPart(); case 1: ActivitiesPart(look: $look); case 2: GalleryPart(); default: MorePart() } }
                             .frame(minHeight: 640 * U, alignment: .top).transition(.opacity)
                     } header: { parts }
                 }
@@ -381,22 +382,25 @@ struct WeeksChart: View {
 
 // MARK: Activities
 
-private struct ActivitiesPart: View {
+struct ActivitiesPart: View {
     @EnvironmentObject private var log: Log
-    @State private var text = ""
-    @State private var kind = ""
-    @State private var shown = 15
+    /// What was searched for stays when the owner looks at another part.
+    struct Look { var text = "", kind = "", shown = 15 }
+    @Binding var look: Look
+    private var text: String { look.text }
+    private var kind: String { look.kind }
+    private var shown: Int { look.shown }
     var body: some View {
         let list = log.runs.filter { r in (kind.isEmpty || r.kind == kind) && (text.isEmpty || r.words.localizedCaseInsensitiveContains(text)) }
         LazyVStack(spacing: 0) {
             HStack(spacing: 8 * U) {
                 Icon("g-search", 18).opacity(0.6)
-                TextField("", text: $text, prompt: Text("Search and filter your activities").foregroundStyle(Color(hex: 0xB4B4B0))).font(.system(size: 16 * U)).autocorrectionDisabled()
-                Menu { Picker("Kind", selection: $kind) { Text("Everything").tag(""); ForEach(AddView.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { Image(systemName: kind.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill").foregroundStyle(kind.isEmpty ? .white : Color.hot).size(38) }.accessibilityLabel("Filter")
+                TextField("", text: $look.text, prompt: Text("Search and filter your activities").foregroundStyle(Color(hex: 0xB4B4B0))).font(.system(size: 16 * U)).autocorrectionDisabled()
+                Menu { Picker("Kind", selection: $look.kind) { Text("Everything").tag(""); ForEach(AddView.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { Image(systemName: kind.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill").foregroundStyle(kind.isEmpty ? .white : Color.hot).size(38) }.accessibilityLabel("Filter")
             }
             .pad(.leading, 15).pad(.trailing, 4).frame(height: 44 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 13 * U)).pad(.horizontal, 8).pad(.vertical, 8).background(Color.page).pad(.bottom, 3)
             if list.isEmpty { Empty(art: "e-find", title: log.runs.isEmpty ? "No activities yet" : "Nothing found", text: log.runs.isEmpty ? "Workouts from Apple Health appear here by themselves." : "Try another word or filter.") }
-            ForEach(list.prefix(shown)) { r in FeedCard(run: r).onAppear { if r.id == list.prefix(shown).last?.id, shown < list.count { shown += 15 } } }
+            ForEach(list.prefix(shown)) { r in FeedCard(run: r).onAppear { if r.id == list.prefix(shown).last?.id, shown < list.count { look.shown += 15 } } }
         }
     }
 }

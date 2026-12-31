@@ -144,7 +144,7 @@ struct StatsView: View {
         List {
             Picker("Kind", selection: $kind) { Text("Run").tag("run"); Text("Walk").tag("walk"); Text("Ride").tag("ride"); Text("Swim").tag("swim") }.pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             Section("Last 4 weeks, each week") {
-                let s = log.sum(Day.add(.now, -28), .distantFuture, kind)
+                let s = log.sum(Day.add(.now, -27), .distantFuture, kind)
                 LabeledContent("Activities", value: (Double(s.n) / 4).formatted(.number.precision(.fractionLength(0...1)))); LabeledContent("Distance", value: Units.distance(s.dist / 4, 1)); LabeledContent("Time", value: Units.hours(s.sec / 4))
             }
             Section("This year") { rows(log.sum(Calendar.current.dateInterval(of: .year, for: .now)?.start ?? .now, .distantFuture, kind)) }

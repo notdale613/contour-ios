@@ -93,6 +93,24 @@ final class ScreensTests: XCTestCase {
         mark.swipeUp(); XCTAssertNotEqual(mark.exists ? mark.frame.minY : -999, y, accuracy: 20)
     }
 
+    /// The map opens only when it is asked to, also from a scrolled page, and shows the route again after 3D.
+    func testMapStays() {
+        start("-open", "week3b"); sleep(3)
+        for _ in 0..<3 { app.swipeUp(velocity: .fast) }
+        for _ in 0..<2 { app.swipeDown(velocity: 6000) }
+        sleep(2); XCTAssertFalse(app.buttons["3D"].exists, "The map opened by itself")
+        for _ in 0..<3 { app.swipeDown() }; if app.buttons["3D"].exists { tap("Show the activity"); sleep(1) }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.52)), withVelocity: 300, thenHoldForDuration: 0.3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.18)).tap(); XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map-scrolled", wait: 3)
+        tap("3D"); sleep(2); tap("Show the activity"); shot("map-closed", wait: 3)
+    }
+
+    /// The same screens on the widest iPhone.
+    func testWide() {
+        start(); shot("wide-home"); tap("Groups"); shot("wide-events", wait: 2); tap("You"); shot("wide-you", wait: 2); tap("Settings"); shot("wide-settings", wait: 2)
+        app.terminate(); start("-open", "week3b"); shot("wide-run", wait: 3); down(); shot("wide-run2")
+    }
+
     func testScrolling() {
         start("-open", "week3b"); sleep(3)
         let o = XCTMeasureOptions(); o.iterationCount = 3

@@ -235,11 +235,13 @@ struct FeedCard: View {
     @AppStorage("showBody") private var showBody = true
     @AppStorage("highlight") private var highlight = "map"
     @ObservedObject private var places = Places.shared
+    /// The line is there before the name of the place is known, so nothing below it moves later.
+    private var spot: String { let n = places.name(run); return n.isEmpty && !run.line.isEmpty ? run.word : n }
     var body: some View {
         Band {
             NavigationLink(value: Stop.run(run.id)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind), place: places.name(run)).pad(.top, 24)
+                    Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind), place: spot).pad(.top, 24)
                     Text(run.name).font(.u(19.6, .bold)).multilineTextAlignment(.leading).pad(.top, 25)
                     HStack(spacing: 24.6 * U) { ForEach(mainStats(run), id: \.0) { Num(name: $0.0, value: $0.1) } }.pad(.top, 19)
                     if !run.notes.isEmpty { Text(run.notes).font(.u(13)).foregroundStyle(Color.soft).lineLimit(3).multilineTextAlignment(.leading).pad(.top, 10) }
@@ -345,7 +347,7 @@ struct TalkView: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10 * U) {
                 TextField("Add a comment", text: $text, axis: .vertical).lineLimit(1...4).font(.system(size: 16)).padding(.horizontal, 16 * U).padding(.vertical, 11 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 22 * U))
-                Button("Send") { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); Task { if await log.remark(id, t) { text = "" } else { failed = true } } }
+                Button("Send") { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); text = ""; Task { if !(await log.remark(id, t)) { if text.isEmpty { text = t }; failed = true } } }
                     .font(.u(14.6, .semibold)).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(12 * U).background(Color.page)

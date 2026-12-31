@@ -29,11 +29,13 @@ jobs:
         include:
           - { part: one, tests: testHome testGroups testMuscles }
           - { part: two, tests: testYou testSettings }
-          - { part: three, tests: testActivityPage testScrolling }
+          - { part: three, tests: testActivityPage testScrolling testMapStays }
+          - { part: wide, tests: testWide, phone: iPhone-16-Pro-Max }
     steps:
       - uses: actions/checkout@v4
       - run: scripts/newest-xcode.sh
       - name: Tap through it in a simulator
+        env: { PHONE: "${{ matrix.phone }}" }
         run: scripts/annotate.sh scripts/simulator.sh ${{ matrix.tests }}
       - uses: actions/upload-artifact@v4
         if: always()

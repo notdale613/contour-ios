@@ -120,6 +120,8 @@ final class Log: ObservableObject {
     @Published private(set) var loaded = false
     private var timer: Task<Void, Never>?
     private var lastLoad = Date.distantPast
+    private var loads = 0
+    private var speaking: Task<Bool, Never>?
     private var streakKept: (day: String, n: Int)?
 
     private init() { Task { await load() } }
@@ -128,14 +130,20 @@ final class Log: ObservableObject {
         guard timer == nil else { return }
         // One change shows at once. While many workouts come in, the screens follow every three seconds instead of after each one.
         let wait = Date.now.timeIntervalSince(lastLoad) < 4 ? 3.0 : 0.3
-        timer = Task { try? await Task.sleep(for: .seconds(wait)); timer = nil; await load(); lastLoad = .now }
+        timer = Task { try? await Task.sleep(for: .seconds(wait)); guard !Task.isCancelled else { return }; timer = nil; await load(); lastLoad = .now }
     }
 
     private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings(), posts: [Post] = [], talk: [String: [Remark]] = [:], routes: [String: String] = [:] }
 
+    /// Shows the owner's own change without waiting for the next look at everything.
+    private func now() async { timer?.cancel(); timer = nil; await load(); lastLoad = .now }
+
     private func load() async {
+        loads += 1; let mine = loads
         guard let text = try? await DocStore.shared.all() else { return }
         let a = await Task.detached(priority: .userInitiated) { Self.read(text) }.value
+        // a newer look at everything has begun meanwhile
+        guard mine == loads else { return }
         Units.metric = a.settings.metric
         // Tell the screens only about what really changed, so nothing on them is redrawn for no reason.
         if runs != a.runs { streakKept = nil; runs = a.runs }
@@ -185,7 +193,8 @@ final class Log: ObservableObject {
         guard let t = try? await DocStore.shared.get("runs/" + id), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { return false }
         for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
         guard let d = try? JSONSerialization.data(withJSONObject: o) else { return false }
-        return await WebHost.shared.save("runs/" + id, String(decoding: d, as: UTF8.self))
+        guard await WebHost.shared.save("runs/" + id, String(decoding: d, as: UTF8.self)) else { return false }
+        await now(); return true
     }
 
     /// Changes some of the settings (NSNull removes one) and leaves the rest as it was.
@@ -197,7 +206,9 @@ final class Log: ObservableObject {
 
     func save(_ path: String, _ o: [String: Any]) async -> Bool {
         guard let d = try? JSONSerialization.data(withJSONObject: o) else { return false }
-        return await WebHost.shared.save(path, String(decoding: d, as: UTF8.self))
+        guard await WebHost.shared.save(path, String(decoding: d, as: UTF8.self)) else { return false }
+        if !path.hasPrefix("photos/") { await now() }
+        return true
     }
 
     /// Stores pictures small enough to keep, and answers their names.
@@ -213,8 +224,16 @@ final class Log: ObservableObject {
     }
 
     func remark(_ id: String, _ text: String) async -> Bool {
-        let list = (talk[id] ?? []).map { ["text": $0.text, "at": $0.at.timeIntervalSince1970] as [String: Any] } + [["text": text, "at": Date.now.timeIntervalSince1970]]
-        return await save("talk/" + id, ["list": list])
+        // Added to what is stored, not to what is shown, and one after the other, so no remark can push out another.
+        let before = speaking
+        let mine = Task { () -> Bool in
+            _ = await before?.value
+            guard let t = try? await DocStore.shared.get("talk/" + id) else { return false }
+            let old = ((try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any])?["list"] as? [[String: Any]] ?? []
+            return await save("talk/" + id, ["list": old + [["text": text, "at": Date.now.timeIntervalSince1970]]])
+        }
+        speaking = mine
+        return await mine.value
     }
 
     func saved(_ r: Run) -> Bool { r.line.isEmpty ? r.keep : routes.values.contains(r.line) }
@@ -222,7 +241,7 @@ final class Log: ObservableObject {
     func bookmark(_ r: Run, _ track: Track?) async -> Bool {
         if r.line.isEmpty { return await edit(r.id, ["keep": r.keep ? NSNull() as Any : 1 as Any]) }
         let old = routes.filter { $0.value == r.line }.map(\.key)
-        if !old.isEmpty { for k in old { if !(await WebHost.shared.remove("routes/" + k)) { return false } }; return true }
+        if !old.isEmpty { for k in old { if !(await WebHost.shared.remove("routes/" + k)) { return false } }; await now(); return true }
         var path = r.line
         if let a = track?.la, let b = track?.lo, a.count == b.count, a.count > 1 {
             let step = Swift.max(1, a.count / 600), e = track?.e

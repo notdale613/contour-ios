@@ -17,6 +17,9 @@ struct RouteStage<Page: View>: View {
     @State private var pull: CGFloat = 0
     /// The page has been scrolled over the whole map.
     @State private var covered = false
+    @State private var hand = Hand()
+    /// Where the page is and whether a finger holds it. Not watched, so scrolling redraws nothing.
+    private final class Hand { var y: CGFloat = 0, down = false }
     /// Where the page starts, from the top of the screen.
     private let up = 341 * U
 
@@ -26,9 +29,10 @@ struct RouteStage<Page: View>: View {
             ZStack(alignment: .topLeading) {
                 RouteMap(path: run.line, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
                 if covered { Color.page }
+                ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
-                        Button { set(true) } label: { Color.clear.frame(height: up).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Open the map")
+                        Button { set(true) } label: { Color.clear.frame(height: up).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Open the map").id("start")
                             .overlay(alignment: .bottomTrailing) { Button { playing.toggle() } label: { round(playing ? "g-pause" : "g-play", 60, 26) }.buttonStyle(Quiet()).accessibilityLabel(playing ? "Pause" : "Play the route").padding(16 * U) }
                             .simultaneousGesture(MagnifyGesture().onChanged { _ in if !open { set(true) } })
                         page.frame(maxWidth: .infinity, minHeight: tall - up, alignment: .top).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous))
@@ -39,10 +43,15 @@ struct RouteStage<Page: View>: View {
                 }
                 .coordinateSpace(name: "page").scrollIndicators(open ? .hidden : .automatic)
                 .scrolled { y in
-                    if y < -56, !open { set(true) }
-                    let over = y > up; if over != covered { covered = over }
+                    hand.y = y
+                    if y < -56, hand.down, !open { set(true) }
+                    let over = y > up; if over != covered { covered = over; if over { playing = false } }
                 }
+                .held { hand.down = $0 }
+                // the page slides down from its start, also when it was scrolled a little
+                .onChange(of: open) { _, on in if on, hand.y > 0 { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { reader.scrollTo("start", anchor: .top) } } }
                 .offset(y: max(shift, 0)).allowsHitTesting(!open).accessibilityHidden(open)
+                }
                 if open { over(tall, low).transition(.opacity) }
             }
         }
@@ -120,7 +129,7 @@ private struct RouteMap: UIViewRepresentable {
 
         func show(_ text: String) {
             guard text != shown, let map else { return }
-            shown = text; map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations); dot = nil
+            shown = text; fitted.size = .zero; at = 0; map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations); dot = nil
             line = text.split(separator: " ").compactMap { p in let q = p.split(separator: ",").compactMap { Double($0) }; return q.count > 1 ? CLLocationCoordinate2D(latitude: q[0], longitude: q[1]) : nil }
             guard line.count > 1 else { return }
             along = [0]; for i in 1..<line.count { along.append(along[i - 1] + MKMapPoint(line[i - 1]).distance(to: MKMapPoint(line[i]))) }
@@ -147,9 +156,10 @@ private struct RouteMap: UIViewRepresentable {
             wanted = (top, bottom, tilt)
             guard let map, line.count > 1, map.bounds.height > 300 else { return }
             guard fitted.top != top || fitted.bottom != bottom || fitted.tilt != tilt || fitted.size != map.bounds.size else { return }
-            let first = fitted.size != map.bounds.size, turned = !first && fitted.tilt != tilt; fitted = (top, bottom, tilt, map.bounds.size)
-            if turned { let c = map.camera.copy() as! MKMapCamera; c.pitch = tilt ? 60 : 0; map.setCamera(c, animated: true); return }
+            let first = fitted.size != map.bounds.size, turned = !first && fitted.tilt != tilt, moved = fitted.top != top || fitted.bottom != bottom; fitted = (top, bottom, tilt, map.bounds.size)
+            if turned, !moved { let c = map.camera.copy() as! MKMapCamera; c.pitch = tilt ? 60 : 0; map.setCamera(c, animated: true); return }
             let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
+            if turned, map.camera.pitch > 0, !tilt { let c = map.camera.copy() as! MKMapCamera; c.pitch = 0; map.setCamera(c, animated: false) }
             map.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: top + 16, left: 60, bottom: bottom + 16, right: 60), animated: !first)
         }
 

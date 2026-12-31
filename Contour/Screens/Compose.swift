@@ -10,18 +10,19 @@ struct PostView: View {
     @State private var talk = true
     @State private var picked: [PhotosPickerItem] = []
     @State private var pictures: [UIImage] = []
+    @State private var fetching = false
     @State private var picking = false
     @State private var busy = false
     @State private var failed = false
     @FocusState private var typing: Bool
-    private var ready: Bool { !busy && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+    private var ready: Bool { !busy && !fetching && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14 * U) {
                     TextField("", text: $text, prompt: Text("What’s going on?").foregroundStyle(Color(hex: 0x8A8A86)), axis: .vertical).font(.u(19)).focused($typing).foregroundStyle(.white)
-                    Pictures(pictures: $pictures)
+                    Pictures(pictures: $pictures, picked: $picked, loading: fetching)
                 }
                 .padding(16 * U).pad(.top, 3)
             }
@@ -44,7 +45,7 @@ struct PostView: View {
             }
             .bar("")
             .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 6, matching: .images)
-            .onChange(of: picked) { _, now in Task { pictures = await load(now) } }
+            .task(id: picked) { await fetch() }
             .onAppear { if pickFirst { picking = true } else { typing = true } }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .interactiveDismissDisabled(ready)
@@ -53,6 +54,12 @@ struct PostView: View {
                 ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
             }
         }
+    }
+    /// Photos can take a while to come from iCloud. Until they are here nothing can be saved without them.
+    private func fetch() async {
+        guard !picked.isEmpty || !pictures.isEmpty else { fetching = false; return }
+        fetching = true; let got = await load(picked)
+        if !Task.isCancelled { pictures = got; fetching = false; if got.count < picked.count { failed = true } }
     }
     private func send() {
         busy = true
@@ -83,13 +90,16 @@ func load(_ items: [PhotosPickerItem]) async -> [UIImage] {
 /// Chosen pictures, each with a button to leave it out.
 struct Pictures: View {
     @Binding var pictures: [UIImage]
+    @Binding var picked: [PhotosPickerItem]
+    var loading = false
     var body: some View {
+        if loading { ProgressView().tint(.white).frame(height: 44 * U) }
         if !pictures.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 8 * U) {
                     ForEach(Array(pictures.enumerated()), id: \.offset) { i, p in
                         Image(uiImage: p).resizable().scaledToFill().size(116).clipShape(RoundedRectangle(cornerRadius: 10 * U))
-                            .overlay(alignment: .topTrailing) { Button { pictures.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").font(.u(20)).foregroundStyle(.white, .black.opacity(0.6)).size(38) }.accessibilityLabel("Remove photo") }
+                            .overlay(alignment: .topTrailing) { Button { if picked.count == pictures.count { picked.remove(at: i) }; pictures.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").font(.u(20)).foregroundStyle(.white, .black.opacity(0.6)).size(38) }.accessibilityLabel("Remove photo") }
                     }
                 }
             }
@@ -112,6 +122,7 @@ struct AddView: View {
     @State private var beats = ""
     @State private var picked: [PhotosPickerItem] = []
     @State private var pictures: [UIImage] = []
+    @State private var fetching = false
     @State private var setDay = false
     @State private var setTime = false
     @State private var busy = false
@@ -119,7 +130,7 @@ struct AddView: View {
     static let kinds = [("run", "Run"), ("walk", "Walk"), ("hike", "Hike"), ("ride", "Ride"), ("swim", "Swim"), ("strength", "Weight Training"), ("soccer", "Soccer"), ("other", "Workout")]
     private var name: String { Self.kinds.first { $0.0 == kind }?.1 ?? "Workout" }
     private var far: Bool { !["strength", "soccer", "other"].contains(kind) }
-    private var ready: Bool { sec > 0 && !busy && (!far || number(dist) ?? 0 > 0) }
+    private var ready: Bool { sec > 0 && !busy && !fetching && (!far || number(dist) ?? 0 > 0) }
 
     var body: some View {
         NavigationStack {
@@ -132,7 +143,7 @@ struct AddView: View {
                         VStack(spacing: 7 * U) { Icon("g-photo", 25); Text("Add Photos").font(.u(12.8, .semibold)) }.foregroundStyle(.white)
                             .wide(.center).frame(height: 116 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 6 * U))
                     }
-                    Pictures(pictures: $pictures)
+                    Pictures(pictures: $pictures, picked: $picked, loading: fetching)
                     Text("Activity Stats").font(.u(19, .bold)).pad(.top, 34)
                     Button { withAnimation { setDay.toggle() } } label: { drop(Day.when(Day.text(at), at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))))) { Image(systemName: "calendar").font(.u(15)) } }
                     if setDay { DatePicker("Date and time", selection: $at, in: ...Date.now).datePickerStyle(.graphical).labelsHidden() }
@@ -151,7 +162,7 @@ struct AddView: View {
                     .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.top, 10).pad(.bottom, 5).background(Color.page)
             }
             .bar("Add Activity")
-            .onChange(of: picked) { _, now in Task { pictures = await load(now) } }
+            .task(id: picked) { await fetch() }
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.foregroundStyle(.white) } }
         }
     }
@@ -160,6 +171,12 @@ struct AddView: View {
     private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".")) }
     private func drop(_ t: String, grey: Bool = false, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 8 * U) { icon(); Text(t).font(.system(size: 16 * U)); Spacer(); Image(systemName: "chevron.down").font(.u(12, .semibold)).foregroundStyle(.white) }.foregroundStyle(grey ? Color(hex: 0x8A8A86) : .white).modifier(Box(height: 53))
+    }
+    /// Photos can take a while to come from iCloud. Until they are here nothing can be saved without them.
+    private func fetch() async {
+        guard !picked.isEmpty || !pictures.isEmpty else { fetching = false; return }
+        fetching = true; let got = await load(picked)
+        if !Task.isCancelled { pictures = got; fetching = false; if got.count < picked.count { problem = "Some photos could not be read." } }
     }
     private func save() {
         let metres = far ? (number(dist) ?? 0) * Units.length : 0, bpm = number(beats)

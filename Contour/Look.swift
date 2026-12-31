@@ -43,6 +43,8 @@ extension View {
     }
     /// Tells how far a scroll view has moved: above zero going down the page, below zero when pulled past the top.
     func scrolled(_ f: @escaping (CGFloat) -> Void) -> some View { modifier(Scrolled(told: f)) }
+    /// Tells whether a finger is moving the page, so a bounce is not taken for a pull.
+    func held(_ f: @escaping (Bool) -> Void) -> some View { modifier(Held(told: f)) }
 }
 
 private struct BarColour: ViewModifier {
@@ -59,6 +61,14 @@ private struct Scrolled: ViewModifier {
             content.onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in told(y) }
         } else {
             content.onPreferenceChange(ScrollPlace.self) { told(-$0) }
+        }
+    }
+}
+private struct Held: ViewModifier {
+    let told: (Bool) -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content.onScrollPhaseChange { _, now in told(now == .interacting) } } else {
+            content.simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in told(true) }.onEnded { _ in told(false) })
         }
     }
 }

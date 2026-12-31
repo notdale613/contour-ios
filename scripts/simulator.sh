@@ -8,7 +8,7 @@ SHOTS="$PWD/dist/shots"; mkdir -p "$SHOTS"
 if [ ! -d Contour.xcodeproj ]; then command -v xcodegen >/dev/null || brew install xcodegen; xcodegen generate; fi
 RUNTIME="$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if "iOS-26" in r["identifier"]][-1])')"
 # The design was measured on this size, 375 points wide.
-KIND=com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini
+KIND="com.apple.CoreSimulator.SimDeviceType.${PHONE:-iPhone-13-mini}"
 ID="$(xcrun simctl create Contour-check "$KIND" "$RUNTIME")"
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true

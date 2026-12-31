@@ -10,7 +10,7 @@ from PIL import Image
 
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
-have = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png"))
+have = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png") and not f.startswith(("wide-", "map-scrolled", "map-closed")))
 long = [["you"] + [f"progress{i}" for i in range(1, 6)], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed", "feed2", "feed3"]]
 long += [[n] + [f"{n}{i}" for i in range(2, 7)] for n in ("activities", "more", "events", "clubs", "challenges", "search", "notices", "weights")]
 long = [[n for n in c if n in have] for c in long if c[0] in have]

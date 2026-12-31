@@ -10,6 +10,8 @@ struct ActivityView: View {
     @State private var more = false
     @State private var choosing = false
     @State private var map = false
+    /// How the page began. A route that comes in while it is being read waits for the next visit, so the page stays where it is.
+    @State private var flat: Bool?
     @State private var failed = false
     @ObservedObject private var places = Places.shared
     private var run: Run? { log.runs.first { $0.id == id } }
@@ -49,14 +51,14 @@ struct ActivityView: View {
         .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run).presentationDetents([.large]) } }
         .fullScreenCover(isPresented: $more) { WebEditor(hash: "run-" + id) }
         .toolbar(.hidden, for: .tabBar)
-        .onAppear { if let run { places.want(run) } }
+        .onAppear { if let run { places.want(run); if flat == nil { flat = run.line.isEmpty } } }
         .alert("Could not save. Try again.", isPresented: $failed) {}
     }
     /// The recorded curves change only when the activity was cut or its length changed, not with its name.
-    private var reload: String { "\(id) \(run?.sec ?? 0) \(run?.dist ?? 0) \(Units.metric)" }
+    private var reload: String { "\(id) \(run?.sec ?? 0) \(run?.dist ?? 0) \(run?.line.count ?? 0) \(run?.hr ?? 0) \(run?.max ?? 0) \(run?.elev ?? 0) \(Units.metric)" }
 
     @ViewBuilder private func page(_ r: Run) -> some View {
-        if r.line.isEmpty {
+        if flat ?? r.line.isEmpty {
             // Not lazy on purpose: the page is short, and rows that guess their height make scrolling jump.
             ScrollView { VStack(spacing: 0) { top(r); panel(r).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous)).pad(.top, -14) } }.ignoresSafeArea(edges: .top)
         } else { RouteStage(run: r, open: $map) { panel(r) } }
