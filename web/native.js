@@ -107,5 +107,6 @@
     // the app came back to the front
     wake() { if (ready) sync(); }
   };
-  document.addEventListener('DOMContentLoaded', () => { document.documentElement.classList.add('native'); show(state); const b = document.getElementById('hk-go'); if (b) b.onclick = () => sync(true); });
+  document.documentElement.classList.add('native');
+  document.addEventListener('DOMContentLoaded', () => { show(state); const b = document.getElementById('hk-go'); if (b) b.onclick = () => sync(true); });
 })();

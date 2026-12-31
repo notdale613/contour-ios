@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Contour run log</title>
+<meta name="claude:search" content="A personal running log laid out like a training-tracker app: a home feed of activity cards, maps, splits, heart rate and pace zones, best efforts, fitness and a marathon countdown, in dark mode with orange accents, iPhone-style controls and 3D rendered icons, made for a phone. Import workout files or an Apple Health export, or type a run in, and copy any run as text to paste into Claude.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="Contour">
@@ -54,7 +55,7 @@ nav a[aria-current]{color:var(--mag);font-weight:600}nav img{width:34px;height:3
 .act{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}</style>
 <main id="v-run" hidden>
  <div class="hd run"><button class="rb gl" id="d-back" aria-label="Back"><img src="img/g-down.webp" alt="" width="26" height="26" class="ax-d"><img src="img/g-back.webp" alt="" width="26" height="26" class="ax-b"></button><span></span><b id="d-k">Run</b><button class="rb gl" id="d-sh" aria-label="Copy for Claude"><img src="img/g-share.webp" alt="" width="26" height="26"></button><button class="rb gl" id="d-more" aria-label="Edit activity" aria-expanded="false" aria-controls="d-ed"><img src="img/g-dots.webp" alt="" width="26" height="26"></button></div><div class="shell"><div id="d-map"></div><div id="ax-fig"></div><button class="ax-play fly" id="ax-play" aria-label="Play flyover" hidden><img src="img/g-play.webp" alt="" width="26" height="26"></button><button class="ax-mb" id="ax-mb" aria-expanded="false" aria-controls="ax-mus" hidden></button></div>
- <div class="w"><section id="ax-top"><button class="ax-grip" id="ax-grip" aria-label="Show the map or the numbers"><i></i></button><div id="ax-mus" hidden></div><div class="who"><i class="av"></i><div><b class="me"></b><small id="d-when"></small></div></div><h1 id="d-t"></h1><p id="d-tg" class="tgs" hidden></p><p id="d-nt" style="margin-top:6px;white-space:pre-wrap"></p><div class="g" id="d-g"></div><div class="ax-row" id="ax-dev" hidden><img src="img/g-dev.webp" alt="" width="24" height="24"><span></span></div><p id="d-hr" class="s" hidden>No heart rate came with this run. In WorkoutGPX, switch on “Include Sensor Data”, share the run again and choose it under Add. It replaces this copy.</p><p class="ax-pv"><img src="img/g-lock.webp" alt="" width="22" height="22"><span>Only you can view this activity. It is saved on this iPhone and never posted.</span></p><div class="soc" id="ax-soc"></div></section><div id="d-phs"></div>
+ <div class="w"><section id="ax-top"><button class="ax-grip" id="ax-grip" aria-label="Show the map or the numbers"><i></i></button><div id="ax-mus" hidden></div><div class="who"><i class="av"></i><div><b class="me"></b><small id="d-when"></small></div></div><h1 id="d-t"></h1><p id="d-tg" class="tgs" hidden></p><p id="d-nt" style="margin-top:6px;white-space:pre-wrap"></p><div class="g" id="d-g"></div><div class="ax-row" id="ax-dev" hidden><img src="img/g-dev.webp" alt="" width="24" height="24"><span></span></div><p id="d-hr" class="s" hidden>No heart rate came with this run. In WorkoutGPX, switch on “Include Sensor Data”, share the run again and choose it under Add. It replaces this copy.</p><p class="ax-pv"><img src="img/g-lock.webp" alt="" width="22" height="22"><span>Only you can view this activity. It is saved <span class="inweb">online in your own Claude account</span><span class="inapp">on this iPhone</span> and never posted.</span></p><div class="soc" id="ax-soc"></div></section><div id="d-phs"></div>
  <section id="ax-in"><h2 id="ax-h"></h2><p id="ax-s"></p><p id="d-cmp"></p><div id="tiles"></div><button id="c-copy">Copy for Claude</button><p id="c-m" class="tst gl" role="status"></p><textarea id="c-text" rows="8" readonly hidden aria-label="Run as text"></textarea></section>
  <section id="d-ms" hidden><h2 id="ax-mh">Matched Runs</h2><div class="mr"><div><p id="ax-tr" hidden></p><small id="ax-mt">This Run</small><b id="mr-p"></b></div><div id="mr-c"></div></div><button id="mr-b" aria-expanded="false" aria-controls="d-m"></button><div id="d-m" hidden></div></section>
  <section id="ax-rs" hidden><h2>Results</h2><div class="ax-rc" id="ax-rc"></div><div id="ax-rl"></div><button class="ax-all" id="ax-all" aria-expanded="false" aria-controls="ax-rl"></button></section>
@@ -195,7 +196,7 @@ nav a[aria-current]{color:var(--mag);font-weight:600}nav img{width:34px;height:3
  <li>Optional: let it run by itself. In Shortcuts open <b>Automation</b>, tap <b>+</b>, choose <b>Apple Watch Workout</b>, then <b>Ends</b> and <b>Run Immediately</b>, and pick <b>My runs</b>. It only works when the phone is unlocked at that moment. You still tap Paste here.</li></ol>
  <p>From then on: run <b>My runs</b>, then tap <b>Paste new runs from Health</b> on Home. If your iPhone shows a small Paste label, tap that too.</p>
  <p>Nothing arrives? In Health, check that Shortcuts is allowed to read your data, and run it again with the phone unlocked.</p></details></section>
- <section id="lat"><h2>Add a run file</h2>
+ <section id="lat"><h2><span class="inweb">Get my latest run</span><span class="inapp">Add a run file</span></h2>
  <ol class="st"><li><img src="img/s-watch.webp" alt="" width="38" height="38"><span>Open <b>WorkoutGPX</b>, swipe the run and tap share</span></li><li><img src="img/s-folder.webp" alt="" width="38" height="38"><span>Tap <b>Save to Files</b></span></li><li><img src="img/s-get.webp" alt="" width="38" height="38"><span>Come back here and choose that file</span></li></ol>
  <span class="pick ln"><span>Choose run file</span><input type="file" id="file2" multiple aria-label="Choose run files"></span>
  <div id="prog" hidden><progress id="bar" max="1" value="0" aria-label="Import progress"></progress><p id="ptxt"></p></div><p id="done" role="status"></p>
@@ -205,7 +206,7 @@ nav a[aria-current]{color:var(--mag);font-weight:600}nav img{width:34px;height:3
  <ol class="st"><li><img src="img/s-person.webp" alt="" width="38" height="38"><span>Open Health and tap your picture, top right</span></li><li><img src="img/s-out.webp" alt="" width="38" height="38"><span>Tap <b>Export All Health Data</b> and wait a few minutes</span></li><li><img src="img/s-folder.webp" alt="" width="38" height="38"><span>Tap <b>Save to Files</b></span></li><li><img src="img/s-get.webp" alt="" width="38" height="38"><span>Come back here and choose that file</span></li></ol>
  <div class="il"><div class="lr"><label for="since">How far back</label><select id="since"><option value="100">Last 3 months</option><option value="370" selected>Last year</option><option value="0">Everything</option></select></div></div>
  <span class="pick ln"><span>Choose Health history</span><input type="file" id="file" aria-label="Choose Health history"></span>
- <p class="s ft">Saved on this iPhone only.</p></section></div>
+ <p class="s ft">Saved <span class="inweb">online in your own Claude account, where only you can see it</span><span class="inapp">on this iPhone only</span>.</p></section></div>
 </main>
 
 <main id="v-set" hidden>
@@ -803,7 +804,7 @@ nav.gl{box-shadow:inset 0 .8px .6px rgb(255 255 255/.3),inset 0 -.6px .6px rgb(2
 body #v-run #ax-tp>h2{margin:0 0 calc(22*var(--u))}#ax-tp .tpc{display:block;width:100%;height:auto;padding:calc(20*var(--u)) calc(16*var(--u)) calc(16*var(--u));border-radius:calc(14*var(--u));background:#1c1c1b;text-align:left;color:#fff;box-shadow:none;white-space:normal}#ax-tp .tpc>span{display:grid;grid-template-columns:calc(56*var(--u)) minmax(0,1fr);gap:calc(18*var(--u));align-items:center}#ax-tp .tpc img{width:calc(58*var(--u));height:calc(58*var(--u))}#ax-tp b{display:block;font-size:calc(15.2*var(--u));line-height:calc(21*var(--u));font-weight:700}#ax-tp small{display:block;font-size:calc(12.2*var(--u));line-height:calc(16*var(--u));color:#e2e2de;font-weight:400;margin-top:calc(3*var(--u))}#ax-tp em{display:block;font-style:normal;text-align:center;margin-top:calc(16*var(--u));height:calc(34*var(--u));line-height:calc(34*var(--u));border-radius:calc(17*var(--u));box-shadow:inset 0 0 0 .8px #3f3e3b;font-size:calc(12.4*var(--u));font-weight:700}
 body .card .who:not(:has(small+small))+h2{margin-top:calc(11*var(--u))}
 </style>
-<style id="native">body #v-add #hk{order:-2}#lat ol,#lat .ft{display:none!important}#auto,#paste{display:none!important}#h-p{display:none!important}</style>
+<style id="native">.inapp{display:none}html.native .inapp{display:inline}html.native .inweb,html.native #auto,html.native #paste,html.native #h-p,html:not(.native) #hk,html.native #lat ol,html.native #lat .ft{display:none!important}html.native body #v-add #hk{order:-2}</style>
 <nav aria-label="Main" class="gl"><b class="blob" aria-hidden="true"></b><a href="#runs"><img src="img/g-home-off.webp" alt="" width="28" height="28" class=off><img src="img/g-home-on.webp" alt="" width="28" height="28" class=on>Home</a><a href="#maps"><img src="img/g-map-off.webp" alt="" width="28" height="28" class=off><img src="img/g-map-on.webp" alt="" width="28" height="28" class=on>Maps</a><a href="#record" id="nav-r"><img src="img/g-rec-off.webp" alt="" width="28" height="28"><span>Record</span></a><a href="#groups"><img src="img/g-groups-off.webp" alt="" width="28" height="28" class=off><img src="img/g-groups-on.webp" alt="" width="28" height="28" class=on>Groups</a><a href="#progress"><i class="av"></i>You</a></nav>
 
 <script src="core.js"></script><script src="charts.js"></script><script src="citymap.js"></script>
@@ -908,7 +909,7 @@ const fcells = r => { const t = [tm(r.sec), 'Time'], hr = r.hr ? [r.hr + ' bpm',
 const fcard = (r, B, low) => {
     const pb = Object.keys(B).filter(n => B[n].r === r && !B[n].est);
     let m = ''; if (r.line) { const p = C.linePts(r.line); m = `<div class="map">${route(p.map(q => q[0]), p.map(q => q[1]), 467).svg}</div>`; } else if (r.kind === 'strength') m = `<div class="ax-cf">${figure(r.mus)}${r.mus && r.mus.length ? '' : '<span class="ax-mb" data-mus>Which muscles?</span>'}</div>`;
-    return `<a class="card" href="#run-${esc(r.id)}">${who(r, low)}<h2>${esc(name(r))}</h2><div class="g">${fcells(r)}${medalCell(r, B)}</div>${m}<p class="pv"><img src="img/g-lock.webp" alt="" width="18" height="18"><span>Only you can view this activity. It is saved on this iPhone and never posted.</span></p></a><div class="soc"><button data-like="${esc(r.id)}" aria-pressed="${!!r.fav}" aria-label="Like">${r.fav ? '<img src="img/g-like-on.webp" alt="" width="25" height="25">' : '<img src="img/g-like-off.webp" alt="" width="25" height="25">'}</button><a href="#run-${esc(r.id)}" data-note aria-label="Add a note"><img src="img/g-note.webp" alt="" width="25" height="25"></a><a href="#run-${esc(r.id)}" data-copy="${esc(r.id)}" aria-label="Save a picture or copy for Claude"><img src="img/g-share.webp" alt="" width="25" height="25"></a></div>`;
+    return `<a class="card" href="#run-${esc(r.id)}">${who(r, low)}<h2>${esc(name(r))}</h2><div class="g">${fcells(r)}${medalCell(r, B)}</div>${m}<p class="pv"><img src="img/g-lock.webp" alt="" width="18" height="18"><span>Only you can view this activity. It is saved <span class="inweb">online in your own Claude account</span><span class="inapp">on this iPhone</span> and never posted.</span></p></a><div class="soc"><button data-like="${esc(r.id)}" aria-pressed="${!!r.fav}" aria-label="Like">${r.fav ? '<img src="img/g-like-on.webp" alt="" width="25" height="25">' : '<img src="img/g-like-off.webp" alt="" width="25" height="25">'}</button><a href="#run-${esc(r.id)}" data-note aria-label="Add a note"><img src="img/g-note.webp" alt="" width="25" height="25"></a><a href="#run-${esc(r.id)}" data-copy="${esc(r.id)}" aria-label="Save a picture or copy for Claude"><img src="img/g-share.webp" alt="" width="25" height="25"></a></div>`;
 };
 function vRuns() {
   pasted();
@@ -1455,7 +1456,7 @@ $('d-rt').onclick = () => {
   });
 };
 const mkRoute = (name, kind, P, d, elev, day = today()) => { const p5 = q => q[0].toFixed(5) + ',' + q[1].toFixed(5), T = P.length > 600 ? C.evenly(P, 600) : P; return { id: 'rt' + Date.now() + Math.floor(Math.random() * 1000), name: name.slice(0, 60), kind, day, dist: Math.round(d), elev: Math.round(elev), line: C.evenly(P, 70).map(p5).join(' '), path: T.map(q => p5(q) + (q.length > 2 ? ',' + Math.round(q[2]) : '')).join(' ') }; };
-async function keepRoute(q) { const { id, ...body } = q; try { if (!await put('routes/' + id, body)) { say('Saving is not available here. Close Contour and open it again.'); return false; } routes = routes.filter(x => x.id !== id).concat(q); return true; } catch (e) { rtFail(e); return false; } }
+async function keepRoute(q) { const { id, ...body } = q; try { if (!await put('routes/' + id, body)) { say('Saving is not available here. ' + (window.contourHost ? 'Close Contour and open it again.' : 'Open the page while signed in to Claude.')); return false; } routes = routes.filter(x => x.id !== id).concat(q); return true; } catch (e) { rtFail(e); return false; } }
 // a file that holds only a route, with no times in it
 const twinRoute = q => routes.find(x => x.path === q.path || x.line === q.line && x.dist === q.dist);
 const fileRoute = f => { const e = f.pts.map(p => p[2]), hi = e.every(v => v != null), P = hi ? f.pts : f.pts.map(p => p.slice(0, 2)); return mkRoute(f.name, 'run', P, C.lineLen(P), hi ? C.gain(e) : 0); };
@@ -2199,7 +2200,7 @@ async function tapRun(id, f) {
   if (!lineUp.has(id)) runs = runs.map(x => x.id === id ? r : x); return false;
 }
 async function saveRun1(r, last) {
-  try { if (!await put('runs/' + r.id, strip(r))) { say('Saving is not available here. Close Contour and open it again.'); return false; } }
+  try { if (!await put('runs/' + r.id, strip(r))) { say('Saving is not available here. ' + (window.contourHost ? 'Close Contour and open it again.' : 'Open the page while signed in to Claude.')); return false; } }
   catch (e) { $('d-ed').hidden ? say(e.code === 'quota_exceeded' ? 'Your log is full. Delete some old activities first.' : 'Could not save. Check your connection and try again.') : cutFail(e); return false; }
   if (last()) runs = runs.filter(x => x.id !== r.id).concat(r); order(); return true;
 }
@@ -2300,7 +2301,7 @@ if (window.contourHost) contourHost.ready({
   add: async a => { await hkFree(); busy = true; try { return await store(a); } finally { settle(); } },
   days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } if (new1) { Object.assign(health, o); await put('health/y' + y, { days: o }); } } }
 });
-const gmSoon = () => { if (document.hidden) return; gmT.forEach(clearTimeout); gmT = [1500, 15000, 35000, 70000, 120000].map(t => setTimeout(gmail, t)); };
+const gmSoon = () => { if (window.contourHost) return; if (document.hidden) return; gmT.forEach(clearTimeout); gmT = [1500, 15000, 35000, 70000, 120000].map(t => setTimeout(gmail, t)); };
 gmSoon(); document.addEventListener('visibilitychange', gmSoon); window.addEventListener('pageshow', gmSoon);
 async function fromText(t) {
   const m = $('p-m'); if (!t.trim()) { m.textContent = 'Paste the text first.'; return; } if (busy) { m.textContent = 'Still working on the last one. Try again in a moment.'; return; } if (!loaded) { m.textContent = 'Still loading your log. Try again in a few seconds.'; return; }
@@ -2329,7 +2330,7 @@ $('p-now').onclick = () => pasteNow(); $('h-now').onclick = () => pasteNow(true)
 // once a paste has worked, pasting moves to the top of Add and onto Home
 const pasted = () => { document.body.classList.toggle('past', !!cfg.past); $('h-p').hidden = !cfg.past; };
 // the + on Home opens a short menu, so new runs are two taps away
-$('h-add').onclick = e => { e.preventDefault(); act('Add activity', [['Choose a run file', () => { location.hash = 'add'; $('file2').click(); }], ['More ways to add', () => { location.hash = 'add'; }]]); };
+$('h-add').onclick = e => { e.preventDefault(); act('Add activity', [...(window.contourHost ? [] : [['Paste new runs', () => pasteNow(true)]]), ['Choose a run file', () => { location.hash = 'add'; $('file2').click(); }], ['More ways to add', () => { location.hash = 'add'; }]]); };
 // the address is only known when the page is not shown inside another one
 { let u = ''; try { u = window.top === window ? /^https:/.test(location.href) ? location.href.split('#')[0] : '' : /^https:\/\/[^/]+\/.*artifact/.test(document.referrer) ? document.referrer : ''; } catch (e) { } if (u) { $('p-lt').hidden = true; $('p-lu').textContent = u; $('p-lu').hidden = $('p-lc').hidden = false; $('p-lc').onclick = async () => { try { await navigator.clipboard.writeText(u); $('p-lc').textContent = 'Copied'; } catch (e) { $('p-lc').textContent = 'Press and hold the link to copy it'; } }; } }
 async function take(files) {
@@ -2427,7 +2428,7 @@ let dayWas = today(); const newDay = () => { if (document.hidden || today() === 
 document.addEventListener('visibilitychange', newDay); window.addEventListener('focus', newDay); window.addEventListener('pageshow', newDay); setInterval(newDay, 60000);
 (async () => {
   db = window.claude?.use ? await claude.use('db') : null;
-  if (!db) { loaded = true; say('Your saved log is not available here. Close Contour and open it again.', 1); show(); return; }
+  if (!db) { loaded = true; say('Your saved log is not available here. ' + (window.contourHost ? 'Close Contour and open it again.' : 'Open the page while signed in to Claude.'), 1); show(); return; }
   const slow = setTimeout(() => say('Your log is taking a while to load. Check your connection.', 1), 10000);
   const err = () => { clearTimeout(slow); say('Lost the connection to your log. Close and reopen the page.', 1); };
   db.doc('config/main').onSnapshot(s => { if (s.exists) { cfgSaved = true; cfg = { ...cfg, ...s.data() }; if (!$('v-set').contains(document.activeElement)) fillCfg(); redraw(); } }, err);
@@ -2446,4 +2447,5 @@ document.addEventListener('visibilitychange', newDay); window.addEventListener('
 show();
 }
 </script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body></html>
