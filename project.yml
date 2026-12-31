@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "1.1"
     CURRENT_PROJECT_VERSION: "1"
     # Override on the xcodebuild command line. See docs/SETUP.md.
     CONTOUR_BUNDLE_ID: com.example.contour
@@ -40,7 +40,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiredDeviceCapabilities: [arm64, healthkit]
         ITSAppUsesNonExemptEncryption: false
-        NSHealthShareUsageDescription: Contour reads your workouts, routes, heart rate, power, steps, sleep and fitness so it can show your training. They stay on this iPhone.
+        NSHealthShareUsageDescription: Contour reads your workouts, routes, heart rate, power, steps, sleep and fitness so it can show your training. They stay on this iPhone unless you connect your own private Claude link.
         NSHealthUpdateUsageDescription: Contour never writes to Apple Health.
         NSCameraUsageDescription: Contour uses the camera only when you choose to add a photo to a workout.
         NSPhotoLibraryAddUsageDescription: Contour saves a picture of your workout only when you choose Save Image.
@@ -49,6 +49,7 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
 schemes:
   Contour:
     build: { targets: { Contour: all } }

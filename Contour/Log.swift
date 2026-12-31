@@ -1,0 +1,189 @@
+import CoreLocation
+import SwiftUI
+
+/// One activity, read from the document the shared code saved.
+struct Run: Identifiable, Hashable, Sendable {
+    var id = "", day = "", time = "", kind = "other", title = "", notes = "", from = "", line = ""
+    var sec = 0.0, dist = 0.0
+    var hr, max, elev, cal, pow, cad, steps, temp: Double?
+    var fav = false
+    var muscles: [String] = []
+    var best: [String: Double] = [:]
+    /// Seconds at each heart rate, starting at `beatFrom`.
+    var beatFrom = 0, beats: [Double] = []
+
+    init?(id: String, _ o: [String: Any]) {
+        guard let day = o["day"] as? String, let kind = o["kind"] as? String else { return nil }
+        func n(_ k: String) -> Double? { (o[k] as? NSNumber).map(\.doubleValue).flatMap { $0 > 0 ? $0 : nil } }
+        func s(_ k: String) -> String { o[k] as? String ?? "" }
+        self.id = id; self.day = day; self.kind = kind
+        time = s("time"); title = s("title"); notes = s("notes"); from = s("from"); line = s("line")
+        sec = n("sec") ?? 0; dist = n("dist") ?? 0
+        hr = n("hr"); max = n("max"); elev = n("elev"); cal = n("cal"); pow = n("pow"); cad = n("cad"); steps = n("steps")
+        temp = (o["temp"] as? NSNumber)?.doubleValue
+        fav = (o["fav"] as? NSNumber)?.boolValue ?? false
+        muscles = o["mus"] as? [String] ?? []
+        best = (o["best"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.doubleValue }
+        if let h = o["hz"] as? [String: Any] { beatFrom = (h["a"] as? NSNumber)?.intValue ?? 0; beats = (h["s"] as? [Any] ?? []).map { ($0 as? NSNumber)?.doubleValue ?? 0 } }
+    }
+
+    var name: String {
+        if !title.isEmpty { return title }
+        let word = ["run": "Run", "walk": "Walk", "hike": "Hike", "ride": "Ride", "swim": "Swim", "soccer": "Soccer", "strength": "Weight Training"][kind] ?? "Workout"
+        guard let h = Int(time.prefix(2)) else { return word }
+        return (h < 12 ? "Morning " : h < 17 ? "Afternoon " : "Evening ") + word
+    }
+    var symbol: String {
+        ["run": "figure.run", "walk": "figure.walk", "hike": "figure.hiking", "ride": "figure.outdoor.cycle", "swim": "figure.pool.swim", "soccer": "figure.soccer", "strength": "figure.strengthtraining.traditional"][kind] ?? "figure.mixed.cardio"
+    }
+    var onFoot: Bool { ["run", "walk", "hike"].contains(kind) }
+    var date: Date { Day.date(day) }
+    var when: String { date.formatted(.dateTime.weekday(.wide).month().day()) + (time.isEmpty ? "" : " at " + clockTime) }
+    private var clockTime: String {
+        let p = time.split(separator: ":").compactMap { Int($0) }
+        guard p.count >= 2, let d = Calendar.current.date(bySettingHour: p[0], minute: p[1], second: 0, of: date) else { return time }
+        return d.formatted(date: .omitted, time: .shortened)
+    }
+    var path: [CLLocationCoordinate2D] {
+        line.split(separator: " ").compactMap { p in
+            let q = p.split(separator: ",").compactMap { Double($0) }
+            return q.count > 1 ? CLLocationCoordinate2D(latitude: q[0], longitude: q[1]) : nil
+        }
+    }
+}
+
+/// What was recorded during one activity.
+struct Track: Decodable, Sendable {
+    struct Lap: Decodable, Sendable { var sec: Double?, dist: Double?, hr: Double? }
+    var t: [Double?] = []
+    var d, h, e, w, c, m, la, lo: [Double?]?
+    var laps: [Lap]?
+    var seconds: [Double] { t.map { $0 ?? 0 } }
+    var metres: [Double]? { d.map { $0.map { $0 ?? 0 } } }
+
+    struct Split: Identifiable, Sendable { let id: Int, length, sec: Double, hr: Double?, climb: Double? }
+    /// The same cut the shared code makes (splits in web/core.js).
+    func splits(_ len: Double) -> [Split] {
+        guard let d = metres, d.count > 2, d.count == t.count, let tot = d.last else { return [] }
+        let moving = m?.map { $0 ?? 0 } ?? [], T = moving.count == d.count && (moving.last ?? 0) > 0 ? moving : seconds, n = d.count
+        var out: [Split] = [], from = (t: T[0], i: 0), x = 0.0, i = 1
+        while x < tot - len * 0.05 {
+            let end = Swift.min(tot, x + len)
+            while i < n - 1, d[i] < end { i += 1 }
+            let s = d[i] - d[i - 1], f = s > 0 ? Swift.min(1, Swift.max(0, (end - d[i - 1]) / s)) : 1, at = T[i - 1] + f * (T[i] - T[i - 1])
+            let hs = (h ?? []).count == n ? h![from.i...i].compactMap { $0 }.filter { $0 > 0 } : []
+            let net: Double? = (e ?? []).count == n ? e![i].flatMap { b in e![from.i].map { b - $0 } } : nil
+            out.append(Split(id: out.count + 1, length: end - x, sec: at - from.t, hr: hs.isEmpty ? nil : hs.reduce(0, +) / Double(hs.count), climb: net))
+            from = (at, i); x += len
+        }
+        return out
+    }
+}
+
+struct HealthDay: Identifiable, Sendable { let id: String; var sleep, rhr, hrv, vo2: Double?; var date: Date { Day.date(id) } }
+struct Planned: Identifiable, Sendable { let id, day, title, note: String; let dist: Double; var date: Date { Day.date(day) } }
+struct Settings: Sendable { var name = "", metric = false, race = "", goal = 0.0, zones: [Double] = [120, 145, 160, 175] }
+
+/// Everything the native screens show. Follows the documents by itself.
+@MainActor
+final class Log: ObservableObject {
+    static let shared = Log()
+    @Published private(set) var runs: [Run] = []
+    @Published private(set) var health: [HealthDay] = []
+    @Published private(set) var plan: [Planned] = []
+    @Published private(set) var settings = Settings()
+    @Published private(set) var loaded = false
+    private var timer: Task<Void, Never>?
+
+    private init() { Task { await load() } }
+
+    func changed() {
+        guard timer == nil else { return }
+        timer = Task { try? await Task.sleep(for: .milliseconds(400)); timer = nil; await load() }
+    }
+
+    private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings() }
+
+    private func load() async {
+        guard let text = try? await DocStore.shared.all() else { return }
+        let a = await Task.detached(priority: .userInitiated) { Self.read(text) }.value
+        runs = a.runs; health = a.health; plan = a.plan; settings = a.settings; Units.metric = a.settings.metric; loaded = true
+    }
+
+    private nonisolated static func read(_ text: String) -> All {
+        var a = All()
+        for (path, t) in (try? JSONDecoder().decode([String: String].self, from: Data(text.utf8))) ?? [:] {
+            guard let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { continue }
+            let p = path.split(separator: "/").map(String.init), id = p[1]
+            func n(_ d: [String: Any], _ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
+            switch p[0] {
+            case "runs": if let r = Run(id: id, o) { a.runs.append(r) }
+            case "health": for (d, v) in o["days"] as? [String: [String: Any]] ?? [:] { a.health.append(HealthDay(id: d, sleep: n(v, "sleep"), rhr: n(v, "rhr"), hrv: n(v, "hrv"), vo2: n(v, "vo2"))) }
+            case "plan": if let d = o["day"] as? String { a.plan.append(Planned(id: id, day: d, title: o["title"] as? String ?? "Workout", note: o["note"] as? String ?? "", dist: n(o, "dist") ?? 0)) }
+            case "config" where id == "main":
+                a.settings.name = o["name"] as? String ?? ""; a.settings.metric = o["unit"] as? String == "km"
+                a.settings.race = o["race"] as? String ?? ""; a.settings.goal = n(o, "goal") ?? 0
+                if let z = (o["z"] as? [NSNumber])?.map(\.doubleValue), z.count == 4 { a.settings.zones = z }
+            default: break
+            }
+        }
+        a.runs.sort { ($0.day + $0.time, $0.id) > ($1.day + $1.time, $1.id) }
+        a.health.sort { $0.id < $1.id }; a.plan.sort { $0.day < $1.day }
+        return a
+    }
+
+    func track(_ id: String) async -> Track? {
+        guard let t = try? await DocStore.shared.get("tracks/" + id), !t.isEmpty else { return nil }
+        return await Task.detached { try? JSONDecoder().decode(Track.self, from: Data(t.utf8)) }.value
+    }
+
+    /// Changes some fields of an activity (NSNull removes one) and leaves the rest as it was.
+    func edit(_ id: String, _ change: [String: Any]) async -> Bool {
+        guard let t = try? await DocStore.shared.get("runs/" + id), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { return false }
+        for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
+        guard let d = try? JSONSerialization.data(withJSONObject: o) else { return false }
+        return await WebHost.shared.save("runs/" + id, String(decoding: d, as: UTF8.self))
+    }
+
+    // MARK: Totals
+
+    struct Sum { var n = 0, dist = 0.0, sec = 0.0, climb = 0.0 }
+    func sum(_ from: Date, _ to: Date = .distantFuture, _ kind: String = "run") -> Sum {
+        let a = Day.text(from), b = to == .distantFuture ? "9999" : Day.text(to)
+        return runs.reduce(into: Sum()) { s, r in if r.kind == kind, r.day >= a, r.day < b { s.n += 1; s.dist += r.dist; s.sec += r.sec; s.climb += r.elev ?? 0 } }
+    }
+    struct Week: Identifiable { let id: Date; let sum: Sum }
+    func weeks(_ n: Int, _ kind: String) -> [Week] {
+        let now = Day.monday(.now)
+        return (0..<n).reversed().map { i in let a = Day.add(now, -7 * i); return Week(id: a, sum: sum(a, Day.add(a, 7), kind)) }
+    }
+    /// Weeks in a row with any activity.
+    var streak: Int {
+        let have = Set(runs.map { Day.text(Day.monday($0.date)) })
+        var a = Day.monday(.now), n = 0
+        if !have.contains(Day.text(a)) { a = Day.add(a, -7) }
+        while have.contains(Day.text(a)) { n += 1; a = Day.add(a, -7) }
+        return n
+    }
+}
+
+enum Day {
+    private static let form: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"; return f }()
+    static func date(_ s: String) -> Date { form.date(from: s) ?? .distantPast }
+    static func text(_ d: Date) -> String { form.string(from: d) }
+    static func add(_ d: Date, _ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: d) ?? d }
+    static func monday(_ d: Date) -> Date { let s = Calendar.current.startOfDay(for: d); return add(s, -((Calendar.current.component(.weekday, from: s) + 5) % 7)) }
+}
+
+@MainActor
+enum Units {
+    static var metric = false
+    static var length: Double { metric ? 1000 : 1609.344 }
+    static var short: String { metric ? "km" : "mi" }
+    static func distance(_ m: Double, _ digits: Int = 2) -> String { (m / length).formatted(.number.precision(.fractionLength(digits))) + " " + short }
+    static func climb(_ m: Double) -> String { Int((metric ? m : m / 0.3048).rounded()).formatted() + (metric ? " m" : " ft") }
+    static func clock(_ s: Double) -> String { let n = Int(s.rounded()), h = n / 3600, m = n % 3600 / 60; return h > 0 ? String(format: "%d:%02d:%02d", h, m, n % 60) : String(format: "%d:%02d", m, n % 60) }
+    static func hours(_ s: Double) -> String { let m = Int((s / 60).rounded()); return m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m" }
+    static func pace(_ sec: Double, _ m: Double) -> String { m > 0 ? clock(sec / (m / length)) + " /" + short : "" }
+    static func speed(_ sec: Double, _ m: Double) -> String { sec > 0 ? (m / length / sec * 3600).formatted(.number.precision(.fractionLength(1))) + (metric ? " km/h" : " mph") : "" }
+}

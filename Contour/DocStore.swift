@@ -1,7 +1,7 @@
 import Foundation
 
 /// Contour's documents, one JSON file each: Application Support/log/<collection>/<id>.json.
-/// Included in the iPhone's own backup. Nothing leaves the phone.
+/// Included in the iPhone's own backup. They leave the phone only through LiveLink, when the owner connects it.
 actor DocStore {
     enum Failure: LocalizedError {
         case path
@@ -11,6 +11,10 @@ actor DocStore {
     /// Big documents, read one at a time instead of at launch.
     private static let heavy: Set<String> = ["tracks", "photos"]
     private let root: URL
+    static let shared = DocStore()
+    /// Told about every change, with the document's name.
+    private var watch: (@Sendable (String) -> Void)?
+    func onChange(_ f: @escaping @Sendable (String) -> Void) { watch = f }
 
     init(root: URL? = nil) {
         self.root = root ?? URL.applicationSupportDirectory.appending(path: "log", directoryHint: .isDirectory)
@@ -46,10 +50,20 @@ actor DocStore {
         let f = try file(path)
         try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: f, options: .atomic)
+        watch?(path)
     }
 
     func delete(_ path: String) throws {
         let f = try file(path)
         if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }
+        watch?(path)
+    }
+
+    /// The names of all documents except photos, which never go to the live link.
+    func names() -> [String] {
+        let fm = FileManager.default
+        return ((try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent != "photos" }.flatMap { folder in
+            ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.map { folder.lastPathComponent + "/" + $0.deletingPathExtension().lastPathComponent }
+        }
     }
 }

@@ -2,18 +2,16 @@ import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
 
-struct WebScreen: UIViewRepresentable {
-    let host: WebHost
-    func makeUIView(context: Context) -> WKWebView { host.view }
-    func updateUIView(_ view: WKWebView, context: Context) {}
-}
-
 /// Shows the screens in `web/` and answers what they ask for (see web/native.js).
 @MainActor
 final class WebHost: NSObject, ObservableObject {
+    static let shared = WebHost()
     let view: WKWebView
-    private let docs = DocStore()
-    private let health = HealthSync()
+    /// Where the web page is, for example "gallery".
+    @Published private(set) var at = "runs"
+    @Published private(set) var healthStatus = ""
+    private let docs = DocStore.shared
+    private let health = HealthSync.shared
 
     override init() {
         let c = WKWebViewConfiguration()
@@ -51,9 +49,25 @@ final class WebHost: NSObject, ObservableObject {
         case "copy": UIPasteboard.general.string = text; return true
         case "paste": return UIPasteboard.general.string ?? ""
         case "share": return try await share(m)
+        case "status": healthStatus = text; return true
+        case "at": at = text; return true
         case "sync": return try await sync()
         default: throw CocoaError(.featureUnsupported)
         }
+    }
+
+    /// Opens one of the web pages. `bare` hides its own title row, because the native bar shows it.
+    func open(_ hash: String, bare: Bool) {
+        at = hash
+        view.evaluateJavaScript("document.documentElement.classList.toggle('bare', \(bare)); location.hash = '\(hash.filter { $0.isLetter || $0.isNumber || "-_".contains($0) })'; scrollTo(0, 0)", completionHandler: nil)
+    }
+
+    func lookNow() { view.evaluateJavaScript("window.contourHost && void contourHost.look()", completionHandler: nil) }
+
+    /// Changes a document through the page, so both sides stay the same.
+    func save(_ path: String, _ text: String) async -> Bool {
+        let r = try? await view.callAsyncJavaScript("return await contourHost.save(p, t)", arguments: ["p": path, "t": text], in: nil, contentWorld: .page)
+        return (r as? Bool) ?? false
     }
 
     // MARK: Apple Health
@@ -62,6 +76,7 @@ final class WebHost: NSObject, ObservableObject {
         let r = await health.sync(
             workout: { [weak self] json, i, n in await self?.hand("add", json, i, n) ?? false },
             days: { [weak self] json in await self?.hand("days", json, 0, 0) ?? false })
+        if r.error == nil, !r.locked { LiveLink.shared.fullSyncDone() }
         return String(decoding: try JSONEncoder().encode(r), as: UTF8.self)
     }
 

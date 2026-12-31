@@ -5,6 +5,7 @@ import HealthKit
 /// Reads workouts from Apple Health with everything recorded during them. Read only.
 @MainActor
 final class HealthSync {
+    static let shared = HealthSync()
     struct Report: Codable, Sendable {
         var found = 0
         var locked = false
@@ -36,6 +37,7 @@ final class HealthSync {
         do {
             try await store.requestAuthorization(toShare: [], read: reads)
             let all = try await HKSampleQueryDescriptor(predicates: [.workout()], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)]).result(for: store)
+            deliver()
             report.found = all.count
             let recent = Date.now.addingTimeInterval(-2 * 86400)
             let todo = all.filter { !done.contains($0.uuid.uuidString) || $0.endDate > recent }
@@ -54,6 +56,36 @@ final class HealthSync {
             remember(); report.error = error.localizedDescription
         }
         return report
+    }
+
+    /// The last two days, for sending while the app is in the background. Never asks for permission.
+    func recent() async -> [(id: String, json: String)] {
+        let since = HKQuery.predicateForSamples(withStart: Date.now.addingTimeInterval(-2 * 86400), end: nil)
+        guard HKHealthStore.isHealthDataAvailable(),
+              let all = try? await HKSampleQueryDescriptor(predicates: [.workout(since)], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 6).result(for: store) else { return [] }
+        var out: [(id: String, json: String)] = []
+        for w in all { if let d = try? await detail(w), let j = try? json(d) { out.append((w.uuid.uuidString, j)) } }
+        return out
+    }
+
+    private var watching = false
+    /// Apple Health wakes the app when a workout or its route arrives, also when Contour is closed.
+    func watch(_ f: @escaping @MainActor () async -> Void) {
+        guard !watching, HKHealthStore.isHealthDataAvailable() else { return }
+        watching = true
+        for type in [HKObjectType.workoutType(), HKSeriesType.workoutRoute()] as [HKSampleType] {
+            store.execute(HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
+                guard error == nil else { return done() }
+                Task { @MainActor in await f(); done() }
+            })
+        }
+        deliver()
+    }
+    /// Works only once the owner has allowed Apple Health, so it is asked again after every look.
+    func deliver() {
+        for type in [HKObjectType.workoutType(), HKSeriesType.workoutRoute()] as [HKSampleType] {
+            store.enableBackgroundDelivery(for: type, frequency: .immediate) { _, _ in }
+        }
     }
 
     private func json(_ o: [String: Any]) throws -> String {

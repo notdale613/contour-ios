@@ -1,6 +1,35 @@
 // Runs only inside the iPhone app. Gives the screens their storage, copying and sharing,
 // and turns what HealthKit sends into Contour activities. Loaded before every other script.
 (() => {
+  // One workout from HealthKit, turned into the same shape Contour makes from a Health export.
+  const perMin = L => L.map(([a, b, n]) => [a, b, Math.round(n / (b - a) * 6e4)]).filter(([a, b, q]) => b - a >= 2000 && b - a <= 9e5 && q > 70 && q < 260);
+  const toAct = w => {
+    const C = Core, info = { ...w.info }, d = info.dist || (w.legs || []).reduce((s, l) => s + (l.d || 0), 0); info.dist = d;
+    if (info.hum != null) info.hum = info.hum > 100 ? info.hum / 100 : info.hum <= 1 ? info.hum * 100 : info.hum;
+    const ev = w.ev || [], cut = ev.filter(e => e.lap && e.b - e.a < 1000).map(e => e.a).sort((a, b) => a - b), at = [info.t0, ...cut, info.t1];
+    info.laps = (w.legs || []).length > 1 ? w.legs.map(l => ({ a: l.a, b: l.b })) : cut.length ? at.slice(1).map((b, i) => ({ a: at[i], b })) : ev.filter(e => e.b - e.a >= 1000).map(e => ({ a: e.a, b: e.b }));
+    const h = w.hr.slice().sort((a, b) => a[0] - b[0]), who = [], legs = { who, n: 0, a: [], l: [], m: [], s: [] };
+    for (const [a, b, m, src] of w.dist) {
+      const l = (b - a) / 1000; if (!(l > 0 && l <= 900 && m / l > .4 && m / l < 12)) continue;
+      let i = who.indexOf(src); if (i < 0) i = who.push(src) - 1; legs.a.push(a); legs.l.push(l); legs.m.push(m); legs.s.push(i); legs.n++;
+    }
+    const pts = w.route.map(([t, la, lo, e]) => ({ t, la, lo, e }));
+    return C.build(info, pts, Float64Array.from(h, x => x[0]), Uint8Array.from(h, x => Math.min(255, x[1])), { legs, pow: w.pow.slice().sort((a, b) => a[0] - b[0]), steps: perMin(w.steps).sort((a, b) => a[0] - b[0]) });
+  };
+  // Phone, watch and other apps can all log the same night, so overlaps are merged before adding up.
+  const toDays = q => {
+    const days = {}, day = d => days[d] ||= {};
+    for (const k of ['rhr', 'vo2']) for (const [d, v] of q[k] || []) day(d)[k] = k === 'vo2' ? Math.round(v * 10) / 10 : Math.round(v);
+    const hv = {}; for (const [d, v] of q.hrv || []) (hv[d] ||= []).push(v); for (const d in hv) day(d).hrv = Math.round(hv[d].reduce((a, b) => a + b, 0) / hv[d].length);
+    let end = 0, sum = 0, wake = ''; const S = {}, night = () => { if (sum) S[wake] = (S[wake] || 0) + sum; sum = 0; };
+    for (const [a, b, d] of (q.sleep || []).slice().sort((a, b) => a[0] - b[0])) { if (end && a - end > 108e5) night(); const add = b - Math.max(a, end); if (add > 0) { sum += add; end = b; wake = d; } }
+    night(); for (const d in S) day(d).sleep = Math.round(S[d] / 36e4) / 10;
+    return days;
+  };
+
+  // in the background the app runs this file and core.js without any page
+  if (typeof window === 'undefined') { globalThis.ContourHealth = { act: t => JSON.stringify(toAct(JSON.parse(t))) }; return; }
+
   const bridge = window.webkit && webkit.messageHandlers && webkit.messageHandlers.contour;
   if (!bridge) return;
   const call = async (op, o = {}) => bridge.postMessage({ op, ...o });
@@ -51,34 +80,8 @@
   });
 
   // ---------- Apple Health ----------
-  // One workout from HealthKit, turned into the same shape Contour makes from a Health export.
-  const perMin = L => L.map(([a, b, n]) => [a, b, Math.round(n / (b - a) * 6e4)]).filter(([a, b, q]) => b - a >= 2000 && b - a <= 9e5 && q > 70 && q < 260);
-  const toAct = w => {
-    const C = Core, info = { ...w.info }, d = info.dist || (w.legs || []).reduce((s, l) => s + (l.d || 0), 0); info.dist = d;
-    if (info.hum != null) info.hum = info.hum > 100 ? info.hum / 100 : info.hum <= 1 ? info.hum * 100 : info.hum;
-    const ev = w.ev || [], cut = ev.filter(e => e.lap && e.b - e.a < 1000).map(e => e.a).sort((a, b) => a - b), at = [info.t0, ...cut, info.t1];
-    info.laps = (w.legs || []).length > 1 ? w.legs.map(l => ({ a: l.a, b: l.b })) : cut.length ? at.slice(1).map((b, i) => ({ a: at[i], b })) : ev.filter(e => e.b - e.a >= 1000).map(e => ({ a: e.a, b: e.b }));
-    const h = w.hr.slice().sort((a, b) => a[0] - b[0]), who = [], legs = { who, n: 0, a: [], l: [], m: [], s: [] };
-    for (const [a, b, m, src] of w.dist) {
-      const l = (b - a) / 1000; if (!(l > 0 && l <= 900 && m / l > .4 && m / l < 12)) continue;
-      let i = who.indexOf(src); if (i < 0) i = who.push(src) - 1; legs.a.push(a); legs.l.push(l); legs.m.push(m); legs.s.push(i); legs.n++;
-    }
-    const pts = w.route.map(([t, la, lo, e]) => ({ t, la, lo, e }));
-    return C.build(info, pts, Float64Array.from(h, x => x[0]), Uint8Array.from(h, x => Math.min(255, x[1])), { legs, pow: w.pow.slice().sort((a, b) => a[0] - b[0]), steps: perMin(w.steps).sort((a, b) => a[0] - b[0]) });
-  };
-  // Phone, watch and other apps can all log the same night, so overlaps are merged before adding up.
-  const toDays = q => {
-    const days = {}, day = d => days[d] ||= {};
-    for (const k of ['rhr', 'vo2']) for (const [d, v] of q[k] || []) day(d)[k] = k === 'vo2' ? Math.round(v * 10) / 10 : Math.round(v);
-    const hv = {}; for (const [d, v] of q.hrv || []) (hv[d] ||= []).push(v); for (const d in hv) day(d).hrv = Math.round(hv[d].reduce((a, b) => a + b, 0) / hv[d].length);
-    let end = 0, sum = 0, wake = ''; const S = {}, night = () => { if (sum) S[wake] = (S[wake] || 0) + sum; sum = 0; };
-    for (const [a, b, d] of (q.sleep || []).slice().sort((a, b) => a[0] - b[0])) { if (end && a - end > 108e5) night(); const add = b - Math.max(a, end); if (add > 0) { sum += add; end = b; wake = d; } }
-    night(); for (const d in S) day(d).sleep = Math.round(S[d] / 36e4) / 10;
-    return days;
-  };
-
   let app = null, ready = false, state = 'Contour has not looked yet.', running = false, tally = null;
-  const show = t => { state = t; const e = document.getElementById('hk-m'); if (e) e.textContent = t; };
+  const show = t => { state = t; call('status', { text: t }).catch(() => {}); const e = document.getElementById('hk-m'); if (e) e.textContent = t; };
   const sync = async loud => {
     if (!app || running) return; running = true; tally = { neu: [], up: 0, bad: 0, open: false }; const b = document.getElementById('hk-go'); if (b) b.disabled = true;
     if (loud) show('Looking in Apple Health…');
@@ -104,9 +107,13 @@
       } catch (e) { console.error(e); tally.bad++; return false; }
     },
     async days(text) { try { await app.days(toDays(JSON.parse(text))); return true; } catch (e) { return false; } },
+    // the native screens change a document through here, so both sides stay the same
+    async save(p, t) { await db.doc(p).set(JSON.parse(t)); return true; },
+    async look() { await sync(true); return true; },
     // the app came back to the front
     wake() { if (ready) sync(); }
   };
   document.documentElement.classList.add('native');
+  addEventListener('hashchange', () => call('at', { text: location.hash.slice(1) || 'runs' }).catch(() => {}));
   document.addEventListener('DOMContentLoaded', () => { show(state); const b = document.getElementById('hk-go'); if (b) b.onclick = () => sync(true); });
 })();

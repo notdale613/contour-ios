@@ -19,7 +19,7 @@ const unit = S => S.get('config/main')?.unit === 'km' ? ['km', 1000] : ['mi', MI
 const brief = (r, [u, m]) => clean({
   id: r.id, date: r.day, start: r.time, type: r.kind, title: r.title, ['distance_' + u]: r.dist ? round(r.dist / m) : undefined, time: r.sec ? clock(r.sec) : undefined,
   ['pace_per_' + u]: r.dist > 50 && r.sec && /run|walk|hike/.test(r.kind) ? clock(r.sec / (r.dist / m)) : undefined, avg_hr: r.hr, max_hr: r.max, climb_m: r.elev, calories: r.cal, avg_power_w: r.pow, cadence_spm: r.cad,
-  detail_pending: r.fresh ? 'Sent in the background. Splits and samples follow when Contour is next opened.' : undefined
+  just_arrived: r.fresh ? true : undefined
 });
 // a workout sent in the background is replaced once the app has read it fully
 const activities = S => {
@@ -38,6 +38,7 @@ export function splits(k, len) {
   for (let x = 0, a = { t: T[0], i: 0 }; x < tot - len * .05; x += len) { const end = Math.min(tot, x + len), b = at(end), h = k.h.slice(a.i, b.i + 1).filter(Boolean); out.push({ m: end - x, sec: b.t - a.t, hr: h.length ? Math.round(h.reduce((s, v) => s + v, 0) / h.length) : null, net: k.e ? Math.round(k.e[b.i] - k.e[a.i]) : null }); a = b; }
   return out;
 }
+const trackOf = (S, r) => S.get((r.fresh ? 'freshtracks/' : 'tracks/') + r.id);
 const jobs = {
   training_overview(a, S) {
     const U = unit(S), L = activities(S), c = S.get('config/main') || {}, now = new Date().toISOString().slice(0, 10), weeks = {};
@@ -51,13 +52,13 @@ const jobs = {
     return clean({ phone_last_sent: S.synced, found: L.length, activities: L.slice(o, o + n).map(r => brief(r, unit(S))), next_offset: o + n < L.length ? o + n : undefined });
   },
   get_activity(a, S) {
-    const r = one(S, a.id), U = unit(S), k = r.fresh ? null : S.get('tracks/' + r.id), shoe = (S.get('config/main')?.shoes || []).find(s => s.id === r.shoe);
+    const r = one(S, a.id), U = unit(S), k = trackOf(S, r), shoe = (S.get('config/main')?.shoes || []).find(s => s.id === r.shoe);
     return clean({ ...brief(r, U), notes: r.notes, effort_1_to_10: r.rpe, shoes: shoe?.name, muscles: r.mus, temperature_c: r.temp, humidity_pct: r.hum, source: r.from, best_efforts: r.best && Object.fromEntries(Object.entries(r.best).map(([n, s]) => [n, clock(s)])), best_power_w_by_seconds: r.pp, heart_rate_seconds: r.hz && { from_bpm: r.hz.a, seconds_at_each_bpm: r.hz.s },
       splits: k ? splits(k, U[1]).map((s, i) => clean({ n: i + 1, ['length_' + U[0]]: round(s.m / U[1]), time: clock(s.sec), ['pace_per_' + U[0]]: clock(s.sec / (s.m / U[1])), avg_hr: s.hr, net_climb_m: s.net })) : undefined,
       laps: k?.laps?.map((l, i) => clean({ n: i + 1, ['distance_' + U[0]]: round(l.dist / U[1]), time: clock(l.sec), avg_hr: l.hr })) });
   },
   get_activity_samples(a, S) {
-    const r = one(S, a.id), k = r.fresh ? null : S.get('tracks/' + r.id); if (!k?.t) throw Error(r.fresh ? 'The detail arrives when Contour is next opened on the iPhone.' : 'Nothing was recorded second by second for this activity.');
+    const r = one(S, a.id), k = trackOf(S, r); if (!k?.t) throw Error('Nothing was recorded second by second for this activity.');
     const cols = [['second', 't'], ['distance_m', 'd'], ['hr', 'h'], ['elevation_m', 'e'], ['power_w', 'w'], ['cadence_spm', 'c'], ...(a.route ? [['lat', 'la'], ['lon', 'lo']] : [])].filter(([, c]) => k[c]), every = Math.max(1, a.every ?? 15), rows = []; let next = 0;
     k.t.forEach((t, i) => { if (t >= next || i === k.t.length - 1) { rows.push(cols.map(([, c]) => k[c][i])); next = t + every; } });
     return { id: r.id, columns: cols.map(c => c[0]), rows };
