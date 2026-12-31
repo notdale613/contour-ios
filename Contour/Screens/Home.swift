@@ -44,6 +44,7 @@ struct HomeView: View {
                 .pad(.bottom, 20)
             }
             .background(.black)
+            .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0x1F1F1F)).frame(height: 0.8).allowsHitTesting(false) }
             .bar("")
             .stops()
             .refreshable {
@@ -140,8 +141,8 @@ private struct Streak: View {
             HStack {
                 Text("Your streak").font(.u(12.7, .semibold)); Spacer()
                 ShareLink(item: "\(log.streak) week streak in Contour") {
-                    HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(11.2, .semibold)) }
-                        .frame(width: 73 * U, height: 31 * U).overlay { Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.9) }.contentShape(Capsule())
+                    HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(10.9, .bold)) }
+                        .frame(width: 73 * U, height: 31 * U).overlay { Capsule().strokeBorder(.white.opacity(0.42), lineWidth: 0.9) }.contentShape(Capsule())
                 }
             }
             .pad(.leading, 26).pad(.trailing, 24).pad(.top, 9)
@@ -192,14 +193,13 @@ struct Who: View {
     var place = ""
     @EnvironmentObject private var log: Log
     var body: some View {
-        HStack(spacing: 12 * U) {
+        HStack(alignment: .top, spacing: 12 * U) {
             Face(size: 48)
             VStack(alignment: .leading, spacing: 1 * U) {
                 Text(log.shownName).font(.u(12.7, .bold)).frame(height: 19 * U)
                 HStack(spacing: 3 * U) { if let icon, place.isEmpty { Icon(icon, 18) }; Text(line).font(.u(11)).lineLimit(2) }.frame(minHeight: 18 * U)
                 if !place.isEmpty { HStack(spacing: 3 * U) { if let icon { Icon(icon, 18) }; Text(place).font(.u(11)).lineLimit(1) }.frame(height: 18 * U) }
             }
-            .offset(y: -4 * U)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)

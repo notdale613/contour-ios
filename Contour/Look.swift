@@ -50,7 +50,11 @@ extension View {
 private struct BarColour: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
-        if on { content.toolbarBackground(Color.page, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar) } else { content }
+        if on {
+            let page = content.toolbarBackground(Color.page, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+            // the shade under the glass would make the tabs darker than the bar above them
+            if #available(iOS 26.0, *) { page.scrollEdgeEffectHidden(true, for: .top) } else { page }
+        } else { content }
     }
 }
 
@@ -131,7 +135,7 @@ struct Face: View {
 /// The thin arrow at the end of a row.
 struct Go: View {
     var body: some View {
-        Path { p in p.move(to: CGPoint(x: 3.4 * U, y: 1.2 * U)); p.addLine(to: CGPoint(x: 9.4 * U, y: 7.5 * U)); p.addLine(to: CGPoint(x: 3.4 * U, y: 13.8 * U)) }
+        Path { p in p.move(to: CGPoint(x: 3.6 * U, y: 1.9 * U)); p.addLine(to: CGPoint(x: 9.1 * U, y: 7.5 * U)); p.addLine(to: CGPoint(x: 3.6 * U, y: 13.1 * U)) }
             .stroke(Color.soft, style: StrokeStyle(lineWidth: 1.35 * U, lineCap: .round, lineJoin: .round)).size(15).accessibilityHidden(true)
     }
 }
@@ -143,7 +147,8 @@ struct BarIcon: View {
     var size: CGFloat = 25.2
     init(_ name: String, _ size: CGFloat = 25.2) { self.name = name; self.size = size }
     var body: some View {
-        if #available(iOS 26.0, *) { Icon(name, size) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
+        // 24 wide, because the bar adds ten on each side and is 44 high: that makes a circle
+        if #available(iOS 26.0, *) { Icon(name, size).frame(width: 24, height: 24) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
     }
 }
 
@@ -161,12 +166,12 @@ struct Pill: ButtonStyle {
     enum Look { case fill, outline, hot, grey }
     var look = Look.outline, height: CGFloat = 34, size: CGFloat = 12.8, wide = true, side: CGFloat = 14
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.u(size, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        c.label.font(.u(size - 0.3, .bold)).lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(look == .hot ? Color.hot : .white)
             .padding(.horizontal, side * U)
             .frame(maxWidth: wide ? .infinity : nil).frame(height: height * U)
             .background { switch look { case .fill: Capsule().fill(Color.hot); case .grey: Capsule().fill(Color.field); default: Color.clear } }
-            .overlay { switch look { case .outline: Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.9); case .hot: Capsule().strokeBorder(Color.hot.opacity(0.6), lineWidth: 0.9); default: EmptyView() } }
+            .overlay { switch look { case .outline: Capsule().strokeBorder(.white.opacity(0.17), lineWidth: 0.9); case .hot: Capsule().strokeBorder(Color.hot.opacity(0.6), lineWidth: 0.9); default: EmptyView() } }
             .contentShape(Capsule()).opacity(c.isPressed ? 0.6 : 1)
     }
 }
@@ -202,11 +207,11 @@ struct Heading: View {
 /// The black strip with a small capital title, as in Settings.
 struct Strip: View {
     let title: String
-    var note = "", height: CGFloat = 44
-    init(_ t: String, _ note: String = "", height: CGFloat = 44) { title = t; self.note = note; self.height = height }
+    var note = "", height: CGFloat = 45, down: CGFloat = 4.3
+    init(_ t: String, _ note: String = "", height: CGFloat = 45, down: CGFloat = 4.3) { title = t; self.note = note; self.height = height; self.down = down }
     var body: some View {
         HStack { Text(title.uppercased()).font(.u(11, .bold)); Spacer(); Text(note).font(.u(11)).foregroundStyle(Color.dim) }
-            .pad(.horizontal, 16).frame(height: height * U).wide().background(.black).accessibilityAddTraits(.isHeader)
+            .offset(y: down * U).pad(.horizontal, 16).frame(height: height * U).wide().background(.black).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -230,8 +235,8 @@ struct Tabs: View {
         HStack(spacing: 0) {
             ForEach(names.indices, id: \.self) { i in
                 Button { withAnimation(.snappy(duration: 0.28)) { pick = i } } label: {
-                    Text(names[i]).font(.u(15.6, .semibold)).foregroundStyle(pick == i ? .white : Color(hex: 0xC2C2BD))
-                        .wide(.center).frame(height: 55 * U)
+                    Text(names[i]).font(.u(15.3, .bold)).foregroundStyle(pick == i ? .white : Color(hex: 0xC2C2BD))
+                        .offset(y: -1.3 * U).wide(.center).frame(height: 55 * U)
                         .overlay(alignment: .bottom) { if pick == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }
                 }
                 .buttonStyle(Quiet()).accessibilityAddTraits(pick == i ? .isSelected : [])

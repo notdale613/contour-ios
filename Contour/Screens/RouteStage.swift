@@ -28,6 +28,7 @@ struct RouteStage<Page: View>: View {
             let tall = g.size.height, low = tall - (deep ? 72 : 113) * U, shift = open ? low - up + pull : 0
             ZStack(alignment: .topLeading) {
                 RouteMap(path: run.line, fine: track, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
+                shade(g.size.width)
                 if covered { Color.page }
                 ScrollViewReader { reader in
                 ScrollView {
@@ -56,6 +57,11 @@ struct RouteStage<Page: View>: View {
             }
         }
         .ignoresSafeArea().defersSystemGestures(on: open ? .bottom : []).sensoryFeedback(.impact(weight: .light), trigger: open)
+    }
+    /// Dark rounds on the map, just under the glass buttons of the bar, so they are dark on every map.
+    private func shade(_ w: CGFloat) -> some View {
+        let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 50
+        return ForEach(open ? [38, w - 38] : [38, w - 94, w - 38], id: \.self) { x in Circle().fill(Color.page.opacity(0.82)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.allowsHitTesting(false).accessibilityHidden(true)
     }
     private func set(_ on: Bool) { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { open = on; pull = 0; deep = false; if !on { tilt = false } } }
 

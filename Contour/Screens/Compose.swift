@@ -151,11 +151,11 @@ struct AddView: View {
                     Menu { Picker("Kind", selection: $kind) { ForEach(Self.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { drop(name) { Icon(Art.kind(kind), 18) } }
                     PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) {
                         VStack(spacing: 7 * U) { Icon("g-photo", 25); Text("Add Photos").font(.u(12.8, .semibold)) }.foregroundStyle(.white)
-                            .wide(.center).frame(height: 116 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 6 * U))
+                            .wide(.center).frame(height: 116 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 8 * U))
                     }
                     Pictures(pictures: $pictures, picked: $picked, loading: fetching)
-                    Text("Activity Stats").font(.u(19, .bold)).pad(.top, 34)
-                    Button { withAnimation { setDay.toggle() } } label: { drop(Day.when(Day.text(at), at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))))) { Image(systemName: "calendar").font(.u(15)) } }
+                    Text("Activity Stats").font(.u(19.9, .bold)).pad(.top, 34)
+                    Button { withAnimation { setDay.toggle() } } label: { drop(Day.when(Day.text(at), at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))))) { Icon("g-cal", 19) } }
                     if setDay { DatePicker("Date and time", selection: $at, in: ...Date.now).datePickerStyle(.graphical).labelsHidden() }
                     Button { withAnimation { setTime.toggle() } } label: { drop(String(format: "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60), grey: sec == 0) { Image(systemName: "clock").font(.u(15)) } }
                     if setTime { Clock(sec: $sec) }
@@ -180,7 +180,7 @@ struct AddView: View {
     private func hint(_ t: String) -> Text { Text(t).foregroundStyle(Color(hex: 0x8A8A86)) }
     private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".")) }
     private func drop(_ t: String, grey: Bool = false, @ViewBuilder icon: () -> some View) -> some View {
-        HStack(spacing: 8 * U) { icon(); Text(t).font(.system(size: 16 * U)); Spacer(); Image(systemName: "chevron.down").font(.u(12, .semibold)).foregroundStyle(.white) }.foregroundStyle(grey ? Color(hex: 0x8A8A86) : .white).modifier(Box(height: 53))
+        HStack(spacing: 5 * U) { icon(); Text(t).font(.system(size: 16 * U)); Spacer(); Icon("g-more", 18) }.foregroundStyle(grey ? Color(hex: 0x8A8A86) : .white).modifier(Box(height: 53))
     }
     /// Photos can take a while to come from iCloud. Until they are here nothing can be saved without them.
     private func fetch() async {
@@ -210,7 +210,7 @@ struct Box: ViewModifier {
     let height: CGFloat
     func body(content: Content) -> some View {
         content.font(.system(size: 16 * U)).padding(.horizontal, 17 * U).padding(.vertical, 13 * U).frame(maxWidth: .infinity, minHeight: height * U, alignment: .leading)
-            .overlay { RoundedRectangle(cornerRadius: 6 * U).strokeBorder(.white.opacity(0.2), lineWidth: 0.9) }.contentShape(Rectangle())
+            .overlay { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.2), lineWidth: 0.9) }.contentShape(Rectangle())
     }
 }
 

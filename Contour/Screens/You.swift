@@ -67,7 +67,7 @@ struct YouView: View {
         HStack(spacing: 0) {
             ForEach(Array([("Progress", "g-progress"), ("Activities", "g-waves"), ("Gallery", "g-grid"), ("More", "g-list")].enumerated()), id: \.offset) { i, x in
                 Button { withAnimation(.easeOut(duration: 0.2)) { part = i } } label: {
-                    VStack(spacing: 3.8 * U) { Icon(x.1, 26).opacity(part == i ? 1 : 0.76); Text(x.0).font(.u(10.8, .semibold)).foregroundStyle(part == i ? .white : Color(hex: 0xC2C2BD)).frame(height: 14 * U) }
+                    VStack(spacing: 1.6 * U) { Icon(x.1, 26).opacity(part == i ? 1 : 0.76); Text(x.0).font(.u(10.5, .bold)).foregroundStyle(part == i ? .white : Color(hex: 0xC2C2BD)).frame(height: 14 * U) }
                         .pad(.top, 9.8).frame(width: 81.8 * U, height: 55.4 * U, alignment: .top).overlay(alignment: .bottom) { if part == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }.tappable()
                 }
                 .buttonStyle(Quiet()).accessibilityAddTraits(part == i ? .isSelected : [])
@@ -114,9 +114,14 @@ private struct ProgressPart: View {
             link("best") { best }
             HStack(spacing: 18 * U) { NavigationLink { GoalsView() } label: { goal }.buttonStyle(Quiet()); link("effort") { effort } }
             link("log") { week }
-            NavigationLink { StatsView() } label: { Text("See all statistics") }.buttonStyle(Pill(look: .fill, height: 47, size: 15.4)).pad(.vertical, 14)
+            NavigationLink { StatsView() } label: { Text("See all statistics") }.buttonStyle(Pill(look: .fill, height: 47, size: 15.4)).pad(.top, 42).pad(.bottom, 14)
             link("month") { month }
-            sources
+            sources.pad(.top, -6)
+            HStack {
+                Text("Questions about\nyour numbers?").font(.u(14.6)).lineSpacing(2.5 * U); Spacer()
+                NavigationLink { HelpView() } label: { Text("Open Help") }.buttonStyle(Pill(look: .hot, height: 33.5, size: 13, wide: false, side: 24))
+            }
+            .foregroundStyle(.white).pad(.top, 1)
         }
         .pad(.horizontal, 16).pad(.top, 9)
         .background(alignment: .top) {
@@ -189,15 +194,18 @@ private struct ProgressPart: View {
         return Tile {
             HStack { Heading("Month In Sport"); Spacer(); Go() }
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 0) { Text(Date.now.formatted(.dateTime.month(.wide))).font(.u(26, .bold)); Text(Date.now.formatted(.dateTime.year())).font(.u(21.4)).foregroundStyle(Color(hex: 0xC4C4BF)) }
+                VStack(alignment: .leading, spacing: 5.5 * U) { Text(Date.now.formatted(.dateTime.month(.wide))).font(.u(26.9, .bold)).frame(height: 31 * U); Text(Date.now.formatted(.dateTime.year())).font(.u(21.4)).foregroundStyle(Color(hex: 0xC4C4BF)).frame(height: 25 * U) }.pad(.bottom, 3.6)
                 Spacer()
                 HStack(alignment: .bottom, spacing: 4 * U) { ForEach(0..<8, id: \.self) { i in Capsule().fill(i == 7 ? Color.hot : Color.hot.opacity(0.3)).frame(width: 4 * U, height: pt(max(4.0, 50.0 * secs[i] / top))) } }
-                    .pad(.trailing, 10).pad(.bottom, 14).size(112, 82).background { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.09), lineWidth: 1).background { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.05), lineWidth: 1).background(Color.page, in: RoundedRectangle(cornerRadius: 8 * U)).pad(.horizontal, 6).offset(y: 8 * U) }.background(Color.page) }
-                    .frame(width: 112 * U, alignment: .trailing)
+                    .pad(.trailing, 10.5).pad(.bottom, 8.4).frame(width: 112 * U, height: 73 * U, alignment: .bottomTrailing)
+                    // two sheets, of the lower one only the edge shows
+                    .background { sheet(0.09) }.background { sheet(0.07).pad(.horizontal, 6).offset(y: 8 * U) }
+                    .pad(.trailing, 6.4).pad(.bottom, 12)
             }
-            .pad(.top, 12)
+            .pad(.top, 17)
         }
     }
+    private func sheet(_ edge: Double) -> some View { RoundedRectangle(cornerRadius: 8 * U).fill(Color.page).strokeBorder(.white.opacity(edge), lineWidth: 1) }
     private var sources: some View {
         let from = Day.text(Day.add(.now, -30)), recent = log.runs.filter { $0.day > from }, names = Dictionary(grouping: recent) { $0.from.isEmpty ? "Typed in" : $0.from }.mapValues { $0.map(\.day).max() ?? "" }.sorted { $0.value > $1.value }.prefix(4)
         return Tile {
@@ -207,9 +215,9 @@ private struct ProgressPart: View {
                 let d = Calendar.current.dateComponents([.day], from: Day.date(n.value), to: Calendar.current.startOfDay(for: .now)).day ?? 0
                 Source(icon: n.key == "Typed in" ? "g-pen" : "g-dev", title: n.key, text: d < 1 ? "Last used today" : d < 2 ? "Last used yesterday" : "Last used \(d) days ago", go: false)
             }
-            NavigationLink { DevicesView() } label: { Source(icon: "g-link", title: "Connect Apple Health", text: "Your watch’s workouts come in by themselves") }.buttonStyle(Quiet())
+            NavigationLink { DevicesView() } label: { Source(icon: "g-link", title: "Connect Apple Health", text: "Workouts come in by themselves") }.buttonStyle(Quiet())
             NavigationLink(value: Stop.claude) { Source(icon: "g-blocks", title: "Connect to Claude", text: "Chat about your own activities and training") }.buttonStyle(Quiet())
-            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.6, .semibold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.wide(.trailing)
+            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.wide(.trailing).pad(.trailing, 8.9)
         }
     }
 }
@@ -236,8 +244,8 @@ struct Source: View {
     var go = true
     var body: some View {
         HStack(spacing: 16 * U) {
-            Icon(icon, 25).size(32); VStack(alignment: .leading, spacing: 3 * U) { Text(title).font(.u(13.4)); Text(text).font(.u(11)).foregroundStyle(Color.soft).multilineTextAlignment(.leading) }
-            Spacer(minLength: 4); if go { Go() }
+            Icon(icon, 25).size(32).offset(x: 3.8 * U); VStack(alignment: .leading, spacing: 3 * U) { Text(title).font(.u(12.6)); Text(text).font(.u(11)).foregroundStyle(Color.soft).multilineTextAlignment(.leading) }
+            Spacer(minLength: 4); if go { Go().pad(.trailing, 7) }
         }
         .frame(minHeight: 65 * U).tappable()
     }
@@ -358,7 +366,7 @@ struct WeeksChart: View {
                     Text("\((top * Double(2 - i) / 2).formatted(.number.precision(.fractionLength(0...1)))) \(unit)").font(.u(11)).frame(height: 14 * U).offset(x: 285 * U, y: y0 + h * CGFloat(i) / 2 - 7 * U)
                 }
                 Path { q in guard let a = p.first, let b = p.last else { return }; q.move(to: CGPoint(x: a.x, y: y0 + h)); p.forEach { q.addLine(to: $0) }; q.addLine(to: CGPoint(x: b.x, y: y0 + h)) }
-                    .fill(LinearGradient(colors: [Color.hot.opacity(0.42), Color.hot.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [Color.hot.opacity(0.42), Color.hot.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.81)))
                 Path { q in q.addLines(p) }.stroke(Color.hot, style: StrokeStyle(lineWidth: 2.2 * U, lineJoin: .round))
                 if p.indices.contains(at) {
                     Rectangle().fill(.white).frame(width: 2 * U, height: h).offset(x: p[at].x - U, y: y0)
@@ -454,7 +462,7 @@ struct MorePart: View {
         .buttonStyle(Quiet())
     }
     private func row(_ i: String, _ a: String, _ b: String) -> some View {
-        HStack(spacing: 11.6 * U) { Icon(i, 25); VStack(alignment: .leading, spacing: 0) { Text(a).font(.u(14.8)).frame(height: 20 * U); Text(b).font(.u(12.4)).foregroundStyle(Color.soft).lineLimit(1).frame(height: 18 * U) }; Spacer(minLength: 4); Go() }.pad(.horizontal, 16).frame(height: 64 * U).tappable()
+        HStack(spacing: 11.6 * U) { Icon(i, 25); VStack(alignment: .leading, spacing: 2.5 * U) { Text(a).font(.u(14.8)).frame(height: 20 * U); Text(b).font(.u(12.4)).foregroundStyle(Color.soft).lineLimit(1).frame(height: 18 * U) }; Spacer(minLength: 4); Go() }.pad(.horizontal, 16).frame(height: 64 * U).tappable()
     }
     private func head(_ a: String, _ n: Int) -> some View { HStack { Text(a).font(.u(19, .bold)); Spacer(); Text("\(n)").font(.u(15.6)).foregroundStyle(Color.soft) }.pad(.horizontal, 16).frame(height: 64 * U) }
     private func none(_ t: String) -> some View { Text(t).font(.u(13)).foregroundStyle(Color.dim).pad(.horizontal, 16).pad(.bottom, 16) }
@@ -462,5 +470,12 @@ struct MorePart: View {
 
 struct TrophyView: View {
     let item: Trophy
-    var body: some View { VStack(spacing: 10 * U) { Icon(item.art, 64); Text(item.label).font(.u(12.6)).multilineTextAlignment(.center).frame(width: 76 * U, height: 36 * U, alignment: .top) }.accessibilityElement(children: .combine) }
+    var body: some View { VStack(spacing: 10 * U) { Badge(item.art); Text(item.label).font(.u(12.6)).multilineTextAlignment(.center).frame(width: 76 * U, height: 36 * U, alignment: .top) }.accessibilityElement(children: .combine) }
+}
+
+/// A trophy or challenge badge. The eight sided ones have more air around them in the picture.
+struct Badge: View {
+    let art: String
+    init(_ art: String) { self.art = art }
+    var body: some View { Icon(art, art.hasPrefix("e-c") ? 75 : 64).size(64) }
 }

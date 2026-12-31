@@ -13,7 +13,10 @@ struct RootView: View {
     @StateObject private var log = Log.shared
     enum Tab: Hashable { case home, maps, record, groups, you }
 
-    init() { UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 10, weight: .semibold)], for: .normal) }
+    init() {
+        UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 9.8, weight: .bold)], for: .normal)
+        UITabBarItem.appearance().titlePositionAdjustment = UIOffset(horizontal: 0, vertical: -1.7)
+    }
 
     var body: some View {
         ZStack {

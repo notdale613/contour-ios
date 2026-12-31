@@ -33,7 +33,7 @@ struct SearchView: View {
         HStack(spacing: 0) {
             ForEach(Array([("Recent", "g-timer"), ("Longest", "g-path"), ("Saved", "g-mark-off")].enumerated()), id: \.offset) { i, x in
                 Button { sort = i } label: {
-                    VStack(spacing: 5 * U) { Icon(x.1, 25); Text(x.0).font(.u(10.8, .semibold)) }.opacity(sort == i ? 1 : 0.76).wide(.center).frame(height: 60 * U)
+                    VStack(spacing: 5 * U) { Icon(x.1, 25); Text(x.0).font(.u(10.5, .bold)) }.opacity(sort == i ? 1 : 0.76).wide(.center).frame(height: 60 * U)
                         .overlay(alignment: .bottom) { if sort == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }
                 }
                 .buttonStyle(Quiet()).accessibilityAddTraits(sort == i ? .isSelected : [])
@@ -50,16 +50,15 @@ struct SearchView: View {
     @ViewBuilder private var activities: some View {
         let list = found, short = !all && text.isEmpty
         HStack { Text("\(list.count) \(list.count == 1 ? "ACTIVITY" : "ACTIVITIES")").font(.u(11, .bold)); Spacer(); if short, list.count > 4 { Button("See All") { withAnimation { all = true } }.buttonStyle(Pill(look: .hot, height: 28, size: 11.4, wide: false)) } }
-            .pad(.horizontal, 16).frame(height: 56 * U)
+            .pad(.horizontal, 16).frame(height: 53.4 * U).pad(.bottom, -8)
         if list.isEmpty { Empty(art: "e-find", title: "Nothing found", text: sort == 2 && text.isEmpty ? "Activities you like or bookmark show up here." : "Try another word.") }
-        Color.clear.frame(height: 0).pad(.top, -9)
         ForEach(short ? Array(list.prefix(4)) : list) { r in
             NavigationLink(value: Stop.run(r.id)) {
                 HStack(spacing: 12 * U) {
                     Icon(Art.kind(r.kind), 22).size(40).background(Color.skin, in: Circle())
-                    VStack(alignment: .leading, spacing: 3 * U) { Text(r.name).font(.u(14.6)).lineLimit(1); Text(mainStats(r).map(\.1).joined(separator: ", ")).font(.u(12.4)).lineLimit(1); Text(Day.when(r.day, r.time)).font(.u(10.8)) }
+                    VStack(alignment: .leading, spacing: 3 * U) { Text(r.name).font(.u(14.6)).lineLimit(1).pad(.bottom, 2); Text(mainStats(r).map(\.1).joined(separator: ", ")).font(.u(12.4)).lineLimit(1); Text(Day.when(r.day, r.time)).font(.u(10.8)) }
                     Spacer(minLength: 8)
-                    Text("Open").font(.u(11.4, .semibold)).foregroundStyle(Color.hot).frame(width: 57 * U, height: 28 * U).overlay { Capsule().strokeBorder(Color.hot.opacity(0.6), lineWidth: 0.9) }
+                    Text("Open").font(.u(11.1, .bold)).foregroundStyle(Color.hot).frame(width: 57 * U, height: 28 * U).overlay { Capsule().strokeBorder(Color.hot.opacity(0.6), lineWidth: 0.9) }
                 }
                 .pad(.horizontal, 16).frame(height: 78 * U).tappable()
             }
@@ -70,7 +69,7 @@ struct SearchView: View {
             Button { host.lookNow(); looked = true } label: { HStack(spacing: 8 * U) { Icon("g-share", 17); Text("Check Apple Health") } }.buttonStyle(Pill(look: .fill, height: 34))
             if looked, !host.healthStatus.isEmpty { Text(host.healthStatus).font(.u(12.4)).foregroundStyle(Color.soft).multilineTextAlignment(.center) }
         }
-        .pad(.horizontal, 16).pad(.top, 4).pad(.bottom, 14)
+        .pad(.horizontal, 16).pad(.top, 17).pad(.bottom, 14)
     }
 
     @ViewBuilder private var clubs: some View {

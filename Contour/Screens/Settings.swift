@@ -8,10 +8,10 @@ struct SetRow<End: View>: View {
     @ViewBuilder let end: End
     var body: some View {
         HStack(spacing: 12 * U) {
-            VStack(alignment: .leading, spacing: 5 * U) { Text(title).font(.u(14.6)); if !text.isEmpty { Text(text).font(.u(12)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } }
+            VStack(alignment: .leading, spacing: 5 * U) { Text(title).font(.u(14.6)); if !text.isEmpty { Text(text).font(.u(12.6)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } }
             Spacer(minLength: 0); end
         }
-        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, text.isEmpty ? 0 : 10).frame(minHeight: 48 * U).tappable()
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, text.isEmpty ? 0 : 12).frame(minHeight: 48 * U).tappable()
     }
 }
 extension SetRow where End == Go { init(_ t: String, _ x: String = "") { title = t; text = x; end = Go() } }
@@ -21,9 +21,9 @@ struct IconRow: View {
     let icon: String, title: String, text: String
     var size: CGFloat = 32, mark: Mark = .go, big = false
     enum Mark { case go, tick, none }
-    private var plain: CGFloat { icon == "g-dev" ? (big ? 34 : 30) : (big ? 30 : 27) }
+    private var plain: CGFloat { icon == "g-dev" ? 36 : big ? 31 : 33 }
     var body: some View {
-        HStack(alignment: big ? .top : .center, spacing: big ? 8 * U : 14 * U) {
+        HStack(alignment: big ? .top : .center, spacing: big ? 5 * U : size == 32 ? 17.8 * U : 14 * U) {
             Group { if icon == "g-heart-on" { Tinted(icon, 31, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
                 .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
             VStack(alignment: .leading, spacing: 4 * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
@@ -60,13 +60,13 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Strip("Training", height: 60)
+                Strip("Training", height: 60, down: -3.4)
                 NavigationLink { RaceView() } label: { race }.background(.black)
                 NavigationLink { RaceView() } label: { IconRow(icon: raceArt, title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 36) }
                 NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 36) }
                 Strip("Account " + log.settings.name)
-                NavigationLink { DevicesView() } label: { IconRow(icon: "g-dev", title: "Connect an app or device", text: "Your watch’s workouts come in through Apple Health") }
-                NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: "Connect Claude for personalized conversations on your activities and training") }
+                NavigationLink { DevicesView() } label: { IconRow(icon: "g-dev", title: "Connect an app or device", text: "Your watch’s workouts come in through Apple Health", mark: .none) }
+                NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: "Connect Claude for personalized conversations on your activities and training", mark: .none) }
                 NavigationLink { DevicesView() } label: { SetRow("Manage apps and devices") }
                 Button { host.lookNow(); looked = true } label: { SetRow(title: "Check Apple Health Now", text: looked ? host.healthStatus : "") { EmptyView() } }
                 Button { naming = true } label: { SetRow("Change Name") }
@@ -86,19 +86,21 @@ struct SettingsView: View {
     }
 
     private var race: some View {
-        HStack(spacing: 12 * U) {
+        HStack(spacing: 11 * U) {
             ZStack {
-                Seal().fill(LinearGradient(colors: [Color(hex: 0xFF5A1F), Color(hex: 0xB02303)], startPoint: .topLeading, endPoint: .bottomTrailing)); Seal().stroke(.white.opacity(0.25), lineWidth: 1).padding(6 * U)
+                // a moulded coin: a raised rim, and the middle pressed in
+                Seal().fill(LinearGradient(colors: [Color(hex: 0xFF6A3A), Color(hex: 0xC92E08)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: .black.opacity(0.35), radius: 1.5 * U, x: -U, y: -1.5 * U)))
+                Seal().fill(LinearGradient(colors: [Color(hex: 0xE8481A), Color(hex: 0xC22A06)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: Color(hex: 0x5E1200).opacity(0.75), radius: 6 * U, x: -2 * U, y: -3 * U)).shadow(.inner(color: Color(hex: 0x7A1A02).opacity(0.7), radius: 1.5 * U, x: U, y: 1.5 * U))).padding(4.5 * U)
                 VStack(spacing: -3 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 30 : 36, .heavy)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
             }
-            .size(106)
+            .shadow(color: .black.opacity(0.35), radius: 1, y: 1).size(117)
             VStack(alignment: .leading, spacing: 7 * U) {
-                Text(log.raceDays == nil ? "Pick your next race" : "Get ready for your \(log.raceName)").font(.u(15.6, .bold)).multilineTextAlignment(.leading)
+                Text(log.raceDays == nil ? "Pick your next race" : "Get ready for your \(log.raceName)").font(.u(15.6, .bold)).lineSpacing(2.5 * U).multilineTextAlignment(.leading)
                 Text(raceText).font(.u(12.6)).lineSpacing(2 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white).pad(.horizontal, 6).frame(height: 118 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12 * U, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
+        .foregroundStyle(.white).pad(.horizontal, 3).frame(height: 134 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12 * U, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
         .pad(.horizontal, 16).pad(.bottom, 14)
     }
     private var raceArt: String { ["5K": "e-r5k", "10K": "e-r10k", "Half Marathon": "e-rhalf"][log.raceName] ?? "e-rfull" }
@@ -127,7 +129,7 @@ struct SettingsView: View {
         NavigationLink { ClaudeView() } label: { SetRow("Claude Live Link") }
         NavigationLink { BackupView() } label: { SetRow("Restore a Backup") }
     }
-    private func value(_ t: String) -> some View { Text(t).font(.u(12)).foregroundStyle(Color.faint) }
+    private func value(_ t: String) -> some View { Text(t).font(.u(12.6)).foregroundStyle(Color.faint) }
     private func choice(_ title: String, _ text: String, _ now: String, _ all: [(String, String)], _ set: @escaping (String) -> Void) -> some View {
         Menu { Picker(title, selection: Binding(get: { now }, set: set)) { ForEach(all, id: \.0) { Text($0.1).tag($0.0) } } } label: { SetRow(title: title, text: text) { value(all.first { $0.0 == now }?.1 ?? "") } }
     }
@@ -158,14 +160,14 @@ struct DevicesView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Strip("Manage devices").pad(.top, 6)
                 Group {
-                    Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device to Contour", text: "Let your watch’s own app save its workouts to Apple Health. Contour picks them up from there.", big: true) }
+                    Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device", text: "Let your watch’s own app save its workouts to Apple Health. Contour picks them up from there.", big: true) }
                     ForEach(names, id: \.self) { IconRow(icon: "g-dev", title: $0, text: "Workouts come in by themselves", mark: .tick, big: true) }
                     Strip("Tools")
                     NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: live.connected ? "Claude can read your training" : "Connect Claude for personalized conversations on your activities and training", mark: live.connected ? .tick : .go, big: true) }
                     Strip("Services")
                     Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : names.isEmpty ? "Tap to look for workouts in Apple Health" : "Connected with Apple Health. Tap to look for new workouts.", mark: names.isEmpty ? .go : .tick, big: true) }
                     Strip("Backup")
-                    NavigationLink { BackupView() } label: { IconRow(icon: "g-folder", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud", big: true) }
+                    NavigationLink { BackupView() } label: { IconRow(icon: "g-save", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud", big: true) }
                 }
                 .background(Color.page)
             }

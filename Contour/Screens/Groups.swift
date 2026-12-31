@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 struct GroupsView: View {
@@ -32,11 +33,11 @@ struct GroupsView: View {
 
     @ViewBuilder private var events: some View {
         let local = Event.coming("local", log), races = Event.coming("race", log)
-        head("Local Events", "local")
+        head("Local Events", "local").offset(y: -1.6 * U)
         if local.isEmpty { none("No local events coming up.") } else {
             ScrollView(.horizontal) { HStack(spacing: 9 * U) { ForEach(local) { e in Button { chosen = e } label: { LocalCard(event: e) }.buttonStyle(Quiet()) } }.pad(.horizontal, 16).scrollTargetLayout() }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned)
         }
-        head("Races", "race").pad(.top, 20)
+        head("Races", "race").pad(.top, 16)
         if races.isEmpty { none("No races coming up.") } else {
             ScrollView(.horizontal) { HStack(spacing: 12 * U) { ForEach(races) { e in Button { chosen = e } label: { RaceCard(event: e) }.buttonStyle(Quiet()) } }.pad(.horizontal, 16).scrollTargetLayout() }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned)
         }
@@ -72,10 +73,21 @@ struct GroupsView: View {
             }
             .pad(.horizontal, 16).pad(.top, 18).pad(.bottom, 24)
         }
-        if log.settings.clubs.isEmpty { Band { Empty(art: "e-shoe", title: "No clubs yet", text: "Keep the running clubs you go to here, with where they meet and a link.") } }
+        if log.settings.clubs.isEmpty { 
+            Band {
+                Banner()
+                HStack(spacing: 16 * U) {
+                    Icon("g-run", 30).size(48).background(Color.hot.gradient, in: RoundedRectangle(cornerRadius: 3 * U))
+                    VStack(alignment: .leading, spacing: 5 * U) { Text("Your Running Club").font(.u(16, .bold)); HStack(spacing: 4 * U) { Icon("g-pin", 16); Text("Where you meet").font(.u(12.4)) }; Text("No clubs yet").font(.u(12.4)) }
+                    Spacer(minLength: 0)
+                }
+                .pad(.horizontal, 16).pad(.top, 27).pad(.bottom, 18)
+                Button("Add Your Club") { form = .club(nil) }.buttonStyle(Pill(look: .fill)).pad(.horizontal, 16).pad(.bottom, 18)
+            }
+        }
         ForEach(log.settings.clubs) { c in
             Band {
-                Topo().frame(height: 120 * U).clipped()
+                Banner()
                 ClubRow(club: c)
                 HStack(spacing: 12 * U) {
                     if let u = URL(string: c.link), !c.link.isEmpty { Link("Open Page", destination: u).buttonStyle(Pill(look: .fill)) }
@@ -106,6 +118,45 @@ extension Event {
 }
 
 struct Topo: View { var body: some View { Color(hex: 0x1C1C1A).overlay { Image(uiImage: Art.image("topo")).resizable().scaledToFill().opacity(0.5) }.clipped() } }
+
+/// The picture on top of a club.
+struct Banner: View { var body: some View { Image(uiImage: Art.image("banner")).resizable().scaledToFill().frame(height: 187 * U).wide().clipped().accessibilityHidden(true) } }
+
+/// Where a race is, seen from the street when Apple has pictures of it, else from the air.
+struct PlacePicture: View {
+    let place: String
+    @State private var picture: UIImage?
+    var body: some View {
+        Topo().overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill().transition(.opacity) } }.clipped().accessibilityHidden(true)
+            .task(id: place) { let p = await Self.find(place); withAnimation { picture = p } }
+    }
+
+    private static var kept: [String: UIImage] = [:]
+    private static func file(_ place: String) -> URL? {
+        let name = Data(place.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_").prefix(120)
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("place-\(name).jpg")
+    }
+    private static func find(_ place: String) async -> UIImage? {
+        guard !place.isEmpty else { return nil }
+        if let p = kept[place] { return p }
+        if let f = file(place), let d = try? Data(contentsOf: f), let p = UIImage(data: d) { kept[place] = p; return p }
+        guard let c = try? await CLGeocoder().geocodeAddressString(place).first?.location?.coordinate else { return nil }
+        let size = CGSize(width: 343 * U, height: 210 * U)
+        var p: UIImage?
+        for (a, b) in [(0.0, 0.0), (0.004, 0.0), (0.0, -0.004), (-0.004, 0.004)] where p == nil {
+            guard let s = try? await MKLookAroundSceneRequest(coordinate: CLLocationCoordinate2D(latitude: c.latitude + a, longitude: c.longitude + b)).scene else { continue }
+            let o = MKLookAroundSnapshotter.Options(); o.size = size
+            p = try? await MKLookAroundSnapshotter(scene: s, options: o).snapshot.image
+        }
+        if p == nil {
+            let o = MKMapSnapshotter.Options(); o.size = size; o.mapType = .satelliteFlyover
+            o.camera = MKMapCamera(lookingAtCenter: c, fromDistance: 900, pitch: 58, heading: 20)
+            p = try? await MKMapSnapshotter(options: o).start().image
+        }
+        if let p { kept[place] = p; if let f = file(place) { try? p.jpegData(compressionQuality: 0.85)?.write(to: f) } }
+        return p
+    }
+}
 
 struct ClubRow: View {
     let club: Club
@@ -157,12 +208,12 @@ struct RaceCard: View {
     let event: Event
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Topo().size(343, 210).overlay(alignment: .topTrailing) { Text(Day.nice(event.day)).font(.u(11, .bold)).pad(.horizontal, 8).frame(height: 23 * U).background(Color(hex: 0x3A3A38), in: RoundedRectangle(cornerRadius: 3 * U)).padding(12 * U) }
+            PlacePicture(place: event.place).size(343, 210).overlay(alignment: .topTrailing) { Text(Day.nice(event.day)).font(.u(11, .bold)).pad(.horizontal, 8).frame(height: 23 * U).background(Color(hex: 0x3A3A38), in: RoundedRectangle(cornerRadius: 3 * U)).padding(12 * U) }
             VStack(alignment: .leading, spacing: 6.2 * U) {
                 Text(event.name).font(.u(14.6, .bold)).lineLimit(1).pad(.bottom, 1)
                 if !event.place.isEmpty { row("g-pin", event.place) }
                 if !event.by.isEmpty { row("g-run", event.by) } else if event.dist > 0 { row("g-run", Units.far(event.dist)) }
-                row("g-flag-on", ahead(event.day))
+                row("g-timer", ahead(event.day))
             }
             .pad(.horizontal, 16).pad(.top, 12.5).pad(.bottom, 13)
         }
@@ -174,15 +225,15 @@ struct RaceCard: View {
 struct ChallengeCard: View {
     let item: Challenge
     var body: some View {
-        HStack(spacing: 13 * U) {
-            Icon(item.art, 64)
-            VStack(alignment: .leading, spacing: 7 * U) {
+        HStack(spacing: 7.5 * U) {
+            Icon(item.art, 75)
+            VStack(alignment: .leading, spacing: 9.5 * U) {
                 Text(item.title).font(.u(14.6, .bold)).lineLimit(1)
-                HStack(spacing: 6 * U) { Icon("g-seal", 15); Text(Units.count(item.have, item.unit) + " / " + Units.count(item.want, item.unit)); Spacer(); Text(item.done ? "Done" : item.left < 1 ? "Ends today" : item.left == 1 ? "1 day left" : "\(item.left) days left") }.font(.u(12.2)).foregroundStyle(Color.soft).lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 6 * U) { Icon("g-rings", 17); Text(Units.count(item.have, item.unit) + " / " + Units.count(item.want, item.unit)); Spacer(); Text(item.done ? "Done" : item.left < 1 ? "Ends today" : item.left == 1 ? "1 day left" : "\(item.left) days left") }.font(.u(12.2)).foregroundStyle(Color.soft).lineLimit(1).minimumScaleFactor(0.8)
                 GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Color(hex: 0x3A3A38)); Capsule().fill(item.done ? Color.good : Color.hot).frame(width: max(4, g.size.width * CGFloat(min(1.0, item.have / item.want)))) } }.frame(height: 3.6 * U).pad(.top, 2)
             }
         }
-        .foregroundStyle(.white).pad(.horizontal, 14).frame(height: 95 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).accessibilityElement(children: .combine)
+        .foregroundStyle(.white).pad(.leading, 8.5).pad(.trailing, 14).frame(height: 95 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).accessibilityElement(children: .combine)
     }
 }
 
