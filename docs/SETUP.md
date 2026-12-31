@@ -114,14 +114,14 @@ The version number is `MARKETING_VERSION` in `project.yml`. The build number is 
 | The profile does not include `healthkit.background-delivery` | On developer.apple.com, Identifiers, open the App ID, turn HealthKit off and on, save, then build again. If it still fails, remove that one line from `project.yml`: workouts then reach Claude when Contour is opened, not while it is closed |
 | The name is taken | Pick another name for the app page. Nothing in the code changes |
 | The build does not appear | Wait 15 minutes, then read the email Apple sends to the account owner |
-| "The job was not acquired by Runner" | GitHub has no free Macs of that kind. Use `gh workflow run testflight.yml --repo $R -f mac=macos-15-intel` |
-| The upload asks for a newer SDK | Change `macos-26` in the workflow to the newest macOS image |
+| "The job was not acquired by Runner" | GitHub has no free Macs of that kind. Wait and start it again, or try the other kind with `-f mac=macos-26` |
+| The upload asks for a newer SDK | The workflow picks the newest Xcode 26 on the Mac. Change that step, or the macOS image, to a newer one |
 | The export fails for another reason | On a Mac signed in to the team: `xcodegen generate`, open the project, set the team and App ID, then Product, Archive, Distribute App, TestFlight Internal Only |
 
 ## Not yet proven
 
 - `web/` and `web/native.js` are tested with invented workouts (`node test/native.js`).
-- The app compiles, and starts in an iPhone simulator without closing (**Check** workflow, December 31, 2026). Nobody has used it by hand yet.
+- Version 1.1, with the native screens and the live link, compiles, and starts in an iPhone simulator without closing (**Check** workflow, December 31, 2026). Nobody has used it by hand yet.
 - `scripts/asc.mjs` and the upload have never run against a real Apple account.
 - The live link (`server/`) is tested on a computer with a real MCP client. It has not run on Cloudflare or with a real iPhone.
 - Background delivery from Apple Health has not been tried.
