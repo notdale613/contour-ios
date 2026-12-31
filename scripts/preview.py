@@ -75,12 +75,13 @@ screens = {}; inside = {n: c[0] for c in long for n in c if c[0] in have}
 for n in have:
     if inside.get(n, n) != n: continue
     chain = [n] + [m for c in long if c[0] == n for m in c[1:] if m in have]
-    head = 160 if n in PINNED else HEAD
     pics = [load(m) for m in chain]; spots = [spots_of(m) for m in chain]
     tabbed = any(s["name"] == "Groups" and s["y"] > 700 for s in spots[0]); sheet = n in ("menu", "muscles", "muscles2"); full = n.startswith("map")
     end = TABS if tabbed else 800
-    pin = next((round(s["y"]) for s in spots[0] if n == "you" and s["name"] == "Progress"), None)
-    tall = {"you": 104 + 64, "run": 138}.get(n, head + 6)
+    pin = next((round(s["y"]) for s in spots[0] if n in ("you", "activities", "gallery", "more") and s["name"] == "Progress"), None)
+    loose = pin is not None and pin > 170  # the tabs of You still lie under the profile, and stick once they reach the bar
+    head = 160 if n in PINNED and not loose else HEAD
+    tall = 168 if loose else 138 if n == "run" else head + 6
     at, parts = 0, [(0, pics[0], 0, spots[0])]
     for a, b, sa, sp in zip(pics, pics[1:], spots, spots[1:]):
         # the page of the first picture may hold things that do not move, so only the part under the bar is compared
@@ -108,7 +109,7 @@ for n in have:
     if not sheet and not full and n not in ("weights", "lifted", "run"): o["top"] = uri(pics[0].crop((0, 44 * S, 375 * S, head * S))); o["th"] = head - 44
     if n == "run" and "weights" in have:
         bar = load("weights").crop((0, 44 * S, 375 * S, HEAD * S)); o["pin"] = uri(bar); o["at"] = 240; o["ph"] = 60
-    if len(parts) > 1 and n == "you": o["pin"] = uri(parts[1][1].crop((0, 44 * S, 375 * S, (tall - 4) * S))); o["at"] = (pin or 300) - HEAD; o["ph"] = tall - 48
+    if len(parts) > 1 and loose: o["pin"] = uri(parts[1][1].crop((0, 44 * S, 375 * S, (tall - 4) * S))); o["at"] = (pin or 300) - HEAD; o["ph"] = tall - 48
     if tabbed: o["tabs"] = uri(pics[0].crop((21 * S, 730 * S, 354 * S, 792 * S)))
     screens[n] = o
 also = {m: c[0] for c in long for m in c[1:]}
