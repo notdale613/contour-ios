@@ -10,8 +10,28 @@ jobs:
       - uses: actions/checkout@v4
       - run: npm i --no-save playwright && npx playwright install --with-deps chromium
       - run: node test/native.js
-  # GitHub often has no free Mac of the newer kind
+  # Which tests to run. [only testHome testYou] in the commit message runs just those, on one Mac; [release] also makes the release build.
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { parts: "${{ steps.p.outputs.parts }}", release: "${{ steps.p.outputs.release }}" }
+    steps:
+      - id: p
+        env: { SAID: "${{ github.event.head_commit.message }}", REF: "${{ github.ref_name }}" }
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json, os, re
+          said = os.environ["SAID"]
+          parts = [{"part": "one", "tests": "testHome testGroups testMuscles"}, {"part": "two", "tests": "testYou testSettings"},
+                   {"part": "three", "tests": "testActivityPage testScrolling testMapStays"}, {"part": "wide", "tests": "testWide", "phone": "iPhone-16-Pro-Max"}]
+          only = re.search(r"\[only((?: test\w+)+)\]", said)
+          if only: parts = [{"part": "only", "tests": only[1].strip()}]
+          print("parts=" + json.dumps(parts))
+          print("release=" + str(os.environ["REF"] == "main" or "[release]" in said).lower())
+          P
+  # The same build as the one for TestFlight, always from nothing. GitHub often has no free Mac of the newer kind.
   app:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -19,24 +39,27 @@ jobs:
       - run: scripts/newest-xcode.sh
       - name: Build
         run: scripts/annotate.sh scripts/build.sh archive
-  # The tapping is shared between Macs, so it is done sooner.
+  # The tapping is shared between Macs. Each starts from the last build, so only what changed is compiled.
   taps:
+    needs: plan
     runs-on: macos-15-intel
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { part: one, tests: testHome testGroups testMuscles }
-          - { part: two, tests: testYou testSettings }
-          - { part: three, tests: testActivityPage testScrolling testMapStays }
-          - { part: wide, tests: testWide, phone: iPhone-16-Pro-Max }
+      matrix: { include: "${{ fromJSON(needs.plan.outputs.parts) }}" }
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/newest-xcode.sh
-      - name: Tap through it in a simulator
+      - run: scripts/newest-xcode.sh && python3 scripts/same-times.py
+      - uses: actions/cache/restore@v4
+        with: { path: dist/sim, key: "sim-${{ github.sha }}", restore-keys: sim- }
+      - name: Build
         env: { PHONE: "${{ matrix.phone }}" }
-        run: scripts/annotate.sh scripts/simulator.sh ${{ matrix.tests }}
+        run: scripts/annotate.sh scripts/simulator.sh build
+      - uses: actions/cache/save@v4
+        continue-on-error: true
+        with: { path: dist/sim, key: "sim-${{ github.sha }}" }
+      - name: Tap through it in a simulator
+        run: scripts/annotate.sh scripts/simulator.sh tap ${{ matrix.tests }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screenshots-${{ matrix.part }}", path: dist/shots, if-no-files-found: ignore }
