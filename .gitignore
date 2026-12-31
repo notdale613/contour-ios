@@ -1,0 +1,16 @@
+# secrets
+.env*
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+# built
+dist/
+*.xcodeproj/
+Contour/Info.plist
+Contour/Contour.entitlements
+node_modules/
+__pycache__/
+art/blender/em/
+.DS_Store

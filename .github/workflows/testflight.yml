@@ -1,0 +1,23 @@
+name: TestFlight
+# Started by hand. Signs Contour with the Apple account whose key is in this repository's secrets, and uploads it.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: testflight
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, sign and upload
+        env:
+          BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          export ASC_KEY_FILE="$RUNNER_TEMP/key.p8"
+          (umask 077; printf '%s' "$ASC_KEY_P8" > "$ASC_KEY_FILE")
+          unset ASC_KEY_P8
+          scripts/build.sh upload

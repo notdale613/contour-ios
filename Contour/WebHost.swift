@@ -1,0 +1,147 @@
+import SwiftUI
+import WebKit
+import UniformTypeIdentifiers
+
+struct WebScreen: UIViewRepresentable {
+    let host: WebHost
+    func makeUIView(context: Context) -> WKWebView { host.view }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/// Shows the screens in `web/` and answers what they ask for (see web/native.js).
+@MainActor
+final class WebHost: NSObject, ObservableObject {
+    let view: WKWebView
+    private let docs = DocStore()
+    private let health = HealthSync()
+
+    override init() {
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(BundleFiles(), forURLScheme: BundleFiles.scheme)
+        c.allowsInlineMediaPlayback = true
+        view = WKWebView(frame: .zero, configuration: c)
+        super.init()
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "contour")
+        view.navigationDelegate = self
+        view.uiDelegate = self
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.scrollView.backgroundColor = .black
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.bounces = false
+        view.allowsLinkPreview = false
+        #if DEBUG
+        view.isInspectable = true
+        #endif
+        load()
+    }
+
+    private func load() { view.load(URLRequest(url: URL(string: BundleFiles.scheme + "://app/index.html")!)) }
+
+    /// The app came to the front: look for new workouts.
+    func wake() { view.evaluateJavaScript("window.contourHost && contourHost.wake()", completionHandler: nil) }
+
+    private func answer(_ m: [String: Any]) async throws -> Any {
+        let path = m["path"] as? String ?? "", text = m["text"] as? String ?? ""
+        switch m["op"] as? String {
+        case "all": return try await docs.all()
+        case "get": return try await docs.get(path)
+        case "set": try await docs.set(path, text); return true
+        case "del": try await docs.delete(path); return true
+        case "copy": UIPasteboard.general.string = text; return true
+        case "paste": return UIPasteboard.general.string ?? ""
+        case "share": return try await share(m)
+        case "sync": return try await sync()
+        default: throw CocoaError(.featureUnsupported)
+        }
+    }
+
+    // MARK: Apple Health
+
+    private func sync() async throws -> String {
+        let r = await health.sync(
+            workout: { [weak self] json, i, n in await self?.hand("add", json, i, n) ?? false },
+            days: { [weak self] json in await self?.hand("days", json, 0, 0) ?? false })
+        return String(decoding: try JSONEncoder().encode(r), as: UTF8.self)
+    }
+
+    private func hand(_ f: String, _ json: String, _ i: Int, _ n: Int) async -> Bool {
+        let r = try? await view.callAsyncJavaScript("return await contourHost[f](json, i, n)", arguments: ["f": f, "json": json, "i": i, "n": n], in: nil, contentWorld: .page)
+        return (r as? Bool) ?? false
+    }
+
+    // MARK: Sharing
+
+    private func share(_ m: [String: Any]) async throws -> Bool {
+        var items: [Any] = []
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        for f in m["files"] as? [[String: String]] ?? [] {
+            guard let d = Data(base64Encoded: f["data"] ?? "") else { continue }
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let name = (f["name"] ?? "").replacingOccurrences(of: "/", with: "-")
+            let u = dir.appending(path: name.isEmpty ? "Contour" : name)
+            try d.write(to: u); items.append(u)
+        }
+        if let t = m["text"] as? String, !t.isEmpty { items.append(t) }
+        if let s = m["url"] as? String, let u = URL(string: s) { items.append(u) }
+        guard !items.isEmpty, let top = view.window?.rootViewController else { return false }
+        return await withCheckedContinuation { done in
+            let s = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            s.completionWithItemsHandler = { _, ok, _, _ in
+                try? FileManager.default.removeItem(at: dir)
+                done.resume(returning: ok)
+            }
+            (top.presentedViewController ?? top).present(s, animated: true)
+        }
+    }
+}
+
+extension WebHost: WKScriptMessageHandlerWithReply {
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == BundleFiles.scheme,
+              let m = message.body as? [String: Any] else { return replyHandler(nil, "Not allowed") }
+        Task {
+            do { replyHandler(try await answer(m), nil) } catch { replyHandler(nil, error.localizedDescription) }
+        }
+    }
+}
+
+extension WebHost: WKNavigationDelegate, WKUIDelegate {
+    func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url else { return decisionHandler(.cancel) }
+        if u.scheme == BundleFiles.scheme || u.scheme == "about" || u.scheme == "blob" || u.scheme == "data" { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        outside(u)
+    }
+
+    func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { outside(u) }
+        return nil
+    }
+
+    // iOS can stop a page that sat in the background for long. Start it again.
+    func webViewWebContentProcessDidTerminate(_ v: WKWebView) { load() }
+
+    private func outside(_ u: URL) {
+        if ["http", "https"].contains(u.scheme?.lowercased()) { UIApplication.shared.open(u) }
+    }
+}
+
+/// Serves the files in the app's `web` folder at contour-app://app/.
+final class BundleFiles: NSObject, WKURLSchemeHandler {
+    static let scheme = "contour-app"
+
+    func webView(_ v: WKWebView, start task: any WKURLSchemeTask) {
+        let root = Bundle.main.bundleURL.appending(path: "web").standardizedFileURL
+        guard let u = task.request.url else { return task.didFailWithError(URLError(.badURL)) }
+        let f = root.appending(path: u.path == "/" ? "index.html" : String(u.path.dropFirst())).standardizedFileURL
+        guard f.path.hasPrefix(root.path + "/"), let d = try? Data(contentsOf: f) else { return task.didFailWithError(URLError(.fileDoesNotExist)) }
+        let mime = UTType(filenameExtension: f.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        let head = ["Content-Type": mime.hasPrefix("text/") ? mime + "; charset=utf-8" : mime, "Content-Length": String(d.count), "Cache-Control": "no-store"]
+        task.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: head)!)
+        task.didReceive(d)
+        task.didFinish()
+    }
+
+    func webView(_ v: WKWebView, stop task: any WKURLSchemeTask) {}
+}

@@ -1,0 +1,88 @@
+// Checks web/native.js the way the iPhone app uses it, with an invented phone and invented workouts.
+// node test/native.js [folder for screenshots]   (needs Playwright with Chromium)
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const web = path.join(__dirname, '../web'), shots = process.argv[2];
+const TYPE = { js: 'text/javascript', html: 'text/html', webp: 'image/webp' };
+let bad = 0;
+const ok = (name, pass, seen) => { if (!pass) bad++; console.log(pass ? 'ok  ' : 'FAIL', name, pass ? '' : JSON.stringify(seen)); };
+const srv = http.createServer((q, r) => {
+  const u = q.url.split('?')[0], f = path.join(web, u === '/' ? 'index.html' : u);
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || 'text/plain' }); r.end(fs.readFileSync(f));
+}).listen(0);
+
+// Stands in for the Swift side: the same questions, the same answers.
+const phone = () => {
+  const S = JSON.parse(localStorage.disk || '{}'), keep = () => { localStorage.disk = JSON.stringify(S); };
+  window.fake = { S, log: [], none: false };
+  const DAY = 864e5, now = Date.now(), pad = n => String(n).padStart(2, '0');
+  const work = (kind, ago, min, o = {}) => {
+    const t0 = Math.floor((now - ago * DAY) / 1000) * 1000, t1 = t0 + min * 6e4, d = new Date(t0), s = min * 60, v = o.v || 2.7;
+    const w = { route: [], hr: [], dist: [], steps: [], pow: [], ev: [], legs: [], info: { t0, t1, sec: s, kind, from: 'Test Watch', hr: 141, max: 162, cal: min * 9, day: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), time: pad(d.getHours()) + ':' + pad(d.getMinutes()) } };
+    for (let i = 0; i < s; i += 5) {
+      const a = t0 + i * 1000; w.hr.push([a, 130 + Math.floor(i / 60) % 30]);
+      if (o.move) { w.dist.push([a, a + 5000, v * 5, 'Test Watch']); w.steps.push([a, a + 5000, 14]); w.pow.push([a, 240 + i % 20]); }
+    }
+    if (o.gps) for (let i = 0; i < s; i++) w.route.push([t0 + i * 1000, 51.5 + i * v / 111195, -0.12, 20 + 15 * Math.sin(i / 200)]);
+    if (o.move) Object.assign(w.info, { dist: s * v, elev: 31, temp: 12, hum: 71 });
+    return w;
+  };
+  const W = [work('run', 1, 30, { move: 1, gps: 1 }), work('run', 3, 25, { move: 1 }), work('strength', 4, 40), work('other', 6, 20)];
+  for (let i = 0; i < 14; i++) W.push(work('walk', 8 + i, 20, { move: 1, v: 1.4 }));
+  const op = {
+    all: () => JSON.stringify(Object.fromEntries(Object.entries(S).filter(([k]) => !k.startsWith('tracks/') && !k.startsWith('photos/')))),
+    get: m => S[m.path] || '',
+    set: m => { if (!/^[A-Za-z0-9_-]{1,120}\/[A-Za-z0-9_-]{1,120}$/.test(m.path)) throw Error('path ' + m.path); S[m.path] = m.text; keep(); return true; },
+    del: m => { delete S[m.path]; keep(); return true; },
+    copy: m => { fake.clip = m.text; return true; },
+    paste: () => fake.clip || '',
+    share: m => { fake.share = m; return true; },
+    sync: async () => {
+      if (fake.none) return JSON.stringify({ found: 0, locked: false });
+      let i = 0; for (const w of W) fake.log.push(await contourHost.add(JSON.stringify(w), ++i, W.length));
+      const d = W[0].info.day, a = W[0].info.t0, H = 36e5;
+      fake.log.push(await contourHost.days(JSON.stringify({ rhr: [[d, 52]], vo2: [[d, 47.33]], hrv: [[d, 60], [d, 70]], sleep: [[a - 9 * H, a - 2 * H, d], [a - 8 * H, a - 3 * H, d]] })));
+      return JSON.stringify({ found: W.length, locked: false });
+    }
+  };
+  window.webkit = { messageHandlers: { contour: { postMessage: async m => { await new Promise(r => setTimeout(r)); return op[m.op](m); } } } };
+};
+
+(async () => {
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, timezoneId: 'Europe/London' }), p = await c.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() > 399) errs.push(r.url()); });
+  await p.addInitScript(phone);
+  const shot = n => shots && p.screenshot({ path: path.join(shots, n + '.png') }), said = () => p.textContent('#hk-m');
+  const disk = () => p.evaluate(() => Object.fromEntries(Object.entries(fake.S).map(([k, v]) => [k, JSON.parse(v)])));
+  const url = 'http://localhost:' + srv.address().port + '/';
+  await p.goto(url + '#add');
+  await p.waitForFunction(() => /added|date\.|could not/i.test(document.querySelector('#hk-m').textContent) && !document.querySelector('#hk-go').disabled, null, { timeout: 60000 });
+  let s = await disk(); const R = Object.entries(s).filter(([k]) => k.startsWith('runs/')).map(([k, v]) => ({ k, ...v })), by = k => R.filter(r => r.kind === k);
+  ok('every workout saved', R.length === 18, R.length);
+  ok('every hand-over answered', (await p.evaluate(() => fake.log)).every(Boolean));
+  const g = by('run').find(r => r.line), t = by('run').find(r => !r.line);
+  ok('route, power, steps, climb, weather', g && g.pow > 230 && g.cad > 150 && g.elev === 31 && g.hr === 141 && g.temp === 12 && g.hum === 71, g);
+  ok('distance is the watch distance', g && Math.abs(g.dist - 4860) < 3, g && g.dist);
+  ok('a run without a route still has pace', t && t.tr && s[t.k.replace('runs', 'tracks')].d.length > 100, t);
+  ok('weight training', by('strength').length === 1 && by('strength')[0].cal === 360, by('strength'));
+  ok('other sports', by('other').length === 1);
+  const h = Object.values(s).find(v => v.days), d = h && Object.values(h.days).find(x => x.sleep);
+  ok('daily numbers, sleep not counted twice', d && d.rhr === 52 && d.vo2 === 47.3 && d.hrv === 65 && d.sleep === 7, h);
+  ok('says how many', /18 new activities/.test(await said()), await said()); await shot('add');
+  await p.evaluate(() => contourHost.wake()); await p.waitForTimeout(2500); s = await disk();
+  ok('a second look adds nothing', Object.keys(s).filter(k => k.startsWith('runs/')).length === 18);
+  ok('and says so', /Up to date/.test(await said()), await said());
+  await p.goto(url + '#runs'); await p.reload(); await p.waitForSelector('a.card'); await p.waitForTimeout(1500);
+  ok('still there after a restart', (await p.$$('a.card')).length > 2); await shot('home');
+  await p.evaluate(() => { location.hash = 'activities'; }); await p.waitForTimeout(600);
+  await p.evaluate(() => [...document.querySelectorAll('#acts a.card')].find(c => / Run/.test(c.textContent)).click()); await p.waitForTimeout(1500);
+  ok('a run opens with its map', await p.isVisible('#d-map')); await shot('run');
+  await p.evaluate(() => navigator.clipboard.writeText('hello')); ok('copying', await p.evaluate(() => fake.clip) === 'hello');
+  await p.evaluate(() => navigator.share({ files: [new File(['abc'], 'a.gpx')] })); ok('sharing a file', await p.evaluate(() => fake.share.files[0].data) === 'YWJj');
+  await p.evaluate(() => { location.hash = 'add'; }); await p.waitForTimeout(300);
+  ok('nothing about Gmail or signing in', !/gmail|signed in/i.test(await p.evaluate(() => document.body.innerText)));
+  await p.evaluate(() => { fake.none = true; document.querySelector('#hk-go').click(); }); await p.waitForTimeout(800);
+  ok('explains what to do when Health is off', /Data Access/.test(await said()), await said());
+  ok('no page errors', !errs.length, errs);
+  await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
+})();

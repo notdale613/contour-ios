@@ -1,0 +1,167 @@
+import CoreLocation
+import Foundation
+import HealthKit
+
+/// Reads workouts from Apple Health with everything recorded during them. Read only.
+@MainActor
+final class HealthSync {
+    struct Report: Codable, Sendable {
+        var found = 0
+        var locked = false
+        var error: String?
+    }
+
+    private let store = HKHealthStore()
+    private static let perMinute = HKUnit.count().unitDivided(by: .minute())
+    private static let samples: [HKQuantityTypeIdentifier] = [
+        .heartRate, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceDownhillSnowSports,
+        .activeEnergyBurned, .stepCount, .runningPower, .cyclingPower, .restingHeartRate, .vo2Max, .heartRateVariabilitySDNN
+    ]
+    private var reads: Set<HKObjectType> {
+        Set(Self.samples.map { HKQuantityType($0) as HKObjectType })
+            .union([HKObjectType.workoutType(), HKSeriesType.workoutRoute(), HKCategoryType(.sleepAnalysis)])
+    }
+
+    /// Workouts already handed over. A recent one is looked at again, because the watch can send its route or heart rate later.
+    private let memory = URL.applicationSupportDirectory.appending(path: "health-done.json")
+    private lazy var done: Set<String> = (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: memory))) ?? []
+    private func remember() {
+        try? FileManager.default.createDirectory(at: memory.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(done).write(to: memory, options: .atomic)
+    }
+
+    func sync(workout: (String, Int, Int) async -> Bool, days: (String) async -> Bool) async -> Report {
+        var report = Report()
+        guard HKHealthStore.isHealthDataAvailable() else { report.error = "This device has no Apple Health."; return report }
+        do {
+            try await store.requestAuthorization(toShare: [], read: reads)
+            let all = try await HKSampleQueryDescriptor(predicates: [.workout()], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)]).result(for: store)
+            report.found = all.count
+            let recent = Date.now.addingTimeInterval(-2 * 86400)
+            let todo = all.filter { !done.contains($0.uuid.uuidString) || $0.endDate > recent }
+            for (i, w) in todo.enumerated() {
+                do {
+                    if await workout(try json(try await detail(w)), i + 1, todo.count) { done.insert(w.uuid.uuidString) }
+                } catch let e as HKError where e.code == .errorDatabaseInaccessible { throw e
+                } catch { report.error = report.error ?? error.localizedDescription }
+                if i % 20 == 19 { remember() }
+            }
+            remember()
+            _ = await days(try json(try await daily()))
+        } catch let e as HKError where e.code == .errorDatabaseInaccessible {
+            remember(); report.locked = true
+        } catch {
+            remember(); report.error = error.localizedDescription
+        }
+        return report
+    }
+
+    private func json(_ o: [String: Any]) throws -> String {
+        guard JSONSerialization.isValidJSONObject(o) else { throw CocoaError(.coderInvalidValue) }
+        return String(decoding: try JSONSerialization.data(withJSONObject: o), as: UTF8.self)
+    }
+
+    private func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
+
+    private func local(_ d: Date, _ format: String, _ zone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = zone; f.dateFormat = format
+        return f.string(from: d)
+    }
+
+    // MARK: One workout
+
+    private func detail(_ w: HKWorkout) async throws -> [String: Any] {
+        let meta = w.metadata ?? [:]
+        let zone = (meta[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) ?? .current
+        var info: [String: Any] = [
+            "t0": ms(w.startDate), "t1": ms(w.endDate), "sec": w.duration, "kind": Self.kind(w.workoutActivityType),
+            "from": String(w.sourceRevision.source.name.prefix(60)),
+            "day": local(w.startDate, "yyyy-MM-dd", zone), "time": local(w.startDate, "HH:mm", zone)
+        ]
+        func put(_ k: String, _ v: Double?) { if let v, v.isFinite { info[k] = v } }
+        for t in [HKQuantityTypeIdentifier.distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceDownhillSnowSports] where info["dist"] == nil {
+            put("dist", w.statistics(for: HKQuantityType(t))?.sumQuantity()?.doubleValue(for: .meter()))
+        }
+        put("cal", w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()))
+        let beat = w.statistics(for: HKQuantityType(.heartRate))
+        put("hr", beat?.averageQuantity()?.doubleValue(for: Self.perMinute).rounded())
+        put("max", beat?.maximumQuantity()?.doubleValue(for: Self.perMinute).rounded())
+        put("elev", (meta[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter()))
+        put("temp", (meta[HKMetadataKeyWeatherTemperature] as? HKQuantity)?.doubleValue(for: .degreeCelsius()))
+        put("hum", (meta[HKMetadataKeyWeatherHumidity] as? HKQuantity)?.doubleValue(for: .percent()))
+
+        let heart = try await series(.heartRate, w, Self.perMinute).map { [$0.a, $0.v.rounded()] }
+        let far = try await series(.distanceWalkingRunning, w, .meter()).map { [$0.a, $0.b, $0.v, $0.from] as [Any] }
+        let steps = try await series(.stepCount, w, .count()).map { [$0.a, $0.b, $0.v] }
+        let power = try await series(w.workoutActivityType == .cycling ? .cyclingPower : .runningPower, w, .watt()).filter { $0.v > 0 }.map { [$0.a, $0.v] }
+        let events = (w.workoutEvents ?? []).filter { $0.type == .lap || $0.type == .segment }.map {
+            ["a": ms($0.dateInterval.start), "b": ms($0.dateInterval.end), "lap": $0.type == .lap] as [String: Any]
+        }
+        let legs = w.workoutActivities.compactMap { a -> [String: Any]? in
+            guard let end = a.endDate, end > a.startDate else { return nil }
+            return ["a": ms(a.startDate), "b": ms(end)]
+        }
+        return ["info": info, "route": try await route(w), "hr": heart, "dist": far, "steps": steps, "pow": power, "ev": events, "legs": legs]
+    }
+
+    private struct Point { let a, b, v: Double; let from: String }
+
+    /// Every reading, also the ones Apple Health has packed together into one sample.
+    private func series(_ id: HKQuantityTypeIdentifier, _ w: HKWorkout, _ unit: HKUnit) async throws -> [Point] {
+        let during = HKQuery.predicateForSamples(withStart: w.startDate, end: w.endDate)
+        let q = HKQuantitySeriesSampleQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(id), predicate: during), options: [.includeSample])
+        var out: [Point] = []
+        for try await r in q.results(for: store) {
+            let v = r.quantity.doubleValue(for: unit)
+            if v.isFinite { out.append(Point(a: ms(r.dateInterval.start), b: ms(r.dateInterval.end), v: v, from: String((r.sample?.sourceRevision.source.name ?? "").prefix(60)))) }
+        }
+        return out
+    }
+
+    private func route(_ w: HKWorkout) async throws -> [[Double]] {
+        let found = try await HKSampleQueryDescriptor(predicates: [.workoutRoute(HKQuery.predicateForObjects(from: w))], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+        var out: [[Double]] = []
+        for r in found {
+            for try await p in HKWorkoutRouteQueryDescriptor(r).results(for: store) where p.horizontalAccuracy >= 0 {
+                let row = [ms(p.timestamp), p.coordinate.latitude, p.coordinate.longitude, p.altitude]
+                if row.allSatisfy(\.isFinite) { out.append(row) }
+            }
+        }
+        return out
+    }
+
+    // MARK: Daily numbers
+
+    private func daily() async throws -> [String: Any] {
+        let start = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-400 * 86400))
+        let since = HKQuery.predicateForSamples(withStart: start, end: nil)
+        func values(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit) async throws -> [[Any]] {
+            try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id), predicate: since)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+                .map { [local($0.startDate, "yyyy-MM-dd"), $0.quantity.doubleValue(for: unit)] }
+        }
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        let nights = try await HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: since)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
+            .filter { asleep.contains($0.value) }.map { [ms($0.startDate), ms($0.endDate), local($0.endDate, "yyyy-MM-dd")] as [Any] }
+        return [
+            "rhr": try await values(.restingHeartRate, Self.perMinute),
+            "vo2": try await values(.vo2Max, HKUnit(from: "ml/kg*min")),
+            "hrv": try await values(.heartRateVariabilitySDNN, .secondUnit(with: .milli)),
+            "sleep": nights
+        ]
+    }
+
+    private static func kind(_ t: HKWorkoutActivityType) -> String {
+        switch t {
+        case .running: "run"
+        case .walking: "walk"
+        case .hiking: "hike"
+        case .cycling: "ride"
+        case .swimming: "swim"
+        case .soccer: "soccer"
+        case .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining: "strength"
+        default: "other"
+        }
+    }
+}

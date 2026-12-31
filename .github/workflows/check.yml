@@ -1,0 +1,21 @@
+name: Check
+# Builds the app and starts it in a simulator. Needs no Apple account.
+on: { push: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: node test/native.js
+  app:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build.sh archive
+      - run: scripts/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: dist/*.png, if-no-files-found: ignore }
