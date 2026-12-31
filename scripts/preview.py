@@ -11,18 +11,21 @@ from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 have = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png"))
-long = [["you", "progress1", "progress2", "progress3", "progress4", "progress5"], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed", "feed2", "feed3"], ["events", "events2"], ["more", "more2"]]
+long = [["you"] + [f"progress{i}" for i in range(1, 6)], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed", "feed2", "feed3"]]
+long += [[n] + [f"{n}{i}" for i in range(2, 7)] for n in ("activities", "more", "events", "clubs", "challenges", "search", "notices", "weights")]
+long = [[n for n in c if n in have] for c in long if c[0] in have]
+long = [c for c in long if len(c) > 1]
 title = {"home": "Home", "feed": "Home, further down", "menu": "Add menu", "post": "New post", "posted": "After posting", "add": "Add Activity", "search": "Search", "notices": "Notifications", "claude": "Claude Live Link", "events": "Groups, Events", "clubs": "Groups, Clubs",
          "challenges": "Groups, Challenges", "you": "You, Progress", "activities": "You, Activities", "gallery": "You, Gallery", "more": "You, More", "settings": "Settings", "devices": "Manage Devices", "weights": "Weight workout", "muscles": "Choosing muscles",
-         "muscles2": "Choosing muscles, after tapping", "weights2": "Weight workout, after saving", "run": "Run", "map": "Run, map open", "map-far": "Run, map open further", "map-play": "Run, playing the route"}
+         "muscles2": "Choosing muscles, after tapping", "lifted": "Weight workout, after saving", "run": "Run", "map": "Run, map open", "map-far": "Run, map open further", "map-play": "Run, playing the route"}
 tabs = {"Home": "home", "Groups": "events", "You": "you", "Maps": "?maps", "Record": "?record"}
-back = {"search": "home", "notices": "home", "claude": "home", "settings": "you", "devices": "settings", "weights": "home", "weights2": "home", "add": "home", "post": "home", "menu": "home", "muscles": "weights", "muscles2": "weights"}
+back = {"search": "home", "notices": "home", "claude": "home", "settings": "you", "devices": "settings", "weights": "home", "lifted": "home", "add": "home", "post": "home", "menu": "home", "muscles": "weights", "muscles2": "weights"}
 rules = {
     "home": {"Add": "menu", "Search": "search", "Notifications": "notices", "Claude": "claude"}, "menu": {"Post": "post", "Photos": "post", "Manual": "add"}, "post": {"Close": "home", "Publish": "posted"}, "add": {"Cancel": "home"},
     "events": {"Challenges": "challenges", "Clubs": "clubs", "Events": "events", "Settings": "settings", "Claude": "claude", "Search": "search", "Find Your": "events"},
     "you": {"Progress": "you", "Activities": "activities", "Gallery": "gallery", "More": "more", "Settings": "settings", "Search": "search", "Add": "add"},
     "settings": {"Connect an app": "devices", "Manage apps": "devices", "AI Assist": "claude", "Claude Live": "claude", "Connect Claude": "claude"},
-    "weights": {"Change": "muscles"}, "weights2": {"Change": "muscles"}, "muscles": {"Cancel": "weights", "Save": "weights", "Legs": "muscles2", "Back": "muscles2", "Glutes": "muscles2"}, "muscles2": {"Cancel": "weights", "Save": "weights2"},
+    "weights": {"Change": "muscles"}, "lifted": {"Change": "muscles"}, "muscles": {"Cancel": "weights", "Save": "weights", "Legs": "muscles2", "Back": "muscles2", "Glutes": "muscles2"}, "muscles2": {"Cancel": "weights", "Save": "lifted"},
     "run": {"Open the map": "map", "Play": "map-play"}, "map": {"3D": "map-play", "Play": "map-play", "Show": "run"}, "map-play": {"Pause": "map", "Show": "run", "Play": "map"}, "map-far": {"Show": "map", "Play": "map-play"}}
 rules.update({"feed": rules["home"], "posted": rules["home"], "clubs": rules["events"], "challenges": rules["events"], "activities": rules["you"], "gallery": rules["you"], "more": rules["you"], "more2": rules["you"], "search": {"Morning Run": "run", "Morning Walk": "?this workout"}, "devices": {"AI": "claude"}})
 for c in long:
@@ -36,6 +39,9 @@ def uri(im, q=84):
 def load(n):
     im = Image.open(f"{src}/{n}.png").convert("RGB")
     return im.resize((375 * S, 812 * S), Image.LANCZOS)
+# a page that is empty in the picture is a fault of that build
+blank = [n for n in have if np.asarray(load(n))[340:1400].std() < 2]; have = [n for n in have if n not in blank]
+if blank: print("left out, empty:", blank)
 def spots_of(n):
     a = json.load(open(f"{src}/{n}.json")) if os.path.exists(f"{src}/{n}.json") else []
     # the hidden shared page behind the app is not on screen
@@ -49,7 +55,7 @@ def target(n, s):
     if not go and n.startswith("settings"): k = "set-" + t.split(",")[0].lower().replace(" ", "-"); go = k if k in have else None
     if not go and ("Weight Training" in t or "12:01" in t): go = "weights"
     if not go and ("Morning Run" in t or "8:20" in t): go = "run"
-    return go if go and (go[0] == "?" or go in have) else None
+    return go if not go or go[0] == "?" or go in have else "?" + title.get(go, go).split(", ")[-1].capitalize()
 def moved(a, b, top, end, sa, sb):
     """How far the page went up between two pictures, or None."""
     far = []
@@ -63,15 +69,17 @@ def moved(a, b, top, end, sa, sb):
     return best[1] if best[0] < 4 else None
 
 HEAD, TABS = 104, 728
+PINNED = ("activities", "gallery", "more", "events", "clubs", "challenges", "search")  # their own tabs stay under the bar
 screens = {}; inside = {n: c[0] for c in long for n in c if c[0] in have}
 for n in have:
     if inside.get(n, n) != n: continue
     chain = [n] + [m for c in long if c[0] == n for m in c[1:] if m in have]
+    head = 160 if n in PINNED else HEAD
     pics = [load(m) for m in chain]; spots = [spots_of(m) for m in chain]
     tabbed = any(s["name"] == "Groups" and s["y"] > 700 for s in spots[0]); sheet = n in ("menu", "muscles", "muscles2"); full = n.startswith("map")
     end = TABS if tabbed else 800
     pin = next((round(s["y"]) for s in spots[0] if n == "you" and s["name"] == "Progress"), None)
-    tall = {"you": 104 + 64, "run": 138}.get(n, HEAD + 6)
+    tall = {"you": 104 + 64, "run": 138}.get(n, head + 6)
     at, parts = 0, [(0, pics[0], 0, spots[0])]
     for a, b, sa, sp in zip(pics, pics[1:], spots, spots[1:]):
         # the page of the first picture may hold things that do not move, so only the part under the bar is compared
@@ -88,14 +96,15 @@ for n in have:
             box = [round(s["x"]), round(s["y"]), round(s["w"]), round(s["h"]), go, t[:60]]
             if tabbed and s["y"] > TABS and t in tabs: 
                 if y == 0: fixed.append(box)
-            elif s["y"] < HEAD - 6 and not sheet and not full and s["h"] < 60:
+            elif s["y"] < head - 6 and not sheet and not full and s["h"] < 66:
                 if y == 0: fixed.append(box)
             elif top <= s["y"] + s["h"] / 2 < end:
                 box[1] += y
                 if not any(h[4:] == box[4:] and abs(h[1] - box[1]) < 12 for h in hits): hits.append(box)
+    hits.sort(key=lambda h: -h[2] * h[3])  # small buttons lie on top
     o = {"t": title.get(n, n.replace("set-", "Settings, ").replace("-", " ").capitalize()), "p": uri(page), "h": hits, "f": fixed, "y": page.height // S}
     # buttons over a picture have no bar behind them until the page moves
-    if not sheet and not full and n not in ("weights", "weights2", "run"): o["top"] = uri(pics[0].crop((0, 44 * S, 375 * S, HEAD * S)))
+    if not sheet and not full and n not in ("weights", "lifted", "run"): o["top"] = uri(pics[0].crop((0, 44 * S, 375 * S, head * S))); o["th"] = head - 44
     if n == "run" and "weights" in have:
         bar = load("weights").crop((0, 44 * S, 375 * S, HEAD * S)); o["pin"] = uri(bar); o["at"] = 240; o["ph"] = 60
     if len(parts) > 1 and n == "you": o["pin"] = uri(parts[1][1].crop((0, 44 * S, 375 * S, (tall - 4) * S))); o["at"] = (pin or 300) - HEAD; o["ph"] = tall - 48

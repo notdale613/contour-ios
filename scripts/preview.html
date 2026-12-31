@@ -25,12 +25,12 @@ select,nav button{font:inherit;color:#fff;background:#2a2a28;border:0;border-rad
 const D=/*DATA*/null,$=i=>document.getElementById(i),past=[],places={};let at='',timer
 const u=n=>`calc(${n}*var(--u))`,pic=(src,alt='')=>{const i=new Image();i.src=src;i.alt=alt;return i}
 const say=t=>{$('say').textContent=t;$('say').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('say').classList.remove('on'),1600)}
-const hit=([x,y,w,h,to,name],low)=>{const b=document.createElement('button');b.className='hit';b.setAttribute('aria-label',name);b.style.cssText=`left:${u(x)};width:${u(w)};height:${u(h)};`+(low?`bottom:${u(804-y-h)}`:`top:${u(y-44)}`);b.onclick=()=>to[0]==='?'?say('Not in this preview: '+to.slice(1)):show(to);return b}
+const hit=([x,y,w,h,to,name],low)=>{const b=document.createElement('button');b.className='hit';b.setAttribute('aria-label',name);b.style.cssText=`left:${u(x)};width:${u(w)};height:${u(h)};`+(low?`bottom:${u(804-y-h)}`:`top:${u(y-44)}`);b.onclick=()=>to[0]==='?'?say('Not in the preview yet: '+to.slice(1)):show(to);return b}
 function show(n,keep){const s=D.s[n];if(!s)return;if(at){places[at]=$('page').scrollTop;if(!keep)past.push(at)}at=n;$('list').value=n
  // the picture starts under the clock
  const box=document.createElement('div');box.style.cssText=`height:${u(s.y-44)};overflow:hidden`;const i=pic(s.p,s.t);i.style.cssText=`height:${u(s.y)};margin-top:${u(-44)}`;box.append(i)
  $('in').replaceChildren(box,...s.h.map(h=>hit(h)))
- for(const[id,src,h]of[['top',s.top,60],['pin',s.pin,s.ph],['tabs',s.tabs,62]]){$(id).replaceChildren(...src?[pic(src)]:[]);$(id).style.height=src?u(h):0}
+ for(const[id,src,h]of[['top',s.top,s.th],['pin',s.pin,s.ph],['tabs',s.tabs,62]]){$(id).replaceChildren(...src?[pic(src)]:[]);$(id).style.height=src?u(h):0}
  $('fix').replaceChildren(...s.f.map(h=>hit(h,h[1]>700)))
  $('page').scrollTop=keep?places[n]||0:0;bars();try{history.replaceState(null,'','#'+n)}catch{}}
 const bars=()=>{const s=D.s[at];$('pin').hidden=!(s.pin&&$('page').scrollTop>s.at*$('page').clientWidth/375)}

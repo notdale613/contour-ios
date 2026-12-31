@@ -32,6 +32,8 @@ final class ScreensTests: XCTestCase {
     private func down() {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.82)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3)), withVelocity: 500, thenHoldForDuration: 0.3)
     }
+    /// Pictures of a long page from where it is now to further down.
+    private func long(_ name: String, _ more: Int, wait: UInt32 = 1) { shot(name, wait: max(wait, 2)); for i in 2...(more + 1) { down(); shot(name + "\(i)", wait: wait) } }
     private func back() { let b = app.navigationBars.buttons.element(boundBy: 0); if b.exists { b.tap() }; sleep(1) }
     /// Scrolls until the button can be tapped.
     private func find(_ name: String) { for _ in 0..<8 where !app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.contains(where: \.isHittable) { app.swipeUp(velocity: .slow) } }
@@ -41,20 +43,20 @@ final class ScreensTests: XCTestCase {
         tap("Add"); shot("menu"); tap("Post"); shot("post", wait: 2); app.typeText("Good week"); tap("Publish"); sleep(3); shot("posted")
         XCTAssertTrue(app.staticTexts["Good week"].waitForExistence(timeout: 5))
         tap("Add"); tap("Manual Activity"); shot("add", wait: 2); tap("Cancel"); sleep(1)
-        tap("Search"); shot("search"); back()
-        tap("Notifications"); shot("notices"); back()
+        tap("Search"); long("search", 1); back()
+        tap("Notifications"); long("notices", 2); back()
         tap("Claude"); shot("claude"); back()
         for n in ["feed", "feed2", "feed3"] { down(); shot(n, wait: 3) }
     }
 
     func testGroups() {
-        start(); tap("Groups"); shot("events", wait: 2); down(); shot("events2"); tap("Clubs"); shot("clubs"); tap("Challenges"); shot("challenges")
+        start(); tap("Groups"); long("events", 1); tap("Clubs"); long("clubs", 1); tap("Challenges"); long("challenges", 1)
     }
 
     func testYou() {
         start(); tap("You"); shot("you", wait: 2)
         for i in 1...5 { down(); shot("progress\(i)") }
-        tap("Activities"); shot("activities", wait: 2); tap("Gallery"); shot("gallery", wait: 4); tap("More"); shot("more"); down(); shot("more2")
+        tap("Activities"); long("activities", 4, wait: 3); tap("Gallery"); shot("gallery", wait: 4); tap("More"); long("more", 3)
     }
 
     func testSettings() {
@@ -67,7 +69,7 @@ final class ScreensTests: XCTestCase {
 
     func testMuscles() {
         start(); app.staticTexts["Night Weight Training"].exists ? app.staticTexts["Night Weight Training"].firstMatch.tap() : app.staticTexts["Morning Weight Training"].firstMatch.tap()
-        shot("weights", wait: 2); tap("Change muscles"); shot("muscles"); tap("Back"); tap("Legs"); shot("muscles2"); tap("Save"); sleep(2); shot("weights2")
+        long("weights", 2); for _ in 0..<3 { app.swipeDown() }; sleep(1); tap("Change muscles"); shot("muscles"); tap("Back"); tap("Legs"); shot("muscles2"); tap("Save"); sleep(2); shot("lifted")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'legs'")).firstMatch.exists)
     }
 
