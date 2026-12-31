@@ -164,7 +164,34 @@ private struct RouteMap: UIViewRepresentable {
 
         private var wanted = (top: CGFloat(0), bottom: CGFloat(0), tilt: false)
         /// The map got its real size.
-        func sized() { fit(wanted.top, wanted.bottom, wanted.tilt) }
+        func sized() {
+            fit(wanted.top, wanted.bottom, wanted.tilt)
+            // Apple's map takes a moment to settle into a new size, and until then it can end up much too far out.
+            Task { for s in [0.05, 0.3, 1.0] { try? await Task.sleep(for: .seconds(s)); settle() } }
+        }
+        func mapViewDidFinishLoadingMap(_ m: MKMapView) { settle() }
+        /// Whether the owner has moved or zoomed the map since it was last fitted.
+        private var touched = false
+        func mapView(_ m: MKMapView, regionWillChangeAnimated animated: Bool) {
+            let hands = (m.subviews.first?.gestureRecognizers ?? []) + (m.gestureRecognizers ?? [])
+            if hands.contains(where: { $0.state == .began || $0.state == .changed || $0.state == .ended }) { touched = true }
+        }
+        /// Fits the route again when it does not fill the open part of the map as it should.
+        private func settle() {
+            guard let map, line.count > 1, !touched, !fitted.tilt, Date.now.timeIntervalSince(moving) > 0.8, fitted.size == map.bounds.size, map.bounds.height > 300 else { return }
+            let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
+            let wide = map.bounds.width - 120, tall = map.bounds.height - fitted.top - fitted.bottom - 32
+            guard wide > 40, tall > 40, map.visibleMapRect.width > 0 else { return }
+            let want = max(r.width / wide, r.height / tall), now = map.visibleMapRect.width / map.bounds.width
+            if want > 0, now / want > 1.15 || now / want < 0.85 { place(false) }
+        }
+        private var moving = Date.distantPast
+        private func place(_ animated: Bool) {
+            guard let map else { return }
+            if animated { moving = .now }
+            let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
+            map.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: fitted.top + 16, left: 60, bottom: fitted.bottom + 16, right: 60), animated: animated)
+        }
         /// Fits the route into the part of the map that is not covered.
         func fit(_ top: CGFloat, _ bottom: CGFloat, _ tilt: Bool) {
             wanted = (top, bottom, tilt)
@@ -172,9 +199,9 @@ private struct RouteMap: UIViewRepresentable {
             guard fitted.top != top || fitted.bottom != bottom || fitted.tilt != tilt || fitted.size != map.bounds.size else { return }
             let first = fitted.size != map.bounds.size, turned = !first && fitted.tilt != tilt, moved = fitted.top != top || fitted.bottom != bottom; fitted = (top, bottom, tilt, map.bounds.size)
             if turned, !moved { let c = map.camera.copy() as! MKMapCamera; c.pitch = tilt ? 60 : 0; map.setCamera(c, animated: true); return }
-            let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
+            touched = false
             if turned, map.camera.pitch > 0, !tilt { let c = map.camera.copy() as! MKMapCamera; c.pitch = 0; map.setCamera(c, animated: false) }
-            map.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: top + 16, left: 60, bottom: bottom + 16, right: 60), animated: !first)
+            place(!first)
         }
 
         func play() {

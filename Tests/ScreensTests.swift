@@ -7,7 +7,7 @@ final class ScreensTests: XCTestCase {
     private let folder = ProcessInfo.processInfo.environment["SHOTS"]
 
     override func setUp() { continueAfterFailure = true }
-    private func start(_ more: String...) { app = XCUIApplication(); app.launchArguments = ["-demo"] + more; app.launch(); XCTAssertTrue(app.buttons["Home"].firstMatch.waitForExistence(timeout: 40)); sleep(4) }
+    private func start(_ more: String...) { app = XCUIApplication(); app.launchArguments = ["-demo"] + more; app.launch(); XCTAssertTrue(app.buttons[more.contains("-open") ? "More" : "Home"].firstMatch.waitForExistence(timeout: 40)); sleep(3) }
     private func shot(_ name: String, wait: UInt32 = 1) {
         sleep(wait)
         let s = XCUIScreen.main.screenshot()
@@ -76,17 +76,23 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'legs'")).firstMatch.exists)
     }
 
-    /// The graphs scroll smoothly, and the page stays where it is while workouts come in.
-    func testActivityPage() {
-        start("-busy", "-open", "week3b"); sleep(5); shot("run")
-        // pulling the page down uncovers the map
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
-        XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map", wait: 4)
-        // once more leaves only the edge of the page, and up again brings it back
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.875)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))); shot("map-far", wait: 3)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.965)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))); sleep(2); XCTAssertTrue(app.buttons["3D"].exists)
+    /// Pulling the page down uncovers the map, once more leaves only its edge.
+    func testMap() {
+        start("-open", "week3b"); sleep(3); shot("run")
+        pull(0.5, 0.9); XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3), "Pulling the page down did not open the map"); shot("map", wait: 3)
+        if !app.buttons["3D"].exists { tap("Open the map"); sleep(2); shot("map") }
+        pull(0.875, 0.98); shot("map-far", wait: 2)
+        pull(0.93, 0.8); sleep(1); XCTAssertTrue(app.buttons["3D"].exists)
         tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 4); tap("Pause"); tap("3D"); tap("Show the activity"); sleep(2)
         XCTAssertFalse(app.buttons["3D"].exists)
+    }
+    private func pull(_ a: CGFloat, _ b: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)), withVelocity: 400, thenHoldForDuration: 0.3); sleep(1)
+    }
+
+    /// The graphs scroll smoothly, and the page stays where it is while workouts come in.
+    func testActivityPage() {
+        start("-busy", "-open", "week3b"); sleep(4)
         for i in 1...4 { down(); shot("run\(i)") }
         app.swipeDown(velocity: 300); sleep(1)
         let mark = app.otherElements["Heart Rate"].firstMatch
