@@ -1,4 +1,3 @@
-import MapKit
 import SwiftUI
 
 struct ActivityView: View {
@@ -11,6 +10,8 @@ struct ActivityView: View {
     @State private var more = false
     @State private var choosing = false
     @State private var map = false
+    @State private var failed = false
+    @ObservedObject private var places = Places.shared
     private var run: Run? { log.runs.first { $0.id == id } }
 
     var body: some View {
@@ -27,7 +28,13 @@ struct ActivityView: View {
         }
         .toolbar {
             if let run {
-                ToolbarItem(placement: .topBarTrailing) { Button { Task { _ = await log.edit(id, ["keep": run.keep ? NSNull() : 1]) } } label: { BarIcon(run.keep ? "g-mark-on" : "g-mark-off") }.accessibilityLabel(run.keep ? "Remove bookmark" : "Bookmark") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    let on = log.saved(run)
+                    Button { Task { if !(await log.bookmark(run, track)) { failed = true } } } label: {
+                        if map { HStack(spacing: 7 * U) { Icon(on ? "g-mark-on" : "g-mark-off", 25.2); Text(on ? "Saved" : "Save Route").font(.u(12.8, .semibold)).foregroundStyle(.white) }.padding(.horizontal, 6 * U) } else { BarIcon(on ? "g-mark-on" : "g-mark-off") }
+                    }
+                    .accessibilityLabel(on ? "Remove from saved" : run.line.isEmpty ? "Bookmark" : "Save Route")
+                }
                 Gap(place: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -41,62 +48,69 @@ struct ActivityView: View {
         .sheet(isPresented: $editing) { if let run { EditSheet(run: run) } }
         .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run).presentationDetents([.large]) } }
         .fullScreenCover(isPresented: $more) { WebEditor(hash: "run-" + id) }
-        .fullScreenCover(isPresented: $map) { if let run { FullMap(run: run) } }
+        .toolbar(.hidden, for: .tabBar)
+        .onAppear { if let run { places.want(run) } }
+        .alert("Could not save. Try again.", isPresented: $failed) {}
     }
     /// The recorded curves change only when the activity was cut or its length changed, not with its name.
     private var reload: String { "\(id) \(run?.sec ?? 0) \(run?.dist ?? 0) \(Units.metric)" }
 
-    private func page(_ r: Run) -> some View {
-        ScrollView {
+    @ViewBuilder private func page(_ r: Run) -> some View {
+        if r.line.isEmpty {
             // Not lazy on purpose: the page is short, and rows that guess their height make scrolling jump.
-            VStack(alignment: .leading, spacing: 0) {
-                top(r)
-                VStack(alignment: .leading, spacing: 0) {
-                    Capsule().fill(Color(hex: 0x5A5A57)).size(36, 5).wide(.center).pad(.top, 6)
-                    Who(line: Day.when(r.day, r.time), icon: Art.kind(r.kind)).pad(.top, 13)
-                    Text(r.name).font(.u(22.4, .bold)).pad(.top, 34)
-                    if !r.notes.isEmpty { Text(r.notes).font(.u(14.6)).foregroundStyle(Color.soft).pad(.top, 10) }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 17 * U) { ForEach(numbers(r), id: \.0) { Num(name: $0.0, value: $0.1, align: .center).wide(.center) } }.pad(.top, 27)
-                    if !r.from.isEmpty { HStack(spacing: 12 * U) { Icon(r.from == "Typed in" ? "g-pen" : "g-watch", 24); Text(r.from).font(.u(14.6)) }.frame(height: 44 * U).pad(.top, 17) }
-                    if let s = log.settings.shoes.first(where: { $0.id == r.shoe }) { HStack(spacing: 12 * U) { Icon("g-walk", 24); Text(s.name).font(.u(14.6)) }.frame(height: 44 * U) }
-                    Private().pad(.top, 10)
-                    Shots(ids: r.photos)
-                }
-                .pad(.horizontal, 16)
-                Social(run: r).pad(.vertical, 12)
-                if let traces { more(r, traces) }
-                if let laps = track?.laps, laps.count > 1 { rule; LapList(run: r, laps: laps) }
-                if !r.beats.isEmpty { rule; ZoneList(run: r, limits: log.settings.zones) }
-                if !r.best.isEmpty { rule; BestList(run: r) }
-            }
-            .foregroundStyle(.white).pad(.bottom, 28)
-        }
-        .ignoresSafeArea(edges: .top)
+            ScrollView { VStack(spacing: 0) { top(r); panel(r).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous)).pad(.top, -14) } }.ignoresSafeArea(edges: .top)
+        } else { RouteStage(run: r, open: $map) { panel(r) } }
     }
+
+    private func panel(_ r: Run) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Capsule().fill(Color(hex: 0x5C5A55)).size(36, 5).wide(.center).pad(.top, 8)
+                Who(line: ([Day.when(r.day, r.time), places.name(r)].filter { !$0.isEmpty }).joined(separator: " · "), icon: Art.kind(r.kind)).pad(.top, 31)
+                Text(r.name).font(.u(22.4, .bold)).pad(.top, 25.5)
+                if !r.notes.isEmpty { Text(r.notes).font(.u(14.6)).foregroundStyle(Color.soft).pad(.top, 10) }
+                Grid(horizontalSpacing: 0, verticalSpacing: 17 * U) {
+                    let n = numbers(r)
+                    ForEach(Array(stride(from: 0, to: n.count, by: 2)), id: \.self) { i in GridRow { cell(n[i]); if i + 1 < n.count { cell(n[i + 1]) } else { Color.clear.frame(height: 1) } } }
+                }
+                .pad(.top, 26)
+                if !r.from.isEmpty { HStack(spacing: 12 * U) { Icon(r.from == "Typed in" ? "g-pen" : "g-dev", 24); Text(r.from).font(.u(14.6)) }.frame(height: 44 * U).pad(.top, 10.5) }
+                if let s = log.settings.shoes.first(where: { $0.id == r.shoe }) { HStack(spacing: 12 * U) { Icon("g-walk", 24); Text(s.name).font(.u(14.6)) }.frame(height: 44 * U) }
+                Private().pad(.top, 14)
+                Shots(ids: r.photos)
+            }
+            .pad(.horizontal, 16)
+            Social(run: r).pad(.vertical, 12)
+            if let traces { more(r, traces) }
+            if let laps = track?.laps, laps.count > 1 { rule; LapList(run: r, laps: laps) }
+            if !r.beats.isEmpty { rule; ZoneList(run: r, limits: log.settings.zones) }
+            if !r.best.isEmpty { rule; BestList(run: r) }
+        }
+        .foregroundStyle(.white).pad(.bottom, 40)
+    }
+    private func cell(_ n: (String, String)) -> some View { Num(name: n.0, value: n.1, align: .center).wide(.center) }
     private var rule: some View { Color.black.frame(height: 3 * U) }
 
     @ViewBuilder private func top(_ r: Run) -> some View {
-        let round = UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous).fill(Color.page).frame(height: 14 * U)
-        if !r.line.isEmpty {
-            Button { map = true } label: { RoutePicture(run: r, height: 355) }.buttonStyle(.plain).accessibilityLabel("Open the map").overlay(alignment: .bottom) { round }
-        } else if r.kind == "strength" {
+        if r.kind == "strength" {
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [Color(hex: 0x0B0B0B), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom)
                 Button { choosing = true } label: { Figure(muscles: r.muscles).size(174.8, 238) }.buttonStyle(.plain).offset(x: 74.1 * U, y: 96 * U)
                 Button(r.muscles.isEmpty ? "Pick muscles" : "Change muscles") { choosing = true }.buttonStyle(Pill(look: .grey, height: 31, size: 11.6, wide: false)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 16 * U).padding(.bottom, 26 * U)
             }
-            .frame(height: 355 * U).overlay(alignment: .bottom) { round }
+            .frame(height: 355 * U)
         } else {
-            Topo().frame(height: 190 * U).overlay { Icon(Art.kind(r.kind), 54).offset(y: 24 * U).opacity(0.8) }.overlay(alignment: .bottom) { round }
+            Topo().frame(height: 204 * U).overlay { Icon(Art.kind(r.kind), 54).offset(y: 24 * U).opacity(0.8) }
         }
     }
 
     private func numbers(_ r: Run) -> [(String, String)] {
-        var a = mainStats(r)
-        func add(_ n: String, _ v: Double?, _ f: (Double) -> String) { if let v, !a.contains(where: { $0.0 == n }) { a.append((n, f(v))) } }
-        add("Elevation Gain", r.elev) { Units.climb($0) }
-        add("Avg HR", r.hr) { "\(Int($0)) bpm" }; add("Max HR", r.max) { "\(Int($0)) bpm" }
-        add("Cal", r.cal) { "\(Int($0).formatted()) Cal" }
+        var a: [(String, String)] = []
+        func add(_ n: String, _ v: Double?, _ f: (Double) -> String) { if let v { a.append((n, f(v))) } }
+        if r.dist > 0 { a.append(("Distance", Units.distance(r.dist))); a.append(r.onFoot ? ("Avg Pace", Units.pace(r.sec, r.dist)) : ("Avg Speed", Units.speed(r.sec, r.dist))) }
+        a.append((r.dist > 0 ? "Moving Time" : "Time", Units.clock(r.sec)))
+        add("Elevation Gain", r.elev) { Units.climb($0) }; add("Calories", r.cal) { "\(Int($0).formatted()) Cal" }
+        add("Avg Heart Rate", r.hr) { "\(Int($0)) bpm" }; add("Max Heart Rate", r.max) { "\(Int($0)) bpm" }
         let l = log.load(r); if l >= 1 { a.append(("Relative Effort", "\(Int(l.rounded()))")) }
         add("Avg Power", r.pow) { "\(Int($0)) W" }; add("Cadence", r.cad) { "\(Int($0)) spm" }; add("Steps", r.steps) { Int($0).formatted() }
         add("Temperature", r.temp) { Units.temp($0) }
@@ -108,25 +122,6 @@ struct ActivityView: View {
         if !t.list.isEmpty {
             if t.hasFar { rule; Picker("Along", selection: $byTime) { Text("Distance").tag(false); Text("Time").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16 * U).pad(.vertical, 12) }
             ForEach(t.list) { TraceCard(trace: $0, run: r, byTime: byTime, metres: t.metres, seconds: t.seconds).pad(.horizontal, 16).pad(.vertical, 18); rule }
-        }
-    }
-}
-
-private struct FullMap: View {
-    let run: Run
-    @Environment(\.dismiss) private var dismiss
-    @State private var path: [CLLocationCoordinate2D] = []
-    var body: some View {
-        NavigationStack {
-            Map {
-                MapPolyline(coordinates: path).stroke(Color.hot, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                if let a = path.first { Annotation("Start", coordinate: a) { Circle().fill(.green).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) } }
-                if let b = path.last { Annotation("Finish", coordinate: b) { Circle().fill(Color.hot).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) } }
-            }
-            .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll)).annotationTitles(.hidden).id(path.count)
-            .ignoresSafeArea(edges: .bottom).navigationTitle(run.name).navigationBarTitleDisplayMode(.inline)
-            .onAppear { path = run.path }
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { BarIcon("g-close", 22) }.accessibilityLabel("Close") } }
         }
     }
 }

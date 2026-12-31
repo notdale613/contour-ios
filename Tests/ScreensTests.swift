@@ -59,7 +59,12 @@ final class ScreensTests: XCTestCase {
 
     /// The graphs scroll smoothly, and the page stays where it is while workouts come in.
     func testActivityPage() {
-        start("-busy", "-open", "week3b"); sleep(3); shot("run")
+        start("-busy", "-open", "week3b"); sleep(5); shot("run")
+        // pulling the page down uncovers the map
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map", wait: 4)
+        tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 4); tap("Pause"); tap("3D"); tap("Show the activity"); sleep(2)
+        XCTAssertFalse(app.buttons["3D"].exists)
         for i in 1...4 { app.swipeUp(velocity: 900); shot("run\(i)") }
         app.swipeDown(velocity: 300); sleep(1)
         let mark = app.otherElements["Heart Rate"].firstMatch

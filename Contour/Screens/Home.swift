@@ -181,13 +181,15 @@ private struct Streak: View {
 /// Face, name and when, at the top of every card.
 struct Who: View {
     let line: String, icon: String?
+    var place = ""
     @EnvironmentObject private var log: Log
     var body: some View {
         HStack(spacing: 12 * U) {
             Face(size: 48)
             VStack(alignment: .leading, spacing: 1 * U) {
                 Text(log.shownName).font(.u(12.7, .bold)).frame(height: 19 * U)
-                HStack(spacing: 3 * U) { if let icon { Icon(icon, 18) }; Text(line).font(.u(11)).lineLimit(2) }.frame(minHeight: 18 * U)
+                HStack(spacing: 3 * U) { if let icon, place.isEmpty { Icon(icon, 18) }; Text(line).font(.u(11)).lineLimit(2) }.frame(minHeight: 18 * U)
+                if !place.isEmpty { HStack(spacing: 3 * U) { if let icon { Icon(icon, 18) }; Text(place).font(.u(11)).lineLimit(1) }.frame(height: 18 * U) }
             }
             .offset(y: -4 * U)
             Spacer(minLength: 0)
@@ -231,11 +233,12 @@ struct FeedCard: View {
     let run: Run
     @AppStorage("showBody") private var showBody = true
     @AppStorage("highlight") private var highlight = "map"
+    @ObservedObject private var places = Places.shared
     var body: some View {
         Band {
             NavigationLink(value: Stop.run(run.id)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind)).pad(.top, 24)
+                    Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind), place: places.name(run)).pad(.top, 24)
                     Text(run.name).font(.u(19.6, .bold)).multilineTextAlignment(.leading).pad(.top, 25)
                     HStack(spacing: 24.6 * U) { ForEach(mainStats(run), id: \.0) { Num(name: $0.0, value: $0.1) } }.pad(.top, 16)
                     if !run.notes.isEmpty { Text(run.notes).font(.u(13)).foregroundStyle(Color.soft).lineLimit(3).multilineTextAlignment(.leading).pad(.top, 10) }
@@ -244,7 +247,7 @@ struct FeedCard: View {
                 }
                 .foregroundStyle(.white).pad(.horizontal, 16).tappable()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).onAppear { places.want(run) }
             Social(run: run).pad(.top, 14).pad(.bottom, 14)
         }
     }

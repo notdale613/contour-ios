@@ -380,16 +380,13 @@ private struct ActivitiesPart: View {
 
 private struct GalleryPart: View {
     @EnvironmentObject private var log: Log
-    private struct Item: Identifiable { let id: String, run: Run, photo: String? }
+    private struct Item: Identifiable { let id: String, run: String }
     var body: some View {
-        let all = log.runs.flatMap { r in r.photos.map { Item(id: $0, run: r, photo: $0) } + (r.line.isEmpty ? [] : [Item(id: r.id, run: r, photo: nil)]) }
-        if all.isEmpty { Empty(art: "e-map", title: "No pictures yet", text: "Photos you add to an activity and maps of where you went show up here.") }
+        let all = log.runs.flatMap { r in r.photos.map { Item(id: $0, run: r.id) } }
+        if all.isEmpty { Empty(art: "e-find", title: "No photos yet", text: "Photos you add to an activity show up here.") }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1.5), count: 3), spacing: 1.5) {
             ForEach(all) { i in
-                NavigationLink(value: Stop.run(i.run.id)) {
-                    Color.clear.aspectRatio(1, contentMode: .fit).overlay { if let p = i.photo { Shot(id: p) } else { RoutePicture(run: i.run, height: 124).overlay(alignment: .bottomLeading) { Text(Units.distance(i.run.dist, 1)).font(.u(10.8, .bold)).shadow(radius: 3).padding(7 * U) } } }.clipped().tappable()
-                }
-                .buttonStyle(Quiet())
+                NavigationLink(value: Stop.run(i.run)) { Color.clear.aspectRatio(1, contentMode: .fit).overlay { Shot(id: i.id) }.clipped().tappable() }.buttonStyle(Quiet())
             }
         }
     }

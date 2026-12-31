@@ -41,7 +41,7 @@ struct SearchView: View {
 
     private var found: [Run] {
         let a = log.runs.filter { r in text.isEmpty || (r.name + " " + r.notes + " " + r.when + " " + r.kind).localizedCaseInsensitiveContains(text) }
-        switch sort { case 1: return a.sorted { $0.sec > $1.sec }; case 2: return a.filter { $0.fav || $0.keep }; default: return a }
+        switch sort { case 1: return a.sorted { $0.sec > $1.sec }; case 2: return a.filter { $0.fav || log.saved($0) }; default: return a }
     }
 
     @ViewBuilder private var activities: some View {

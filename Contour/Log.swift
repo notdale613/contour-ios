@@ -113,6 +113,8 @@ final class Log: ObservableObject {
     @Published private(set) var settings = Settings()
     @Published private(set) var posts: [Post] = []
     @Published private(set) var talk: [String: [Remark]] = [:]
+    /// Saved routes: the line of each, by its id.
+    @Published private(set) var routes: [String: String] = [:]
     @Published private(set) var loaded = false
     private var timer: Task<Void, Never>?
     private var lastLoad = Date.distantPast
@@ -127,7 +129,7 @@ final class Log: ObservableObject {
         timer = Task { try? await Task.sleep(for: .seconds(wait)); timer = nil; await load(); lastLoad = .now }
     }
 
-    private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings(), posts: [Post] = [], talk: [String: [Remark]] = [:] }
+    private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings(), posts: [Post] = [], talk: [String: [Remark]] = [:], routes: [String: String] = [:] }
 
     private func load() async {
         guard let text = try? await DocStore.shared.all() else { return }
@@ -136,7 +138,7 @@ final class Log: ObservableObject {
         // Tell the screens only about what really changed, so nothing on them is redrawn for no reason.
         if runs != a.runs { streakKept = nil; runs = a.runs }
         if health != a.health { health = a.health }; if plan != a.plan { plan = a.plan }; if settings != a.settings { settings = a.settings }
-        if posts != a.posts { posts = a.posts }; if talk != a.talk { talk = a.talk }; if !loaded { loaded = true }
+        if posts != a.posts { posts = a.posts }; if talk != a.talk { talk = a.talk }; if routes != a.routes { routes = a.routes }; if !loaded { loaded = true }
     }
 
     private nonisolated static func read(_ text: String) -> All {
@@ -161,6 +163,7 @@ final class Log: ObservableObject {
                 a.settings.clubs = (o["clubs"] as? [[String: Any]] ?? []).map { Club(id: s($0, "id"), name: s($0, "name"), place: s($0, "place"), link: s($0, "link")) }
                 a.settings.events = (o["events"] as? [[String: Any]] ?? []).map { Event(id: s($0, "id"), type: s($0, "type"), name: s($0, "name"), day: s($0, "day"), time: s($0, "time"), place: s($0, "place"), by: s($0, "by"), link: s($0, "link"), dist: n($0, "rd") ?? 0, weekly: (n($0, "wk") ?? 0) != 0) }
             case "posts": if let d = o["day"] as? String { a.posts.append(Post(id: id, day: d, time: o["time"] as? String ?? "", text: o["text"] as? String ?? "", photos: o["ph"] as? [String] ?? [], talk: (o["talk"] as? NSNumber)?.boolValue ?? true)) }
+            case "routes": if let l = o["line"] as? String { a.routes[id] = l }
             case "talk": a.talk[id] = (o["list"] as? [[String: Any]] ?? []).enumerated().map { i, x in Remark(id: "\(i)", text: x["text"] as? String ?? "", at: Date(timeIntervalSince1970: n(x, "at") ?? 0)) }
             default: break
             }
@@ -210,6 +213,20 @@ final class Log: ObservableObject {
     func remark(_ id: String, _ text: String) async -> Bool {
         let list = (talk[id] ?? []).map { ["text": $0.text, "at": $0.at.timeIntervalSince1970] as [String: Any] } + [["text": text, "at": Date.now.timeIntervalSince1970]]
         return await save("talk/" + id, ["list": list])
+    }
+
+    func saved(_ r: Run) -> Bool { r.line.isEmpty ? r.keep : routes.values.contains(r.line) }
+    /// Saves the route of an activity under Maps, or takes it out again. One without a route only gets a mark.
+    func bookmark(_ r: Run, _ track: Track?) async -> Bool {
+        if r.line.isEmpty { return await edit(r.id, ["keep": r.keep ? NSNull() : 1]) }
+        let old = routes.filter { $0.value == r.line }.map(\.key)
+        if !old.isEmpty { for k in old { if !(await WebHost.shared.remove("routes/" + k)) { return false } }; return true }
+        var path = r.line
+        if let a = track?.la, let b = track?.lo, a.count == b.count, a.count > 1 {
+            let step = Swift.max(1, a.count / 600), e = track?.e
+            path = stride(from: 0, to: a.count, by: step).compactMap { i in a[i].flatMap { x in b[i].map { y in String(format: "%.5f,%.5f", x, y) + (e?.count == a.count ? e?[i].map { ",\(Int($0.rounded()))" } ?? "" : "") } } }.joined(separator: " ")
+        }
+        return await save("routes/rt\(Int(Date.now.timeIntervalSince1970 * 1000))", ["name": String(r.name.prefix(60)), "kind": r.kind, "day": r.day, "dist": Int(r.dist.rounded()), "elev": Int((r.elev ?? 0).rounded()), "line": r.line, "path": path])
     }
 
     // MARK: Totals

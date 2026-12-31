@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import UIKit
 
 /// An invented log for tests and screenshots: start the app with "-demo". It lives in a temporary folder and never touches Apple Health.
 enum Demo {
@@ -41,17 +41,21 @@ enum Demo {
         run("fast", Day.text(Day.add(now, -9)), "run", 3.4, 1790, "18:10", ["best": ["400 m": 98, "1 km": 312, "1 mile": 512, "5K": 1641], "elev": 21])
         run("next", Day.text(Day.add(now, -44)), "run", 3.3, 1960, "18:10", ["best": ["400 m": 108, "1 km": 339, "1 mile": 551, "5K": 1822], "elev": 18])
         // this week: a route, weights, a walk and weights again
-        let route = (0...80).map { i -> (Double, Double) in let a = Double(i) / 80 * 2 * .pi; return (31.7683 + 0.0085 * sin(a) + 0.002 * sin(3 * a), 35.2137 + 0.0115 * cos(a) + 0.0016 * cos(2 * a)) }
+        let route = (0...80).map { i -> (Double, Double) in let a = Double(i) / 80 * 2 * .pi; return (51.5073 + 0.0085 * sin(a) + 0.002 * sin(3 * a), -0.1657 + 0.0115 * cos(a) + 0.0016 * cos(2 * a)) }
         let line = route.map { String(format: "%.5f,%.5f", $0.0, $0.1) }.joined(separator: " ")
         let zones = ["a": 128, "s": (0..<36).map { 40 + 60 * sin(Double($0) / 11) }.map { Int($0) }] as [String: Any]
         if ahead > 2 { run("week1", Day.text(Day.add(now, -3)), "run", 3.4, 2160, "13:56", ["line": line, "elev": 64, "hz": zones, "steps": 5630, "shoe": "s1", "best": ["400 m": 121, "1 km": 371, "1 mile": 603]]) }
         if ahead > 1 { run("week2", Day.text(Day.add(now, -2)), "strength", 0, 3020, "13:10", ["hr": 112, "mus": ["legs", "glutes", "core"]]) }
-        if true { run("week3", Day.text(Day.add(now, -1)), "walk", 1.2, 1500, "10:20"); run("week3b", Day.text(Day.add(now, -1)), "run", 3.12, 1985, "08:20", ["line": line, "elev": 48, "shoe": "s1"]) }
+        if true { run("week3", Day.text(Day.add(now, -1)), "walk", 1.2, 1500, "10:20", ["ph": ["demo0", "demo1", "demo2"]]); run("week3b", Day.text(Day.add(now, -1)), "run", 3.12, 1985, "08:20", ["line": line, "elev": 48, "shoe": "s1"]) }
         run("today", today, "strength", 0, 3127, "00:01", ["hr": 112, "max": 151, "cal": 362, "mus": ["chest", "shoulders", "arms"]])
         for i in 0..<118 { run("o\(i)", Day.text(Day.add(monday, -84 - i % 56)), i % 9 == 0 ? "strength" : "walk", i % 9 == 0 ? 0 : 2.1, 1700, "") }
         let n = 220, t = (0..<n).map { Double($0) * 2160 / Double(n - 1) }
         let track: [String: Any] = ["t": t, "d": t.map { $0 / 2160 * 3.4 * mi + 40 * sin($0 / 160) + 0 }, "h": t.map { Int(134 + 14 * sin($0 / 310) + min(20, $0 / 90)) }, "e": t.map { 760 + 22 * sin($0 / 420) + 6 * sin($0 / 97) }]
         for id in ["week1", "week3b"] { put("tracks/" + id, track) }
+        for (k, c) in [UIColor.systemTeal, .systemIndigo, .systemOrange].enumerated() {
+            let p = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 600)).image { g in c.setFill(); g.fill(CGRect(x: 0, y: 0, width: 600, height: 600)); UIColor.white.withAlphaComponent(0.4).setFill(); g.cgContext.fillEllipse(in: CGRect(x: 120 + k * 60, y: 160, width: 260, height: 260)) }
+            put("photos/demo\(k)", ["d": "data:image/jpeg;base64," + (p.jpegData(compressionQuality: 0.7) ?? Data()).base64EncodedString()])
+        }
         put("health/2026", ["days": Dictionary(uniqueKeysWithValues: (0..<30).map { i in (Day.text(Day.add(now, -i)), ["sleep": 6.6 + Double(i % 5) / 3, "rhr": 57 + i % 4, "hrv": 48 + i % 13, "vo2": 44.2] as [String: Any]) })])
         put("plan/g1", ["day": Day.text(Day.add(now, 1)), "title": "Easy run", "dist": 3 * mi, "note": "Keep it relaxed."])
         return root

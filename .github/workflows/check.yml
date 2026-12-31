@@ -1,6 +1,7 @@
 name: Check
 # Builds the app and starts it in a simulator. Needs no Apple account.
 on: { push: {}, workflow_dispatch: {} }
+concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   screens:
@@ -10,7 +11,7 @@ jobs:
       - run: npm i --no-save playwright && npx playwright install --with-deps chromium
       - run: node test/native.js
   app:
-    strategy: { fail-fast: false, matrix: { mac: [macos-26] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:

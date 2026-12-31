@@ -41,7 +41,7 @@ func mainStats(_ r: Run) -> [(String, String)] {
 /// A still picture of the route on Apple's map. Kept in memory, so scrolling stays smooth.
 struct RoutePicture: View {
     let run: Run
-    var height: CGFloat = 236
+    var height: CGFloat = 249
     @State private var image: UIImage?
     private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; return c }()
 
