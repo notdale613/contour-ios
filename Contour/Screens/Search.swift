@@ -28,7 +28,7 @@ struct SearchView: View {
 
     private var sorts: some View {
         HStack(spacing: 0) {
-            ForEach(Array([("Recent", "g-timer"), ("Longest", "g-path"), ("Liked", "g-like-off")].enumerated()), id: \.offset) { i, x in
+            ForEach(Array([("Recent", "g-timer"), ("Longest", "g-path"), ("Saved", "g-mark-off")].enumerated()), id: \.offset) { i, x in
                 Button { sort = i } label: {
                     VStack(spacing: 5 * U) { Icon(x.1, 25); Text(x.0).font(.u(10.8, .semibold)) }.opacity(sort == i ? 1 : 0.76).wide(.center).frame(height: 60 * U)
                         .overlay(alignment: .bottom) { if sort == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }
@@ -41,14 +41,14 @@ struct SearchView: View {
 
     private var found: [Run] {
         let a = log.runs.filter { r in text.isEmpty || (r.name + " " + r.notes + " " + r.when + " " + r.kind).localizedCaseInsensitiveContains(text) }
-        switch sort { case 1: return a.sorted { $0.sec > $1.sec }; case 2: return a.filter(\.fav); default: return a }
+        switch sort { case 1: return a.sorted { $0.sec > $1.sec }; case 2: return a.filter { $0.fav || $0.keep }; default: return a }
     }
 
     @ViewBuilder private var activities: some View {
         let list = found, short = !all && text.isEmpty
         HStack { Text("\(list.count) \(list.count == 1 ? "ACTIVITY" : "ACTIVITIES")").font(.u(11, .bold)); Spacer(); if short, list.count > 4 { Button("See All") { withAnimation { all = true } }.buttonStyle(Pill(look: .hot, height: 28, size: 11.4, wide: false)) } }
             .pad(.horizontal, 16).frame(height: 56 * U)
-        if list.isEmpty { Empty(art: "e-find", title: "Nothing found", text: sort == 2 && text.isEmpty ? "Activities you like show up here." : "Try another word.") }
+        if list.isEmpty { Empty(art: "e-find", title: "Nothing found", text: sort == 2 && text.isEmpty ? "Activities you like or bookmark show up here." : "Try another word.") }
         ForEach(short ? Array(list.prefix(4)) : list) { r in
             NavigationLink(value: Stop.run(r.id)) {
                 HStack(spacing: 12 * U) {

@@ -5,15 +5,11 @@ struct GroupsView: View {
     @State private var tab = 2
     @State private var form: Form2?
     @State private var chosen: Event?
+    @State private var path = NavigationPath()
     enum Form2: Identifiable { case club(Club?), event(Event?); var id: String { switch self { case .club(let c): "c" + (c?.id ?? ""); case .event(let e): "e" + (e?.id ?? "") } } }
-    /// Public events anyone can look up, offered until the owner saves their own.
-    private let known = [
-        Event(id: "x-coffee-0101", type: "local", name: "Friday 5km Coffee Run", day: "2027-01-01", place: "Yitzhak Ben-Zvi Boulevard", by: "Run Club Jeru", saved: false),
-        Event(id: "x-tlv-2027", type: "race", name: "Tel Aviv Bank Leumi Marathon", day: "2027-02-26", place: "Tel Aviv, Tel Aviv District", by: "5 km to marathon", saved: false)
-    ]
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     Section { switch tab { case 0: challenges; case 1: clubs; default: events } } header: { Tabs(names: ["Challenges", "Clubs", "Events"], pick: $tab) }
@@ -34,16 +30,8 @@ struct GroupsView: View {
 
     // MARK: Events
 
-    private func list(_ type: String) -> [Event] {
-        let mine = log.settings.events.map { e -> Event in
-            guard e.weekly, e.day < Day.text(.now) else { return e }
-            var n = e, d = e.date; while Day.text(d) < Day.text(.now) { d = Day.add(d, 7) }; n.day = Day.text(d); return n
-        }
-        return (mine + known.filter { k in !mine.contains { $0.id == k.id } }).filter { $0.type == type && $0.day >= Day.text(.now) }.sorted { $0.day + $0.time < $1.day + $1.time }
-    }
-
     @ViewBuilder private var events: some View {
-        let local = list("local"), races = list("race")
+        let local = Event.coming("local", log), races = Event.coming("race", log)
         head("Local Events", "local")
         if local.isEmpty { none("No local events coming up.") } else {
             ScrollView(.horizontal) { HStack(spacing: 9 * U) { ForEach(local) { e in Button { chosen = e } label: { LocalCard(event: e) }.buttonStyle(Quiet()) } }.pad(.horizontal, 16).scrollTargetLayout() }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned)
@@ -96,6 +84,24 @@ struct GroupsView: View {
                 .pad(.horizontal, 16).pad(.bottom, 18)
             }
         }
+    }
+}
+
+extension Event {
+    /// Public events anyone can look up, offered until the owner saves their own.
+    static let known = [
+        Event(id: "x-coffee-0101", type: "local", name: "Friday 5km Coffee Run", day: "2027-01-01", place: "Yitzhak Ben-Zvi Boulevard", by: "Run Club Jeru", saved: false),
+        Event(id: "x-tlv-2027", type: "race", name: "Tel Aviv Bank Leumi Marathon", day: "2027-02-26", place: "Tel Aviv, Tel Aviv District", by: "5 km to marathon", saved: false)
+    ]
+
+    /// Saved and known events that are still ahead, soonest first. A weekly one shows its next date.
+    @MainActor static func coming(_ type: String, _ log: Log) -> [Event] {
+        let today = Day.text(.now)
+        let mine = log.settings.events.map { e -> Event in
+            guard e.weekly, e.day < today, !e.day.isEmpty else { return e }
+            var n = e, d = e.date; while Day.text(d) < today { d = Day.add(d, 7) }; n.day = Day.text(d); return n
+        }
+        return (mine + known.filter { k in !mine.contains { $0.id == k.id } }).filter { $0.type == type && $0.day >= today }.sorted { $0.day + $0.time < $1.day + $1.time }
     }
 }
 
@@ -222,7 +228,7 @@ private struct EventSheet: View {
 
 /// The saved list as it is stored, so fields these screens don't know stay as they are.
 @MainActor
-private func stored(_ key: String) async -> [[String: Any]] {
+func stored(_ key: String) async -> [[String: Any]] {
     ((try? await DocStore.shared.get("config/main")).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any])?[key] as? [[String: Any]] ?? []
 }
 private func web(_ s: String) -> String? {

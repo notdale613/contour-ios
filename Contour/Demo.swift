@@ -4,6 +4,17 @@ import Foundation
 /// An invented log for tests and screenshots: start the app with "-demo". It lives in a temporary folder and never touches Apple Health.
 enum Demo {
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
+    /// "-busy": workouts keep coming in, as during a first import.
+    static func busy() {
+        guard ProcessInfo.processInfo.arguments.contains("-busy") else { return }
+        Task {
+            for i in 0..<60 {
+                try? await Task.sleep(for: .seconds(1))
+                let day = Day.text(Day.add(.now, -150 - i))
+                try? await DocStore.shared.set("runs/late\(i)", "{\"day\":\"\(day)\",\"kind\":\"walk\",\"dist\":2000,\"sec\":1500,\"time\":\"09:00\"}")
+            }
+        }
+    }
     static var count: Int { weeks.count * 2 + 120 }
     private static let weeks = [21, 13, 7.5, 10.5, 13.8, 6, 4.2, 7.4, 8.8, 12, 19.2, 6.52]
 
@@ -35,7 +46,7 @@ enum Demo {
         let zones = ["a": 128, "s": (0..<36).map { 40 + 60 * sin(Double($0) / 11) }.map { Int($0) }] as [String: Any]
         if ahead > 2 { run("week1", Day.text(Day.add(now, -3)), "run", 3.4, 2160, "13:56", ["line": line, "elev": 64, "hz": zones, "steps": 5630, "shoe": "s1", "best": ["400 m": 121, "1 km": 371, "1 mile": 603]]) }
         if ahead > 1 { run("week2", Day.text(Day.add(now, -2)), "strength", 0, 3020, "13:10", ["hr": 112, "mus": ["legs", "glutes", "core"]]) }
-        if ahead > 0 { run("week3", Day.text(Day.add(now, -1)), "walk", 1.2, 1500, "10:20"); run("week3b", Day.text(Day.add(now, -1)), "run", 3.12, 1985, "08:20", ["line": line, "elev": 48, "shoe": "s1"]) }
+        if true { run("week3", Day.text(Day.add(now, -1)), "walk", 1.2, 1500, "10:20"); run("week3b", Day.text(Day.add(now, -1)), "run", 3.12, 1985, "08:20", ["line": line, "elev": 48, "shoe": "s1"]) }
         run("today", today, "strength", 0, 3127, "00:01", ["hr": 112, "max": 151, "cal": 362, "mus": ["chest", "shoulders", "arms"]])
         for i in 0..<118 { run("o\(i)", Day.text(Day.add(monday, -84 - i % 56)), i % 9 == 0 ? "strength" : "walk", i % 9 == 0 ? 0 : 2.1, 1700, "") }
         let n = 220, t = (0..<n).map { Double($0) * 2160 / Double(n - 1) }

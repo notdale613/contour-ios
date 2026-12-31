@@ -63,6 +63,19 @@ actor DocStore {
         watch?(path)
     }
 
+    struct Backup: Codable, Sendable { var contour = 2, docs: [String: String] = [:] }
+    /// Writes every document into one file.
+    func backup() throws -> URL {
+        var b = Backup(); let fm = FileManager.default
+        for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "json" {
+                b.docs[folder.lastPathComponent + "/" + f.deletingPathExtension().lastPathComponent] = try String(contentsOf: f, encoding: .utf8)
+            }
+        }
+        let day = Date.now.formatted(.iso8601.year().month().day()), out = fm.temporaryDirectory.appending(path: "Contour backup \(day).json")
+        try JSONEncoder().encode(b).write(to: out, options: .atomic); return out
+    }
+
     /// The names of all documents except photos, which never go to the live link.
     func names() -> [String] {
         let fm = FileManager.default

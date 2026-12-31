@@ -1,15 +1,14 @@
 #!/bin/bash
-# Starts Contour in an iPhone simulator, checks that it stays open, and takes pictures into dist/.
+# Taps through Contour in an iPhone simulator with an invented log, and keeps a picture of every screen in dist/shots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p dist
+SHOTS="$PWD/dist/shots"; mkdir -p "$SHOTS"
 [ -d Contour.xcodeproj ] || xcodegen generate
-xcodebuild build -quiet -project Contour.xcodeproj -scheme Contour -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath dist/sim CODE_SIGN_IDENTITY=-
-ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v if d["name"].startswith("iPhone 1")))')"
-xcrun simctl boot "$ID" || true
-xcrun simctl bootstatus "$ID"
-xcrun simctl install "$ID" dist/sim/Build/Products/Debug-iphonesimulator/Contour.app
-OUT="$(xcrun simctl launch "$ID" com.example.contour)"; echo "$OUT"; PID="${OUT##*: }"
-sleep 20; xcrun simctl io "$ID" screenshot dist/launch.png
-kill -0 "$PID" || { echo "Contour closed by itself"; exit 1; }
+RUNTIME="$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if "iOS-26" in r["identifier"]][-1])')"
+# The design was measured on this size, 375 points wide.
+KIND=com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini
+ID="$(xcrun simctl create Contour-check "$KIND" "$RUNTIME")"
+xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
+xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
+TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test -quiet -project Contour.xcodeproj -scheme Contour -configuration Debug \
+  -destination "id=$ID" -derivedDataPath dist/sim CODE_SIGN_IDENTITY=-

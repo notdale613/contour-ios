@@ -6,9 +6,10 @@ struct YouView: View {
     @State private var small = false
     @State private var making = false
     @State private var naming = false
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     header.background { GeometryReader { g in Color.clear.preference(key: Top.self, value: g.frame(in: .named("you")).minY) } }
@@ -385,7 +386,7 @@ private struct GalleryPart: View {
         if all.isEmpty { Empty(art: "e-map", title: "No pictures yet", text: "Photos you add to an activity and maps of where you went show up here.") }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1.5), count: 3), spacing: 1.5) {
             ForEach(all) { i in
-                NavigationLink(value: i.run) {
+                NavigationLink(value: Stop.run(i.run.id)) {
                     Color.clear.aspectRatio(1, contentMode: .fit).overlay { if let p = i.photo { Shot(id: p) } else { RoutePicture(run: i.run, height: 124).overlay(alignment: .bottomLeading) { Text(Units.distance(i.run.dist, 1)).font(.u(10.8, .bold)).shadow(radius: 3).padding(7 * U) } } }.clipped().tappable()
                 }
                 .buttonStyle(Quiet())

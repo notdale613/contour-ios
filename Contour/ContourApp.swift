@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         Task { await DocStore.shared.onChange { path in Task { @MainActor in LiveLink.shared.changed(path); Log.shared.changed() } } }
         #if DEBUG
-        if Demo.on { return true }
+        if Demo.on { Demo.busy(); return true }
         #endif
         HealthSync.shared.watch {
             if UIApplication.shared.applicationState == .active { WebHost.shared.wake() } else { await LiveLink.shared.sendRecent() }

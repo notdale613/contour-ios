@@ -7,7 +7,7 @@ struct Run: Identifiable, Hashable, Sendable {
     var id = "", day = "", time = "", kind = "other", title = "", notes = "", from = "", line = "", shoe = ""
     var sec = 0.0, dist = 0.0
     var hr, max, elev, cal, pow, cad, steps, temp: Double?
-    var fav = false
+    var fav = false, keep = false
     var muscles: [String] = []
     var photos: [String] = []
     var best: [String: Double] = [:]
@@ -23,7 +23,7 @@ struct Run: Identifiable, Hashable, Sendable {
         sec = n("sec") ?? 0; dist = n("dist") ?? 0
         hr = n("hr"); max = n("max"); elev = n("elev"); cal = n("cal"); pow = n("pow"); cad = n("cad"); steps = n("steps")
         temp = (o["temp"] as? NSNumber)?.doubleValue
-        fav = (o["fav"] as? NSNumber)?.boolValue ?? false
+        fav = (o["fav"] as? NSNumber)?.boolValue ?? false; keep = (o["keep"] as? NSNumber)?.boolValue ?? false
         muscles = o["mus"] as? [String] ?? []
         photos = o["ph"] as? [String] ?? []
         best = (o["best"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.doubleValue }
@@ -33,7 +33,7 @@ struct Run: Identifiable, Hashable, Sendable {
     var name: String {
         if !title.isEmpty { return title }
         guard let h = Int(time.prefix(2)) else { return word }
-        return (h < 12 ? "Morning " : h < 17 ? "Afternoon " : "Evening ") + word
+        return (h < 12 ? "Morning " : h < 17 ? "Afternoon " : h < 21 ? "Evening " : "Night ") + word
     }
     var word: String {
         ["run": "Run", "walk": "Walk", "hike": "Hike", "ride": "Ride", "swim": "Swim", "soccer": "Soccer", "strength": "Weight Training"][kind] ?? "Workout"
@@ -85,10 +85,10 @@ struct Track: Decodable, Sendable {
     }
 }
 
-struct HealthDay: Identifiable, Sendable { let id: String; var sleep, rhr, hrv, vo2: Double?; var date: Date { Day.date(id) } }
-struct Planned: Identifiable, Sendable { let id, day, title, note: String; let dist: Double; var date: Date { Day.date(day) } }
-struct Shoe: Identifiable, Sendable { let id, name, since: String; let start: Double; let gone: Bool }
-struct Club: Identifiable, Sendable { let id, name, place, link: String }
+struct HealthDay: Identifiable, Equatable, Sendable { let id: String; var sleep, rhr, hrv, vo2: Double?; var date: Date { Day.date(id) } }
+struct Planned: Identifiable, Equatable, Sendable { let id, day, title, note: String; let dist: Double; var date: Date { Day.date(day) } }
+struct Shoe: Identifiable, Equatable, Sendable { let id, name, since: String; let start: Double; let gone: Bool }
+struct Club: Identifiable, Equatable, Sendable { let id, name, place, link: String }
 struct Event: Identifiable, Hashable, Sendable {
     var id = "", type = "race", name = "", day = "", time = "", place = "", by = "", link = ""
     var dist = 0.0, weekly = false, saved = true
@@ -97,7 +97,7 @@ struct Event: Identifiable, Hashable, Sendable {
 /// A note the owner wrote for the feed.
 struct Post: Identifiable, Hashable, Sendable { let id, day, time, text: String; let photos: [String]; let talk: Bool }
 struct Remark: Identifiable, Hashable, Sendable { let id: String, text: String, at: Date }
-struct Settings: Sendable {
+struct Settings: Equatable, Sendable {
     var name = "", metric = false, race = "", goal = 0.0, zones: [Double] = [120, 145, 160, 175]
     var max = 190.0, rest = 60.0, raceDist = 42195.0, kilos = 0.0, week = 0.0, weekRuns = 0, shoe = ""
     var shoes: [Shoe] = [], clubs: [Club] = [], events: [Event] = []
@@ -115,12 +115,16 @@ final class Log: ObservableObject {
     @Published private(set) var talk: [String: [Remark]] = [:]
     @Published private(set) var loaded = false
     private var timer: Task<Void, Never>?
+    private var lastLoad = Date.distantPast
+    private var streakKept: (day: String, n: Int)?
 
     private init() { Task { await load() } }
 
     func changed() {
         guard timer == nil else { return }
-        timer = Task { try? await Task.sleep(for: .milliseconds(400)); timer = nil; await load() }
+        // One change shows at once. While many workouts come in, the screens follow every three seconds instead of after each one.
+        let wait = Date.now.timeIntervalSince(lastLoad) < 4 ? 3.0 : 0.3
+        timer = Task { try? await Task.sleep(for: .seconds(wait)); timer = nil; await load(); lastLoad = .now }
     }
 
     private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings(), posts: [Post] = [], talk: [String: [Remark]] = [:] }
@@ -128,7 +132,11 @@ final class Log: ObservableObject {
     private func load() async {
         guard let text = try? await DocStore.shared.all() else { return }
         let a = await Task.detached(priority: .userInitiated) { Self.read(text) }.value
-        runs = a.runs; health = a.health; plan = a.plan; settings = a.settings; posts = a.posts; talk = a.talk; Units.metric = a.settings.metric; loaded = true
+        Units.metric = a.settings.metric
+        // Tell the screens only about what really changed, so nothing on them is redrawn for no reason.
+        if runs != a.runs { streakKept = nil; runs = a.runs }
+        if health != a.health { health = a.health }; if plan != a.plan { plan = a.plan }; if settings != a.settings { settings = a.settings }
+        if posts != a.posts { posts = a.posts }; if talk != a.talk { talk = a.talk }; if !loaded { loaded = true }
     }
 
     private nonisolated static func read(_ text: String) -> All {
@@ -218,6 +226,11 @@ final class Log: ObservableObject {
     }
     /// Weeks in a row with any activity.
     var streak: Int {
+        let today = Day.text(.now)
+        if let k = streakKept, k.day == today { return k.n }
+        let n = countStreak(); streakKept = (today, n); return n
+    }
+    private func countStreak() -> Int {
         let have = Set(runs.map { Day.text(Day.monday($0.date)) })
         var a = Day.monday(.now), n = 0
         if !have.contains(Day.text(a)) { a = Day.add(a, -7) }

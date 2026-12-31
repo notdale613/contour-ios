@@ -5,8 +5,7 @@ enum Stop: Hashable { case run(String), search, notices, claude, settings, progr
 
 extension View {
     func stops() -> some View {
-        navigationDestination(for: Run.self) { ActivityView(id: $0.id) }
-            .navigationDestination(for: Stop.self) { s in
+        navigationDestination(for: Stop.self) { s in
                 switch s {
                 case .run(let id): ActivityView(id: id)
                 case .search: SearchView()
@@ -25,11 +24,13 @@ struct HomeView: View {
     @ObservedObject private var host = WebHost.shared
     @AppStorage("feedOrder") private var order = "new"
     @State private var shown = 15
+    @State private var path = NavigationPath()
+    @State private var opened = false
     @State private var making: Making?
     enum Making: String, Identifiable { case post, photos, manual; var id: String { rawValue } }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if log.runs.isEmpty { empty } else { Streak() }
@@ -47,6 +48,9 @@ struct HomeView: View {
             .fullScreenCover(item: $making) { m in
                 switch m { case .post: PostView(); case .photos: PostView(pickFirst: true); case .manual: AddView() }
             }
+            #if DEBUG
+            .onAppear { let a = ProcessInfo.processInfo.arguments; if Demo.on, path.isEmpty, !opened, let i = a.firstIndex(of: "-open"), i + 1 < a.count { opened = true; path.append(Stop.run(a[i + 1])) } }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
@@ -229,7 +233,7 @@ struct FeedCard: View {
     @AppStorage("highlight") private var highlight = "map"
     var body: some View {
         Band {
-            NavigationLink(value: run) {
+            NavigationLink(value: Stop.run(run.id)) {
                 VStack(alignment: .leading, spacing: 0) {
                     Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind)).pad(.top, 24)
                     Text(run.name).font(.u(19.6, .bold)).multilineTextAlignment(.leading).pad(.top, 25)
