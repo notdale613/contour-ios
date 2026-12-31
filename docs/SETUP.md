@@ -121,7 +121,7 @@ The version number is `MARKETING_VERSION` in `project.yml`. The build number is 
 ## Not yet proven
 
 - `web/` and `web/native.js` are tested with invented workouts (`node test/native.js`).
-- Version 1.1, with the native screens and the live link, compiles, and starts in an iPhone simulator without closing (**Check** workflow, December 31, 2026). Nobody has used it by hand yet.
+- Version 2.0 compiles as a release build (**Check** workflow, December 31, 2026). An earlier build of it was tapped through in an iPhone simulator, where some of the automatic checks still failed. Nobody has used it on a real iPhone yet.
 - `scripts/asc.mjs` and the upload have never run against a real Apple account.
 - The live link (`server/`) is tested on a computer with a real MCP client. It has not run on Cloudflare or with a real iPhone.
 - Background delivery from Apple Health has not been tried.
