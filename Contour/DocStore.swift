@@ -11,7 +11,11 @@ actor DocStore {
     /// Big documents, read one at a time instead of at launch.
     private static let heavy: Set<String> = ["tracks", "photos"]
     private let root: URL
+    #if DEBUG
+    static let shared = Demo.on ? DocStore(root: Demo.fill()) : DocStore()
+    #else
     static let shared = DocStore()
+    #endif
     /// Told about every change, with the document's name.
     private var watch: (@Sendable (String) -> Void)?
     func onChange(_ f: @escaping @Sendable (String) -> Void) { watch = f }
@@ -57,6 +61,19 @@ actor DocStore {
         let f = try file(path)
         if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }
         watch?(path)
+    }
+
+    struct Backup: Codable, Sendable { var contour = 2, docs: [String: String] = [:] }
+    /// Writes every document into one file.
+    func backup() throws -> URL {
+        var b = Backup(); let fm = FileManager.default
+        for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "json" {
+                b.docs[folder.lastPathComponent + "/" + f.deletingPathExtension().lastPathComponent] = try String(contentsOf: f, encoding: .utf8)
+            }
+        }
+        let day = Date.now.formatted(.iso8601.year().month().day()), out = fm.temporaryDirectory.appending(path: "Contour backup \(day).json")
+        try JSONEncoder().encode(b).write(to: out, options: .atomic); return out
     }
 
     /// The names of all documents except photos, which never go to the live link.

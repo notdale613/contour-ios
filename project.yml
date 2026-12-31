@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1"
+    MARKETING_VERSION: "2.0"
     CURRENT_PROJECT_VERSION: "1"
     # Override on the xcodebuild command line. See docs/SETUP.md.
     CONTOUR_BUNDLE_ID: com.example.contour
@@ -50,8 +50,19 @@ targets:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
+  ContourTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Contour }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.contour.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Contour
 schemes:
   Contour:
-    build: { targets: { Contour: all } }
+    build: { targets: { Contour: all, ContourTests: [test] } }
+    test: { config: Debug, targets: [ContourTests] }
     run: { config: Debug }
     archive: { config: Release }

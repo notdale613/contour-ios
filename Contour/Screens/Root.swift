@@ -13,6 +13,8 @@ struct RootView: View {
     @StateObject private var log = Log.shared
     enum Tab: Hashable { case home, maps, record, groups, you }
 
+    init() { UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 10, weight: .semibold)], for: .normal) }
+
     var body: some View {
         ZStack {
             // The shared page stays alive back here, because it files the workouts.
@@ -25,21 +27,14 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            HomeView().tabItem { Label("Home", systemImage: "house.fill") }.tag(Tab.home)
-            MapsView().tabItem { Label("Maps", systemImage: "map.fill") }.tag(Tab.maps)
-            RecordTab { tab = .home }.tabItem { Label("Record", systemImage: "record.circle.fill") }.tag(Tab.record)
-            NavigationStack { WebPage(hash: "groups", title: "Groups", root: true) }.tabItem { Label("Groups", systemImage: "person.3.fill") }.tag(Tab.groups)
-            YouView().tabItem { Label("You", systemImage: "person.crop.circle.fill") }.tag(Tab.you)
+            HomeView().tabItem { item("Home", Art.tab(tab == .home ? "g-home-on" : "g-home-off")) }.tag(Tab.home)
+            MapsView().tabItem { item("Maps", Art.tab(tab == .maps ? "g-map-on" : "g-map-off")) }.tag(Tab.maps)
+            RecordTab { tab = .home }.tabItem { item("Record", Art.tab("g-rec-off")) }.tag(Tab.record)
+            GroupsView().tabItem { item("Groups", Art.tab(tab == .groups ? "g-groups-on" : "g-groups-off")) }.tag(Tab.groups)
+            YouView().tabItem { item("You", Art.face(log.letter, on: tab == .you)) }.tag(Tab.you)
         }
-        .modifier(ShrinkingBar())
     }
-}
-
-/// On iOS 26 the glass tab bar gets smaller while scrolling down.
-private struct ShrinkingBar: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(.onScrollDown) } else { content }
-    }
+    private func item(_ name: String, _ image: UIImage) -> some View { Label { Text(name) } icon: { Image(uiImage: image) } }
 }
 
 /// The big button at the end of a screen: glass on iOS 26, filled before.
@@ -69,6 +64,8 @@ struct WebSlot: UIViewRepresentable {
             let web = WebHost.shared.view
             web.frame = bounds; web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(web)
+            // Behind the native tabs nobody should reach it, not even VoiceOver.
+            accessibilityElementsHidden = home; web.accessibilityElementsHidden = home
         }
     }
 }

@@ -30,24 +30,18 @@ func mainStats(_ r: Run) -> [(String, String)] {
     var a: [(String, String)] = []
     if r.dist > 0 { a.append(("Distance", Units.distance(r.dist))) }
     if r.dist > 0, r.onFoot { a.append(("Pace", Units.pace(r.sec, r.dist))) } else if r.dist > 0 { a.append(("Speed", Units.speed(r.sec, r.dist))) }
-    a.append(("Time", Units.clock(r.sec)))
+    a.append(("Time", Units.feed(r.sec)))
     if r.dist == 0 {
-        if let h = r.hr { a.append(("Avg heart rate", "\(Int(h)) bpm")) }
-        if let c = r.cal { a.append(("Calories", "\(Int(c)) Cal")) }
+        if let h = r.hr { a.append(("Avg HR", "\(Int(h)) bpm")) }
+        if let c = r.cal { a.append(("Cal", "\(Int(c)) Cal")) }
     }
     return a
-}
-
-struct StatRow: View {
-    let run: Run
-    var body: some View {
-        HStack { ForEach(mainStats(run), id: \.0) { Stat(name: $0.0, value: $0.1) } }
-    }
 }
 
 /// A still picture of the route on Apple's map. Kept in memory, so scrolling stays smooth.
 struct RoutePicture: View {
     let run: Run
+    var height: CGFloat = 249
     @State private var image: UIImage?
     private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; return c }()
 
@@ -59,19 +53,20 @@ struct RoutePicture: View {
             }
             .task(id: run.line) { await draw(g.size) }
         }
-        .frame(height: 190)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(height: height * U)
+        .clipped()
         .accessibilityLabel("Map of the route")
     }
 
     private func draw(_ size: CGSize) async {
-        let path = run.path, key = "\(run.id) \(run.line.count) \(Int(size.width))" as NSString
+        let path = run.path, key = "\(run.id) \(run.line.count) \(Int(size.width)) \(UserDefaults.standard.string(forKey: "picture") ?? "")" as NSString
         guard path.count > 1, size.width > 10 else { return }
         if let have = Self.cache.object(forKey: key) { image = have; return }
         let o = MKMapSnapshotter.Options()
         let line = MKPolyline(coordinates: path, count: path.count), b = line.boundingMapRect
         let pad = max(b.width, b.height, 800) * 0.2
         o.mapRect = b.insetBy(dx: -pad, dy: -pad); o.size = size
+        if UserDefaults.standard.string(forKey: "picture") == "satellite" { o.preferredConfiguration = MKHybridMapConfiguration() }
         o.traitCollection = UITraitCollection(userInterfaceStyle: .dark)
         o.pointOfInterestFilter = .excludingAll
         guard let shot = try? await MKMapSnapshotter(options: o).start(), !Task.isCancelled else { return }
@@ -86,18 +81,16 @@ struct RoutePicture: View {
     }
 }
 
-struct RunRow: View {
-    let run: Run
+/// Front and back of a body, with the muscles that worked in orange.
+struct Figure: View {
+    let muscles: [String]
+    static let all = ["chest", "shoulders", "back", "arms", "core", "glutes", "legs"]
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: run.symbol).font(.title3).foregroundStyle(Color.contour).frame(width: 40, height: 40).background(Color.contour.opacity(0.16), in: Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(run.name).font(.headline).lineLimit(1)
-                Text(line).font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                Text(run.when).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
-            }
+        ZStack {
+            Image(uiImage: Art.image("body")).resizable().scaledToFit().brightness(0.09)
+            ForEach(Self.all.filter(muscles.contains), id: \.self) { Image(uiImage: Art.image("body-" + $0)).resizable().scaledToFit().transition(.opacity) }
         }
-        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(muscles.isEmpty ? "Front and back of a body, no muscles picked" : "Muscles worked: " + muscles.joined(separator: ", "))
     }
-    private var line: String { mainStats(run).map(\.1).joined(separator: "  ·  ") }
 }

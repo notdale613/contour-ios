@@ -1,0 +1,101 @@
+import XCTest
+
+/// Taps through the app with the invented log and keeps a picture of every screen.
+/// The pictures go to the folder in SHOTS (see scripts/simulator.sh).
+final class ScreensTests: XCTestCase {
+    private var app: XCUIApplication!
+    private let folder = ProcessInfo.processInfo.environment["SHOTS"]
+
+    override func setUp() { continueAfterFailure = true }
+    private func start(_ more: String...) { app = XCUIApplication(); app.launchArguments = ["-demo"] + more; app.launch(); XCTAssertTrue(app.buttons["Home"].firstMatch.waitForExistence(timeout: 40)); sleep(4) }
+    private func shot(_ name: String, wait: UInt32 = 1) {
+        sleep(wait)
+        let s = XCUIScreen.main.screenshot()
+        if let folder { try? s.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png")) }
+        // where the buttons are, for the preview that can be tapped through
+        if let folder, let tree = try? app.snapshot() {
+            var list: [[String: Any]] = []
+            func walk(_ e: any XCUIElementSnapshot) {
+                if [.button, .cell, .link, .switch].contains(e.elementType), !e.label.isEmpty { list.append(["name": e.label, "x": e.frame.minX, "y": e.frame.minY, "w": e.frame.width, "h": e.frame.height]) }
+                e.children.forEach(walk)
+            }
+            walk(tree)
+            try? JSONSerialization.data(withJSONObject: list).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".json"))
+        }
+        let a = XCTAttachment(screenshot: s); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+    @discardableResult private func tap(_ name: String) -> Bool {
+        let hit = app.buttons.matching(identifier: name).allElementsBoundByIndex.first { $0.isHittable } ?? app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(hit, "No button: " + name); hit?.tap(); return hit != nil
+    }
+    /// Moves the page up by about half a screen without a swing, so the pictures of a long page overlap.
+    private func down() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.82)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3)), withVelocity: 500, thenHoldForDuration: 0.3)
+    }
+    /// Pictures of a long page from where it is now to further down.
+    private func long(_ name: String, _ more: Int, wait: UInt32 = 1) { shot(name, wait: max(wait, 2)); for i in 2...(more + 1) { down(); shot(name + "\(i)", wait: wait) } }
+    private func back() { let b = app.navigationBars.buttons.element(boundBy: 0); if b.exists { b.tap() }; sleep(1) }
+    /// Scrolls until the button can be tapped.
+    private func find(_ name: String) { for _ in 0..<8 where !app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.contains(where: \.isHittable) { app.swipeUp(velocity: .slow) } }
+
+    func testHome() {
+        start(); shot("home", wait: 3)
+        tap("Add"); shot("menu"); tap("Post"); shot("post", wait: 2); app.typeText("Good week"); tap("Publish"); sleep(3); shot("posted")
+        XCTAssertTrue(app.staticTexts["Good week"].waitForExistence(timeout: 5))
+        tap("Add"); tap("Manual Activity"); shot("add", wait: 2); tap("Cancel"); sleep(1)
+        tap("Search"); long("search", 1); back()
+        tap("Notifications"); long("notices", 2); back()
+        tap("Claude"); shot("claude"); back()
+        for n in ["feed", "feed2", "feed3"] { down(); shot(n, wait: 3) }
+    }
+
+    func testGroups() {
+        start(); tap("Groups"); long("events", 1); tap("Clubs"); long("clubs", 1); tap("Challenges"); long("challenges", 1)
+    }
+
+    func testYou() {
+        start(); tap("You"); shot("you", wait: 2)
+        for i in 1...5 { down(); shot("progress\(i)") }
+        tap("Activities"); long("activities", 4, wait: 3); tap("Gallery"); shot("gallery", wait: 4); tap("More"); long("more", 3)
+    }
+
+    func testSettings() {
+        start(); tap("You"); tap("Settings"); shot("settings", wait: 2)
+        for i in 1...3 { down(); shot("settings\(i)") }
+        for _ in 0..<5 { app.swipeDown() }
+        find("Connect an app or device"); tap("Connect an app or device"); shot("devices"); back()
+        for p in ["Your Race Goal", "Training Plans", "Body Measurements", "Training Zones", "Gear", "Weekly Goals", "Statistics", "Trophies", "Restore a Backup"] { find(p); if tap(p) { shot("set-" + p.lowercased().replacingOccurrences(of: " ", with: "-")); back() } }
+    }
+
+    func testMuscles() {
+        start(); app.staticTexts["Night Weight Training"].exists ? app.staticTexts["Night Weight Training"].firstMatch.tap() : app.staticTexts["Morning Weight Training"].firstMatch.tap()
+        long("weights", 2); for _ in 0..<3 { app.swipeDown() }; sleep(1); tap("Change muscles"); shot("muscles"); tap("Back"); tap("Legs"); shot("muscles2"); tap("Save"); sleep(2); shot("lifted")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'legs'")).firstMatch.exists)
+    }
+
+    /// The graphs scroll smoothly, and the page stays where it is while workouts come in.
+    func testActivityPage() {
+        start("-busy", "-open", "week3b"); sleep(5); shot("run")
+        // pulling the page down uncovers the map
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map", wait: 4)
+        // once more leaves only the edge of the page, and up again brings it back
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.875)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))); shot("map-far", wait: 3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.965)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))); sleep(2); XCTAssertTrue(app.buttons["3D"].exists)
+        tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 4); tap("Pause"); tap("3D"); tap("Show the activity"); sleep(2)
+        XCTAssertFalse(app.buttons["3D"].exists)
+        for i in 1...4 { down(); shot("run\(i)") }
+        app.swipeDown(velocity: 300); sleep(1)
+        let mark = app.otherElements["Heart Rate"].firstMatch
+        XCTAssertTrue(mark.exists); let y = mark.frame.minY
+        sleep(12); XCTAssertTrue(mark.exists, "The activity page closed by itself"); XCTAssertEqual(mark.frame.minY, y, accuracy: 1, "The page jumped while workouts came in")
+        // up and down over a graph scrolls the page, sideways reads the graph
+        mark.swipeUp(); XCTAssertNotEqual(mark.exists ? mark.frame.minY : -999, y, accuracy: 20)
+    }
+
+    func testScrolling() {
+        start("-open", "week3b"); sleep(3)
+        let o = XCTMeasureOptions(); o.iterationCount = 3
+        measure(metrics: [XCTOSSignpostMetric.scrollDecelerationMetric], options: o) { app.swipeUp(velocity: .fast); app.swipeDown(velocity: .fast) }
+    }
+}

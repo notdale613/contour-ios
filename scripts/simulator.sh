@@ -1,15 +1,18 @@
 #!/bin/bash
-# Starts Contour in an iPhone simulator, checks that it stays open, and takes pictures into dist/.
+# Taps through Contour in an iPhone simulator with an invented log, and keeps a picture of every screen in dist/shots.
 set -euo pipefail
+# Names of tests in Tests/ScreensTests.swift, or nothing for all.
+ONLY=(); for T in "$@"; do ONLY+=("-only-testing:ContourTests/ScreensTests/$T"); done
 cd "$(dirname "$0")/.."
-mkdir -p dist
-[ -d Contour.xcodeproj ] || xcodegen generate
-xcodebuild build -quiet -project Contour.xcodeproj -scheme Contour -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath dist/sim CODE_SIGN_IDENTITY=-
-ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v if d["name"].startswith("iPhone 1")))')"
-xcrun simctl boot "$ID" || true
-xcrun simctl bootstatus "$ID"
-xcrun simctl install "$ID" dist/sim/Build/Products/Debug-iphonesimulator/Contour.app
-OUT="$(xcrun simctl launch "$ID" com.example.contour)"; echo "$OUT"; PID="${OUT##*: }"
-sleep 20; xcrun simctl io "$ID" screenshot dist/launch.png
-kill -0 "$PID" || { echo "Contour closed by itself"; exit 1; }
+SHOTS="$PWD/dist/shots"; mkdir -p "$SHOTS"
+if [ ! -d Contour.xcodeproj ]; then command -v xcodegen >/dev/null || brew install xcodegen; xcodegen generate; fi
+RUNTIME="$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if "iOS-26" in r["identifier"]][-1])')"
+# The design was measured on this size, 375 points wide.
+KIND=com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini
+ID="$(xcrun simctl create Contour-check "$KIND" "$RUNTIME")"
+xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
+xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
+TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test -project Contour.xcodeproj -scheme Contour -configuration Debug \
+  -destination "id=$ID" ${ONLY[@]+"${ONLY[@]}"} -derivedDataPath dist/sim CODE_SIGN_IDENTITY=- > "$SHOTS/log.txt" 2>&1 && CODE=0 || CODE=$?
+grep -E "error:|Test Case .*(passed|failed)|measured|\*\* TEST" "$SHOTS/log.txt" | sort -u | cut -c1-400
+exit $CODE

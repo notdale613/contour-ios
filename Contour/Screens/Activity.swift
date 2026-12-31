@@ -1,279 +1,187 @@
-import Charts
-import MapKit
 import SwiftUI
 
 struct ActivityView: View {
     let id: String
     @EnvironmentObject private var log: Log
     @State private var track: Track?
+    @State private var traces: Traces?
+    @State private var byTime = false
     @State private var editing = false
     @State private var more = false
-    @Environment(\.dismiss) private var dismiss
+    @State private var choosing = false
+    @State private var map = false
+    @State private var failed = false
+    @ObservedObject private var places = Places.shared
     private var run: Run? { log.runs.first { $0.id == id } }
 
     var body: some View {
         Group {
-            if let run { page(run) } else { ContentUnavailableView("This activity was deleted", systemImage: "trash") }
+            if let run { page(run) } else { Empty(art: "e-find", title: "Not here", text: "This activity was deleted.").frame(maxHeight: .infinity) }
         }
-        .background(Color.black)
-        .navigationTitle(run?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: run) { track = await log.track(id) }
+        .background(Color.page.ignoresSafeArea())
+        .navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
+        .task(id: reload) {
+            guard let t = await log.track(id) else { return }
+            let split = Units.length, made = await Task.detached(priority: .userInitiated) { Traces.make(t, split: split) }.value
+            guard !Task.isCancelled else { return }
+            track = t; traces = made
+        }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: "ellipsis") {
-                    Button("Edit name and notes", systemImage: "pencil") { editing = true }
-                    Button("Trim, photos, shoes and more", systemImage: "slider.horizontal.3") { more = true }
+            if let run {
+                ToolbarItem(placement: .topBarTrailing) {
+                    let on = log.saved(run)
+                    Button { Task { if !(await log.bookmark(run, track)) { failed = true } } } label: {
+                        if map { HStack(spacing: 7 * U) { Icon(on ? "g-mark-on" : "g-mark-off", 25.2); Text(on ? "Saved" : "Save Route").font(.u(12.8, .semibold)).foregroundStyle(.white) }.padding(.horizontal, 6 * U) } else { BarIcon(on ? "g-mark-on" : "g-mark-off") }
+                    }
+                    .accessibilityLabel(on ? "Remove from saved" : run.line.isEmpty ? "Bookmark" : "Save Route")
+                }
+                Gap(place: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Edit Activity", systemImage: "pencil") { editing = true }
+                        if run.kind == "strength" { Button("Change Muscles", systemImage: "figure.strengthtraining.traditional") { choosing = true } }
+                        Button("Trim, Photos, Shoes and Delete", systemImage: "slider.horizontal.3") { more = true }
+                    } label: { BarIcon("g-dots") }.accessibilityLabel("More")
                 }
             }
         }
         .sheet(isPresented: $editing) { if let run { EditSheet(run: run) } }
+        .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run).presentationDetents([.large]) } }
         .fullScreenCover(isPresented: $more) { WebEditor(hash: "run-" + id) }
+        .toolbar(.hidden, for: .tabBar)
+        .onAppear { if let run { places.want(run) } }
+        .alert("Could not save. Try again.", isPresented: $failed) {}
+    }
+    /// The recorded curves change only when the activity was cut or its length changed, not with its name.
+    private var reload: String { "\(id) \(run?.sec ?? 0) \(run?.dist ?? 0) \(Units.metric)" }
+
+    @ViewBuilder private func page(_ r: Run) -> some View {
+        if r.line.isEmpty {
+            // Not lazy on purpose: the page is short, and rows that guess their height make scrolling jump.
+            ScrollView { VStack(spacing: 0) { top(r); panel(r).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous)).pad(.top, -14) } }.ignoresSafeArea(edges: .top)
+        } else { RouteStage(run: r, open: $map) { panel(r) } }
     }
 
-    private func page(_ r: Run) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 14) {
-                if !r.line.isEmpty { RouteMap(run: r) }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(r.name).font(.title.weight(.bold))
-                    Text(r.when).font(.subheadline).foregroundStyle(.secondary)
-                    if !r.notes.isEmpty { Text(r.notes).padding(.top, 6) }
+    private func panel(_ r: Run) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Capsule().fill(Color(hex: 0x5C5A55)).size(36, 5).wide(.center).pad(.top, 8)
+                Who(line: ([Day.when(r.day, r.time), places.name(r)].filter { !$0.isEmpty }).joined(separator: " · "), icon: Art.kind(r.kind)).pad(.top, 31)
+                Text(r.name).font(.u(22.4, .bold)).pad(.top, 25.5)
+                if !r.notes.isEmpty { Text(r.notes).font(.u(14.6)).foregroundStyle(Color.soft).pad(.top, 10) }
+                Grid(horizontalSpacing: 0, verticalSpacing: 17 * U) {
+                    let n = numbers(r)
+                    ForEach(Array(stride(from: 0, to: n.count, by: 2)), id: \.self) { i in GridRow { cell(n[i]); if i + 1 < n.count { cell(n[i + 1]) } else { Color.clear.frame(height: 1) } } }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Numbers(run: r)
-                if let track { TrackCharts(run: r, track: track) }
-                if let track, r.dist > 0 { SplitCard(run: r, splits: track.splits(Units.length)) }
-                if let laps = track?.laps, laps.count > 1 { LapCard(run: r, laps: laps) }
-                if !r.beats.isEmpty { ZoneCard(run: r, limits: log.settings.zones) }
-                if !r.best.isEmpty { BestCard(run: r) }
+                .pad(.top, 26)
+                if !r.from.isEmpty { HStack(spacing: 12 * U) { Icon(r.from == "Typed in" ? "g-pen" : "g-dev", 24); Text(r.from).font(.u(14.6)) }.frame(height: 44 * U).pad(.top, 10.5) }
+                if let s = log.settings.shoes.first(where: { $0.id == r.shoe }) { HStack(spacing: 12 * U) { Icon("g-walk", 24); Text(s.name).font(.u(14.6)) }.frame(height: 44 * U) }
+                Private().pad(.top, 14)
+                Shots(ids: r.photos)
             }
-            .padding(.horizontal, 16).padding(.bottom, 24)
+            .pad(.horizontal, 16)
+            Social(run: r).pad(.vertical, 12)
+            if let traces { more(r, traces) }
+            if let laps = track?.laps, laps.count > 1 { rule; LapList(run: r, laps: laps) }
+            if !r.beats.isEmpty { rule; ZoneList(run: r, limits: log.settings.zones) }
+            if !r.best.isEmpty { rule; BestList(run: r) }
         }
+        .foregroundStyle(.white).pad(.bottom, 40)
     }
-}
+    private func cell(_ n: (String, String)) -> some View { Num(name: n.0, value: n.1, align: .center).wide(.center) }
+    private var rule: some View { Color.black.frame(height: 3 * U) }
 
-private struct RouteMap: View {
-    let run: Run
-    @State private var full = false
-    var body: some View {
-        map(false).frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay { Button { full = true } label: { Color.clear.contentShape(Rectangle()) }.accessibilityLabel("Open the map") }
-            .fullScreenCover(isPresented: $full) {
-                NavigationStack { map(true).ignoresSafeArea(edges: .bottom).navigationTitle(run.name).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { full = false } } } }
+    @ViewBuilder private func top(_ r: Run) -> some View {
+        if r.kind == "strength" {
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: [Color(hex: 0x0B0B0B), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom)
+                Button { choosing = true } label: { Figure(muscles: r.muscles).size(174.8, 238) }.buttonStyle(.plain).offset(x: 74.1 * U, y: 96 * U)
+                Button(r.muscles.isEmpty ? "Pick muscles" : "Change muscles") { choosing = true }.buttonStyle(Pill(look: .grey, height: 31, size: 11.6, wide: false)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 16 * U).padding(.bottom, 26 * U)
             }
-    }
-    private func map(_ move: Bool) -> some View {
-        let p = run.path
-        return Map(interactionModes: move ? .all : []) {
-            MapPolyline(coordinates: p).stroke(Color.contour, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-            if let a = p.first { Annotation("Start", coordinate: a) { Circle().fill(.green).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) }.annotationTitles(.hidden) }
-            if let b = p.last { Annotation("Finish", coordinate: b) { Circle().fill(Color.contour).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) }.annotationTitles(.hidden) }
+            .frame(height: 355 * U)
+        } else {
+            Topo().frame(height: 204 * U).overlay { Icon(Art.kind(r.kind), 54).offset(y: 24 * U).opacity(0.8) }
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
     }
-}
 
-private struct Numbers: View {
-    let run: Run
-    var body: some View {
-        Card {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
-                ForEach(all, id: \.0) { Stat(name: $0.0, value: $0.1, big: true) }
-            }
-        }
-    }
-    private var all: [(String, String)] {
-        var a = mainStats(run)
-        func add(_ n: String, _ v: Double?, _ f: (Double) -> String) { if let v, !a.contains(where: { $0.0 == n }) { a.append((n, f(v))) } }
-        add("Elevation gain", run.elev) { Units.climb($0) }
-        add("Avg heart rate", run.hr) { "\(Int($0)) bpm" }
-        add("Max heart rate", run.max) { "\(Int($0)) bpm" }
-        add("Calories", run.cal) { "\(Int($0)) Cal" }
-        add("Avg power", run.pow) { "\(Int($0)) W" }
-        add("Cadence", run.cad) { "\(Int($0)) spm" }
-        add("Steps", run.steps) { Int($0).formatted() }
-        add("Temperature", run.temp) { Units.metric ? "\(Int($0.rounded())) °C" : "\(Int(($0 * 9 / 5 + 32).rounded())) °F" }
+    private func numbers(_ r: Run) -> [(String, String)] {
+        var a: [(String, String)] = []
+        func add(_ n: String, _ v: Double?, _ f: (Double) -> String) { if let v { a.append((n, f(v))) } }
+        if r.dist > 0 { a.append(("Distance", Units.distance(r.dist))); a.append(r.onFoot ? ("Avg Pace", Units.pace(r.sec, r.dist)) : ("Avg Speed", Units.speed(r.sec, r.dist))) }
+        a.append((r.dist > 0 ? "Moving Time" : "Time", Units.clock(r.sec)))
+        add("Elevation Gain", r.elev) { Units.climb($0) }; add("Calories", r.cal) { "\(Int($0).formatted()) Cal" }
+        add("Avg Heart Rate", r.hr) { "\(Int($0)) bpm" }; add("Max Heart Rate", r.max) { "\(Int($0)) bpm" }
+        let l = log.load(r); if l >= 1 { a.append(("Relative Effort", "\(Int(l.rounded()))")) }
+        add("Avg Power", r.pow) { "\(Int($0)) W" }; add("Cadence", r.cad) { "\(Int($0)) spm" }; add("Steps", r.steps) { Int($0).formatted() }
+        add("Temperature", r.temp) { Units.temp($0) }
         return a
     }
-}
 
-private struct TrackCharts: View {
-    let run: Run, track: Track
-    @State private var byTime = false
-    struct Dot: Identifiable { let id: Int; let x, y, hill: Double }
-
-    var body: some View {
-        let far = track.metres, hasFar = (far?.last ?? 0) > 100
-        Card {
-            HStack {
-                Text("Charts").font(.headline)
-                Spacer()
-                if hasFar {
-                    Picker("Along", selection: $byTime) { Text("Distance").tag(false); Text("Time").tag(true) }.pickerStyle(.segmented).fixedSize()
-                }
-            }
-            let time = byTime || !hasFar
-            if hasFar, let far { chart(run.onFoot ? "Pace" : "Speed", speeds(far), .paceBlue, time, base: nil) { run.onFoot ? Units.pace(1, $0) : Units.speed(1, $0) } }
-            if let h = track.h, h.contains(where: { ($0 ?? 0) > 0 }) { chart("Heart rate", h.map { ($0 ?? 0) > 0 ? $0 : nil }, .heartRed, time, base: nil) { "\(Int($0)) bpm" } }
-            if let e = track.e { chart("Elevation", e, .hillTan, time, base: nil) { Units.climb($0) } }
-            if let w = track.w, w.contains(where: { ($0 ?? 0) > 0 }) { chart("Power", w, .purple, time, base: 0) { "\(Int($0)) W" } }
+    @ViewBuilder private func more(_ r: Run, _ t: Traces) -> some View {
+        if t.splits.count > 1 { rule; SplitList(run: r, splits: t.splits) }
+        if !t.list.isEmpty {
+            if t.hasFar { rule; Picker("Along", selection: $byTime) { Text("Distance").tag(false); Text("Time").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16 * U).pad(.vertical, 12) }
+            ForEach(t.list) { TraceCard(trace: $0, run: r, byTime: byTime, metres: t.metres, seconds: t.seconds).pad(.horizontal, 16).pad(.vertical, 18); rule }
         }
-    }
-
-    /// Metres per second over the surrounding half minute.
-    private func speeds(_ d: [Double]) -> [Double?] {
-        let t = track.seconds; guard t.count == d.count else { return [] }
-        var a = 0, b = 0
-        return t.indices.map { i in
-            while t[i] - t[a] > 15 { a += 1 }
-            while b < t.count - 1, t[b] - t[i] < 15 { b += 1 }
-            let s = t[b] - t[a], v = s > 0 ? (d[b] - d[a]) / s : 0
-            return v > 0.4 ? v : nil
-        }
-    }
-
-    private func chart(_ name: String, _ v: [Double?], _ color: Color, _ time: Bool, base: Double?, text: @escaping (Double) -> String) -> some View {
-        let xs: [Double] = time ? track.seconds.map { $0 / 60 } : (track.metres ?? []).map { $0 / Units.length }
-        let real: [Double] = v.compactMap { $0 }
-        let sorted: [Double] = real.sorted()
-        // A few odd readings must not squash the rest of the line.
-        let lo: Double = base ?? (sorted.isEmpty ? 0 : sorted[sorted.count / 50])
-        let hi: Double = sorted.isEmpty ? 1 : sorted[sorted.count - 1 - sorted.count / 100]
-        let room: Double = max((hi - lo) * 0.12, 0.05)
-        let bottom: Double = lo - room, top: Double = hi + room
-        let hills: [Double] = (track.e ?? []).compactMap { $0 }
-        let low: Double = hills.min() ?? 0
-        let rise: Double = max((hills.max() ?? 0) - low, 15)
-        let step: Int = max(1, v.count / 220)
-        var dots: [Dot] = []
-        if xs.count == v.count {
-            for i in stride(from: 0, to: v.count, by: step) {
-                guard let y = v[i] else { continue }
-                var ground: Double = low
-                if let e = track.e, e.count == v.count, let h = e[i] { ground = h }
-                let part: Double = (ground - low) / rise
-                dots.append(Dot(id: i, x: xs[i], y: min(max(y, bottom), top), hill: bottom + part * (hi - lo) * 0.45))
-            }
-        }
-        let average: String = real.isEmpty || name == "Elevation" ? "" : "Avg " + text(real.reduce(0, +) / Double(real.count))
-        return OneChart(name: name, dots: dots, color: color, range: bottom...top, hills: name != "Elevation" && !hills.isEmpty, unit: time ? "min" : Units.short, average: average, text: text)
-    }
-
-    struct OneChart: View {
-        let name: String, dots: [Dot], color: Color, range: ClosedRange<Double>, hills: Bool, unit: String, average: String, text: (Double) -> String
-        @State private var at: Double?
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(name).font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text(reading).font(.subheadline).foregroundStyle(touched == nil ? Color.secondary : color).monospacedDigit()
-                }
-                plot
-            }
-            .padding(.top, 6)
-        }
-
-        private var reading: String {
-            guard let d = touched else { return average }
-            let place: String = d.x.formatted(.number.precision(.fractionLength(unit == "min" ? 0 : 2)))
-            return "\(text(d.y))  at \(place) \(unit)"
-        }
-
-        private var plot: some View {
-            Chart {
-                if hills { ForEach(dots) { hill($0) } }
-                ForEach(dots) { area($0) }
-                ForEach(dots) { line($0) }
-                if let touched { RuleMark(x: .value("x", touched.x)).foregroundStyle(Color.white.opacity(0.6)) }
-            }
-            .chartYScale(domain: range)
-            .chartXScale(domain: 0...max(dots.last?.x ?? 1, 0.01))
-            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { label(v) } } }
-            .chartXSelection(value: $at)
-            .frame(height: 170)
-        }
-
-        @ViewBuilder private func label(_ v: AxisValue) -> some View { if let y = v.as(Double.self) { Text(text(y)) } }
-
-        private func hill(_ d: Dot) -> some ChartContent {
-            AreaMark(x: .value("x", d.x), yStart: .value("base", range.lowerBound), yEnd: .value("Hills", d.hill), series: .value("s", "hills"))
-                .foregroundStyle(Color.gray.opacity(0.35))
-        }
-        private func area(_ d: Dot) -> some ChartContent {
-            let fade = LinearGradient(colors: [color.opacity(0.55), color.opacity(0.05)], startPoint: .top, endPoint: .bottom)
-            return AreaMark(x: .value("x", d.x), yStart: .value("base", range.lowerBound), yEnd: .value(name, d.y), series: .value("s", "area")).foregroundStyle(fade)
-        }
-        private func line(_ d: Dot) -> some ChartContent {
-            LineMark(x: .value("x", d.x), y: .value(name, d.y), series: .value("s", "line"))
-                .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
-        }
-        private var touched: Dot? { at.flatMap { a in dots.min { abs($0.x - a) < abs($1.x - a) } } }
     }
 }
 
-private struct SplitCard: View {
+private struct Part<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    var body: some View { VStack(alignment: .leading, spacing: 12 * U) { Text(title).font(.u(16.8, .bold)); content }.wide().pad(.horizontal, 16).pad(.vertical, 18) }
+}
+
+private struct SplitList: View {
     let run: Run, splits: [Track.Split]
     var body: some View {
-        if splits.count > 1 {
-            let pace = splits.map { $0.sec / max($0.length, 1) }, fast = pace.min() ?? 1
-            Card {
-                Text("Splits").font(.headline)
-                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 9) {
-                    GridRow { Text(Units.short); Text(run.onFoot ? "Pace" : "Time"); Color.clear.frame(height: 1); Text("Elev"); Text("HR") }.font(.caption).foregroundStyle(.secondary)
-                    ForEach(Array(splits.enumerated()), id: \.element.id) { i, s in
-                        row(s, pace[i], fast)
-                        .font(.subheadline).monospacedDigit()
-                    }
+        let pace = splits.map { $0.sec / max($0.length, 1) }, fast = pace.min() ?? 1
+        Part(title: "Splits") {
+            HStack(spacing: 8 * U) { row(Units.short, run.onFoot ? "Pace" : "Time", nil, "Elev", "HR") }.font(.u(11)).foregroundStyle(Color.dim)
+            ForEach(Array(splits.enumerated()), id: \.element.id) { i, s in
+                HStack(spacing: 8 * U) {
+                    row(s.length < Units.length * 0.98 ? (s.length / Units.length).formatted(.number.precision(.fractionLength(2))) : "\(s.id)", Units.clock(run.onFoot ? pace[i] * Units.length : s.sec), fast / max(pace[i], 0.001), s.climb.map { Units.climb($0) } ?? "–", s.hr.map { "\(Int($0.rounded()))" } ?? "–")
                 }
+                .font(.u(13.4)).monospacedDigit().accessibilityElement(children: .combine)
             }
         }
     }
-
-    private func row(_ s: Track.Split, _ pace: Double, _ fast: Double) -> some View {
-        let part: Double = s.length / Units.length
-        let number: String = part < 0.98 ? part.formatted(.number.precision(.fractionLength(2))) : "\(s.id)"
-        let share: Double = fast / max(pace, 0.001)
-        return GridRow {
-            Text(number)
-            Text(Units.clock(run.onFoot ? pace * Units.length : s.sec))
-            GeometryReader { g in Capsule().fill(Color.paceBlue.gradient).frame(width: max(6, g.size.width * share)) }.frame(height: 12)
-            Text(s.climb.map { Units.climb($0) } ?? "–")
-            Text(s.hr.map { "\(Int($0.rounded()))" } ?? "–")
-        }
+    @ViewBuilder private func row(_ a: String, _ b: String, _ bar: Double?, _ c: String, _ d: String) -> some View {
+        Text(a).frame(width: 34 * U, alignment: .leading); Text(b).frame(width: 46 * U, alignment: .leading)
+        ZStack(alignment: .leading) { Color.clear; if let bar { RoundedRectangle(cornerRadius: 2 * U).fill(Color(hex: 0x5B8FD6)).frame(width: pt(max(6.0, 150.0 * bar))) } }.frame(width: 150 * U, height: 14 * U)
+        Text(c).frame(maxWidth: .infinity, alignment: .trailing).lineLimit(1); Text(d).frame(width: 30 * U, alignment: .trailing)
     }
 }
 
-private struct LapCard: View {
+private struct LapList: View {
     let run: Run, laps: [Track.Lap]
     var body: some View {
-        Card {
-            Text("Laps").font(.headline)
+        Part(title: "Laps") {
             ForEach(Array(laps.enumerated()), id: \.offset) { i, l in
                 HStack {
-                    Text("\(i + 1)").foregroundStyle(.secondary).frame(width: 26, alignment: .leading)
-                    Stat(name: "Distance", value: Units.distance(l.dist ?? 0)); Stat(name: "Time", value: Units.clock(l.sec ?? 0))
-                    if run.onFoot, let d = l.dist, d > 0 { Stat(name: "Pace", value: Units.pace(l.sec ?? 0, d)) }
+                    Text("\(i + 1)").foregroundStyle(Color.dim).frame(width: 26 * U, alignment: .leading)
+                    Text(Units.distance(l.dist ?? 0)).wide(); Text(Units.clock(l.sec ?? 0)).wide()
+                    if run.onFoot, let d = l.dist, d > 0 { Text(Units.pace(l.sec ?? 0, d)).wide(.trailing) }
                 }
+                .font(.u(13.4)).monospacedDigit()
             }
         }
     }
 }
 
-private struct ZoneCard: View {
+private struct ZoneList: View {
     let run: Run, limits: [Double]
-    private let names = ["Very easy", "Easy", "Steady", "Tempo", "Hard"], colors: [Color] = [.gray, .paceBlue, .green, .contour, .heartRed]
+    private let names = ["Endurance", "Moderate", "Tempo", "Threshold", "Anaerobic"], colors: [UInt32] = [0xF2B8BF, 0xE58592, 0xD5475C, 0xB02A40, 0x7E1428]
     var body: some View {
         let z = zones, all = max(z.reduce(0, +), 1)
-        Card {
-            Text("Heart rate zones").font(.headline)
+        Part(title: "Heart Rate Zones") {
             ForEach(0..<5, id: \.self) { i in
-                VStack(spacing: 5) {
-                    HStack { Text(names[i]); Spacer(); Text(Units.clock(z[i]) + "  " + (z[i] / all).formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(.secondary).monospacedDigit() }.font(.subheadline)
-                    ProgressView(value: z[i] / all).tint(colors[i])
+                HStack(spacing: 8 * U) {
+                    Text("Z\(i + 1) \(names[i])").frame(width: 104 * U, alignment: .leading)
+                    ZStack(alignment: .leading) { Color.clear; RoundedRectangle(cornerRadius: 2 * U).fill(Color(hex: colors[i])).frame(width: pt(max(2.0, 130.0 * z[i] / all))) }.frame(width: 130 * U, height: 14 * U)
+                    Text(Units.clock(z[i])).wide(.trailing); Text((z[i] / all).formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Color.dim).frame(width: 36 * U, alignment: .trailing)
                 }
+                .font(.u(12.4)).monospacedDigit().accessibilityElement(children: .combine)
             }
         }
     }
@@ -286,15 +194,47 @@ private struct ZoneCard: View {
         return out
     }
 }
+
 let bestOrder = ["400 m", "Half mile", "1 km", "1 mile", "2 mile", "5K", "10K", "15K", "10 mile", "20K", "Half marathon", "Marathon"]
 func bestSort(_ a: String, _ b: String) -> Bool { (bestOrder.firstIndex(of: a) ?? 99, a) < (bestOrder.firstIndex(of: b) ?? 99, b) }
 
-private struct BestCard: View {
+private struct BestList: View {
     let run: Run
     var body: some View {
-        Card {
-            Text("Best efforts").font(.headline)
-            ForEach(run.best.keys.sorted(by: bestSort), id: \.self) { k in LabeledContent(k, value: Units.clock(run.best[k] ?? 0)).monospacedDigit() }
+        Part(title: "Best Efforts") {
+            ForEach(run.best.keys.sorted(by: bestSort), id: \.self) { k in HStack { Text(k); Spacer(); Text(Units.clock(run.best[k] ?? 0)).fontWeight(.semibold).monospacedDigit() }.font(.u(13.4)) }
+        }
+    }
+}
+
+/// Picking the muscles that worked, on the figure itself.
+struct MuscleSheet: View {
+    let run: Run
+    @EnvironmentObject private var log: Log
+    @Environment(\.dismiss) private var dismiss
+    @State private var on: [String] = []
+    @State private var failed = false
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18 * U) {
+                    Figure(muscles: on).size(235, 320).wide(.center).pad(.vertical, 8).background(LinearGradient(colors: [Color(hex: 0x0B0B0B), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom))
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10 * U) {
+                        ForEach(Figure.all, id: \.self) { m in
+                            Button(m.capitalized) { withAnimation(.easeOut(duration: 0.18)) { if on.contains(m) { on.removeAll { $0 == m } } else { on.append(m) } } }
+                                .buttonStyle(Pill(look: on.contains(m) ? .fill : .outline, height: 42, size: 14)).accessibilityAddTraits(on.contains(m) ? .isSelected : [])
+                        }
+                    }
+                    .pad(.horizontal, 16).sensoryFeedback(.selection, trigger: on)
+                }
+            }
+            .background(Color.page).foregroundStyle(.white).navigationTitle("Muscles Worked").navigationBarTitleDisplayMode(.inline)
+            .onAppear { on = run.muscles }
+            .alert("Could not save. Try again.", isPresented: $failed) {}
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { let list = Figure.all.filter(on.contains); Task { if await log.edit(run.id, ["mus": list.isEmpty ? NSNull() as Any : list as Any]) { dismiss() } else { failed = true } } } }
+            }
         }
     }
 }
@@ -312,7 +252,7 @@ private struct EditSheet: View {
                 Section("Name") { TextField(run.name, text: $title) }
                 Section("Notes") { TextField("How did it go?", text: $notes, axis: .vertical).lineLimit(4...12) }
             }
-            .navigationTitle("Edit activity").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Edit Activity").navigationBarTitleDisplayMode(.inline)
             .onAppear { title = run.title; notes = run.notes }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar {
