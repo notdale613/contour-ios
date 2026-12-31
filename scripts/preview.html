@@ -23,10 +23,9 @@ p{margin:0;padding:6px 18px 28px;color:#a9a9a4;font-size:14px}
 <script>{
 const D=/*DATA*/null,$=i=>document.getElementById(i),phone=$('phone'),past=[];let at='',timer
 const say=t=>{$('say').textContent=t;$('say').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('say').classList.remove('on'),1600)}
-const src=n=>'p/'+n+'.webp'
+const src=n=>D.s[n].p
 function show(n,keep){if(!D.s[n])return;if(at&&!keep)past.push(at);at=n;$('pic').src=src(n);$('pic').alt=D.s[n].t;$('list').value=n
  $('hits').replaceChildren(...D.s[n].h.map(([x,y,w,h,go,name])=>{const b=document.createElement('button');b.setAttribute('aria-label',name);b.style.cssText=`left:${x/3.75}%;top:${y/8.12}%;width:${w/3.75}%;height:${h/8.12}%`;b.dataset.go=go;return b}))
- for(const h of D.s[n].h)if(D.s[h[4]])new Image().src=src(h[4])
  try{history.replaceState(null,'','#'+n)}catch{}}
 const go=g=>g[0]==='?'?say('Not in this preview: '+g.slice(1)):show(g)
 const step=d=>{const c=D.long.find(c=>c.includes(at)),n=c&&c[c.indexOf(at)+d];if(n)show(n,true)

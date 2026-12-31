@@ -3,11 +3,11 @@
 
 The page shows the real pictures of the app. The buttons in them can be tapped, and swiping up and down goes through a long screen.
 The pictures only hold the invented log (-demo)."""
-import json, os, sys
+import base64, io, json, os, sys
 from PIL import Image
 
 src, out = sys.argv[1], sys.argv[2]
-os.makedirs(out + "/p", exist_ok=True)
+os.makedirs(out, exist_ok=True)
 have = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png"))
 long = [["you", "progress1", "progress2", "progress3", "progress4"], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed"], ["more", "more2"]]
 title = {"home": "Home", "feed": "Home, further down", "menu": "Add menu", "post": "New post", "posted": "After posting", "add": "Add Activity", "search": "Search", "notices": "Notifications", "claude": "Claude Live Link", "events": "Groups, Events", "clubs": "Groups, Clubs",
@@ -29,7 +29,7 @@ back.update({k: "home" for k in ("run", "run1", "run2", "run3", "run4", "map", "
 
 screens = {}
 for n in have:
-    im = Image.open(f"{src}/{n}.png").convert("RGB"); w = 750; im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(f"{out}/p/{n}.webp", quality=84, method=6)
+    im = Image.open(f"{src}/{n}.png").convert("RGB"); w = 750; im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(b := io.BytesIO(), "WEBP", quality=84, method=6)
     spots = json.load(open(f"{src}/{n}.json")) if os.path.exists(f"{src}/{n}.json") else []
     # the hidden shared page behind the app is not on screen
     cut = [i for i, s in enumerate(spots) if s["name"].startswith("Save a picture or copy")]
@@ -48,7 +48,7 @@ for n in have:
         if not go and "8:20" in t: go = "run"
         if not go and "12:01" in t: go = "weights"
         if go and (go[0] == "?" or go in have): hits.append([round(s["x"]), round(s["y"]), round(s["w"]), round(s["h"]), go, t[:60]])
-    screens[n] = {"t": title.get(n, n.replace("set-", "Settings, ").replace("-", " ").replace("run", "Run, part ").capitalize()), "h": hits}
+    screens[n] = {"t": title.get(n, n.replace("set-", "Settings, ").replace("-", " ").replace("run", "Run, part ").capitalize()), "h": hits, "p": "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()}
 data = json.dumps({"s": screens, "long": [[n for n in c if n in have] for c in long]}, separators=(",", ":")).replace("<", "\\u003c")
 open(out + "/index.html", "w").write(open(os.path.join(os.path.dirname(__file__), "preview.html")).read().replace("/*DATA*/null", data))
 print(len(have), "screens")
