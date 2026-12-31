@@ -428,7 +428,7 @@ private struct GalleryPart: View {
         if all.isEmpty { Empty(art: "e-find", title: "No photos yet", text: "Photos you add to an activity show up here.") }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1.5), count: 3), spacing: 1.5) {
             ForEach(all) { i in
-                NavigationLink(value: Stop.run(i.run)) { Color.clear.aspectRatio(1, contentMode: .fit).overlay { Shot(id: i.id) }.clipped().tappable() }.buttonStyle(Quiet())
+                NavigationLink(value: Stop.run(i.run)) { Color.clear.aspectRatio(1, contentMode: .fit).overlay { Shot(id: i.id, small: true) }.clipped().tappable() }.buttonStyle(Quiet())
             }
         }
     }

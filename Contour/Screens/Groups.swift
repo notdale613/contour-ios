@@ -72,7 +72,7 @@ struct GroupsView: View {
             VStack(alignment: .leading, spacing: 16.5 * U) {
                 Text("Explore Local Events").font(.u(21.4, .bold))
                 Text("Keep the runs and races near you here, and turn plans into \(Units.metric ? "kilometers" : "miles").").font(.u(14.6)).lineSpacing(2.5 * U)
-                Button("Find Your Next Event") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 5.5)
+                Button("See Your Events") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 5.5)
             }
             .pad(.horizontal, 16).pad(.top, 18).pad(.bottom, 24)
         }
@@ -322,7 +322,11 @@ struct EventForm: View {
             o["place"] = e.place.isEmpty ? nil : e.place; o["link"] = link.isEmpty ? nil : link; o["rd"] = e.type == "race" && e.dist > 0 ? e.dist : nil; o["wk"] = e.type == "local" && e.weekly ? 1 : nil
             if let was, !was.by.isEmpty { o["by"] = was.by }
             guard await Self.store(o, log) else { problem = "Could not save. Try again."; return }
-            if let was, was.type == "race", was.day == log.settings.race, was.day != Day.text(day) { _ = await log.configure(["race": Day.text(day)]) }
+            if let was, was.type == "race", was.day == log.settings.race {
+                var goal: [String: Any] = was.day != Day.text(day) ? ["race": Day.text(day)] : [:]
+                if e.dist > 0, e.dist != was.dist { goal["rd"] = e.dist == 42195 ? 0 : e.dist }
+                if !goal.isEmpty { _ = await log.configure(goal) }
+            }
             dismiss()
         }
     }

@@ -62,8 +62,20 @@ final class LiveLink: ObservableObject {
 
     /// Wipes the mailbox and stops sending.
     func disconnect() async throws {
-        guard let address, let phone = Vault.get("phone") else { return }
-        guard try await post(address, "erase", [String: String](), key: phone) == 200 else { throw Problem(errorDescription: "The online copy could not be erased. Check your connection and try again.") }
+        guard let address else { return }
+        // without its key, or when the mailbox no longer knows this iPhone or is gone, there is nothing left to erase from here
+        guard let phone = Vault.get("phone") else { return forget() }
+        let code: Int
+        do { code = try await post(address, "erase", [String: String](), key: phone) } catch { throw Problem(errorDescription: "The mailbox could not be reached, so the online copy is still there. Try again, or turn the link off on this iPhone only.") }
+        guard [200, 401, 404].contains(code) else { throw Problem(errorDescription: "The online copy could not be erased (\(code)). Try again, or turn the link off on this iPhone only.") }
+        forget()
+    }
+
+    /// A new iPhone gets the address from its backup, but never the keys. Then it has to be connected again.
+    func check() { if address != nil, Vault.get("phone") == nil || Vault.get("read") == nil { forget() } }
+
+    /// Stops sending and forgets the mailbox, without touching what is in it.
+    func forget() {
         timer?.cancel(); self.address = nil; pending = [:]; store()
         for k in ["live.address", "live.sent", "live.fresh"] { keep.removeObject(forKey: k) }
         Vault.remove("phone"); Vault.remove("read"); lastSent = nil; problem = nil
@@ -89,9 +101,12 @@ final class LiveLink: ObservableObject {
     private func flush() async {
         guard !sending, let address, let phone = Vault.get("phone") else { return }
         sending = true
-        let extra = UIApplication.shared.beginBackgroundTask()
-        defer { sending = false; if extra != .invalid { UIApplication.shared.endBackgroundTask(extra) } }
-        while !pending.isEmpty, self.address != nil {
+        // iOS gives a little extra time after the app is left. When that is over the rest waits for the next visit.
+        var extra = UIBackgroundTaskIdentifier.invalid, over = false
+        let end = { if extra != .invalid { UIApplication.shared.endBackgroundTask(extra); extra = .invalid } }
+        extra = UIApplication.shared.beginBackgroundTask { over = true; end() }
+        defer { sending = false; end(); if over, !pending.isEmpty { again() } }
+        while !pending.isEmpty, self.address != nil, !over {
             // Activities first, so Claude sees the list before the second by second detail.
             let order = pending.keys.sorted { ($0.hasPrefix("tracks/") ? 1 : 0, $0) < ($1.hasPrefix("tracks/") ? 1 : 0, $1) }
             var set: [String: String] = [:], del: [String] = [], took: [String: Int] = [:], size = 0

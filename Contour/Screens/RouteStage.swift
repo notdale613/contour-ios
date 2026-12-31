@@ -137,18 +137,19 @@ private struct RouteMap: UIViewRepresentable {
 
         func show(_ text: String) {
             guard text != shown, let map else { return }
-            shown = text; fitted.size = .zero; at = 0; detail = 0; if let dot { map.removeAnnotation(dot) }; dot = nil
+            shown = text; fitted.size = .zero; at = 0; stale = detail; detail = 0; if let dot { map.removeAnnotation(dot) }; dot = nil
             line = text.split(separator: " ").compactMap { p in let q = p.split(separator: ",").compactMap { Double($0) }; return q.count > 1 ? CLLocationCoordinate2D(latitude: q[0], longitude: q[1]) : nil }
-            draw()
+            short = line.count; draw()
         }
         /// The recorded track follows the streets much closer than the short line that is there at once. The map stays where it is.
         func refine(_ t: Track?) {
-            guard let a = t?.la, let b = t?.lo, a.count == b.count, a.count > line.count, a.count != detail else { return }
+            guard let a = t?.la, let b = t?.lo, a.count == b.count, a.count > short, a.count != detail, a.count != stale else { return }
             detail = a.count
             let all = zip(a, b).compactMap { x, y in if let x, let y { CLLocationCoordinate2D(latitude: x, longitude: y) } else { nil } }
-            if all.count > line.count { line = all; draw() }
+            if all.count > short { line = all; draw() }
         }
-        private var detail = 0
+        /// How many points the track on the map has, how many the short line has, and the track from before it was cut.
+        private var detail = 0, short = 0, stale = 0
         private func draw() {
             guard let map else { return }
             map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations)

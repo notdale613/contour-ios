@@ -89,6 +89,8 @@ struct WebPage: View {
     let hash: String, title: String
     /// The page fills a tab, so there is nothing to go back to.
     var root = false
+    /// The part of the page this is about.
+    var part = ""
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var host = WebHost.shared
     @State private var open = false
@@ -100,7 +102,7 @@ struct WebPage: View {
             .background(Color.black)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { host.open(hash, bare: true); open = true }
+            .onAppear { host.open(hash, bare: true); open = true; if !part.isEmpty { host.scroll(to: part) } }
             .onDisappear { open = false }
             // The page went back to a screen that is native here.
             .onChange(of: host.at) { _, now in

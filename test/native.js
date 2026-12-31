@@ -83,6 +83,17 @@ const phone = () => {
   ok('the tools open by themselves', await p.isVisible('#d-ed') && await p.isVisible('#d-save'));
   await p.evaluate(() => { fake.at = ''; document.querySelector('#d-x').click(); }); await p.waitForTimeout(1300);
   ok('and closing them goes back to the app', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
+  // the picture of a run goes on after the sheet has closed, and going back waits for it
+  await p.evaluate(id => contourHost.tools(id, 'c'), rid); await p.waitForTimeout(500);
+  ok('the degrees follow the setting of the app', await p.evaluate(() => document.querySelector('#d-tu').textContent) === '°C');
+  ok('every tool is there', await p.isVisible('#d-cut') && await p.isVisible('#d-rt') && await p.isVisible('#d-out'));
+  await p.evaluate(() => { fake.at = ''; document.querySelector('#d-pic').click(); }); await p.waitForSelector('.spic', { timeout: 20000 }); await p.waitForTimeout(2000);
+  ok('the picture stays until it is closed', await p.evaluate(() => fake.at) !== 'tools-done');
+  await p.evaluate(() => document.querySelector('.spic .rb').click()); await p.waitForTimeout(2000);
+  ok('then it goes back to the app', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
+  await p.evaluate(id => contourHost.tools(id), rid); await p.waitForTimeout(500);
+  await p.evaluate(() => { fake.at = ''; document.querySelector('#d-out').click(); }); await p.waitForTimeout(600); await p.click('.as .cn'); await p.waitForTimeout(2200);
+  ok('also after a file', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
   await p.evaluate(() => contourHost.save('talk/old', '{"list":[{"text":"hi","at":1}]}')); await p.evaluate(() => contourHost.talk('old', 'new')); s = await disk();
   ok('comments move along', s['talk/new'] && s['talk/new'].list[0].text === 'hi' && !s['talk/old'], s['talk/new']);
   ok('deleting', await p.evaluate(id => contourHost.drop(id), rid)); s = await disk();

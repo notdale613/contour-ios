@@ -73,11 +73,12 @@
   put('clipboard', { writeText: t => call('copy', { text: String(t) }), readText: () => call('paste') });
   put('canShare', () => true);
   const b64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
-  put('share', async o => {
+  let sharing = 0;
+  put('share', async o => { sharing++; try {
     const files = await Promise.all([...(o.files || [])].map(async f => ({ name: f.name, data: await b64(f) })));
     const done = await call('share', { text: o.text || '', url: o.url || '', files });
     if (!done) throw new DOMException('Share cancelled', 'AbortError');
-  });
+  } finally { sharing--; } });
 
   // ---------- Apple Health ----------
   let app = null, ready = false, state = 'Contour has not looked yet.', running = false, tally = null;
@@ -117,7 +118,8 @@
     },
     async drop(id) { try { await app.drop(id); return true; } catch (e) { return false; } },
     // opens the sheet with the tools of an activity, and tells the app when it is closed again
-    async tools(id) {
+    async tools(id, temp) {
+      if (temp) window.contourTemp = temp;
       const ed = document.getElementById('d-ed'); let last = null;
       for (let i = 0; i < 60 && !(app && app.open() === id && location.hash === '#run-' + id); i++) await new Promise(r => setTimeout(r, 50));
       if (!app || app.open() !== id) return false;
@@ -125,9 +127,14 @@
       const tap = e => { last = e.target; }; document.addEventListener('click', tap, true);
       const o = new MutationObserver(() => {
         if (!ed.hidden) return; o.disconnect(); document.removeEventListener('click', tap, true);
-        // sharing a picture or a file goes on after the sheet has closed
-        if (last && last.closest('#d-x2')) return;
-        setTimeout(() => call('at', { text: 'tools-done' }).catch(() => {}), 500);
+        const back = () => call('at', { text: 'tools-done' }).catch(() => {});
+        if (!last || !last.closest('#d-x2') || last.closest('#d-full,#d-cut,#d-tr')) return void setTimeout(back, 500);
+        // a picture, a file or the name of a route goes on after the sheet has closed: back once nothing of it is on screen
+        const note = document.getElementById('note'); let calm = 0;
+        const t = setInterval(() => {
+          calm = sharing || !note.hidden || !ed.hidden || document.querySelector('.phv,.as') ? 0 : calm + 1;
+          if (calm > 3) { clearInterval(t); back(); }
+        }, 250);
       });
       o.observe(ed, { attributes: true, attributeFilter: ['hidden'] }); return true;
     },

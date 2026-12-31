@@ -13,6 +13,8 @@ struct Run: Identifiable, Hashable, Sendable {
     var best: [String: Double] = [:]
     /// Seconds at each heart rate, starting at `beatFrom`.
     var beatFrom = 0, beats: [Double] = []
+    /// What the owner marked it as, and how hard it felt from 1 to 10.
+    var mark = "", felt = 0
 
     init?(id: String, _ o: [String: Any]) {
         guard let day = o["day"] as? String, let kind = o["kind"] as? String else { return nil }
@@ -26,6 +28,7 @@ struct Run: Identifiable, Hashable, Sendable {
         fav = (o["fav"] as? NSNumber)?.boolValue ?? false; keep = (o["keep"] as? NSNumber)?.boolValue ?? false
         muscles = o["mus"] as? [String] ?? []
         photos = o["ph"] as? [String] ?? []
+        mark = s("tag"); felt = Int(n("rpe") ?? 0)
         best = (o["best"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.doubleValue }
         if let h = o["hz"] as? [String: Any] { beatFrom = (h["a"] as? NSNumber)?.intValue ?? 0; beats = (h["s"] as? [Any] ?? []).map { ($0 as? NSNumber)?.doubleValue ?? 0 } }
     }
@@ -126,16 +129,22 @@ final class Log: ObservableObject {
     @Published private(set) var today = Day.text(.now)
     /// Changes when what is on a card reads differently although the activity is the same: a new day, other units.
     var stamp: String { today + (settings.metric ? " km" : " mi") }
-    func newDay() { let t = Day.text(.now); if t != today { today = t } }
+    func newDay() {
+        // after a flight the days follow the new time zone
+        if Day.form.timeZone != .current { Day.form.timeZone = .current; streakKept = nil; today = ""; changed() }
+        let t = Day.text(.now); if t != today { today = t }
+    }
     private var timer: Task<Void, Never>?
     private var lastLoad = Date.distantPast
     private var loads = 0
     private var speaking: Task<Bool, Never>?
+    private var writing: Task<Bool, Never>?
     private var streakKept: (day: String, n: Int)?
 
     private init() {
         Task { await load() }
         Task { for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in true }) { newDay() } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .NSSystemTimeZoneDidChange).map({ _ in true }) { newDay() } }
     }
 
     func changed() {
@@ -203,7 +212,13 @@ final class Log: ObservableObject {
     }
 
     /// Changes some fields of an activity (NSNull removes one) and leaves the rest as it was.
-    func edit(_ id: String, _ change: [String: Any]) async -> Bool {
+    func edit(_ id: String, _ change: [String: Any]) async -> Bool { await inTurn { await self.editNow(id, change) } }
+    /// A change reads what is stored and writes it back, so two at the same time would undo one another. They wait for each other.
+    private func inTurn(_ f: @escaping @MainActor () async -> Bool) async -> Bool {
+        let before = writing, mine = Task { @MainActor () -> Bool in _ = await before?.value; return await f() }
+        writing = mine; return await mine.value
+    }
+    private func editNow(_ id: String, _ change: [String: Any]) async -> Bool {
         guard let t = try? await DocStore.shared.get("runs/" + id), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { return false }
         for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
         guard let d = try? JSONSerialization.data(withJSONObject: o) else { return false }
@@ -215,7 +230,8 @@ final class Log: ObservableObject {
     }
 
     /// Changes some of the settings (NSNull removes one) and leaves the rest as it was.
-    func configure(_ change: [String: Any]) async -> Bool {
+    func configure(_ change: [String: Any]) async -> Bool { await inTurn { await self.configureNow(change) } }
+    private func configureNow(_ change: [String: Any]) async -> Bool {
         var o = ((try? await DocStore.shared.get("config/main")).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]) ?? [:]
         for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
         return await save("config/main", o)
@@ -338,7 +354,7 @@ final class Log: ObservableObject {
 }
 
 enum Day {
-    private static let form: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"; return f }()
+    fileprivate static let form: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"; return f }()
     static func date(_ s: String) -> Date { form.date(from: s) ?? .distantPast }
     static func text(_ d: Date) -> String { form.string(from: d) }
     static func add(_ d: Date, _ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: d) ?? d }

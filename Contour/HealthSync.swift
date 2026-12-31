@@ -49,7 +49,9 @@ final class HealthSync {
                 if i % 20 == 19 { remember() }
             }
             remember()
-            _ = await days(try json(try await daily()))
+            // All of it now and then, in between only the last weeks: older days hardly change.
+            let keep = UserDefaults.standard, last = keep.object(forKey: "health.days") as? Date ?? .distantPast, whole = Date.now.timeIntervalSince(last) > 14 * 86400
+            if await days(try await Self.daily(store, back: whole ? 400 : 21)), whole { keep.set(Date.now, forKey: "health.days") }
         } catch let e as HKError where e.code == .errorDatabaseInaccessible {
             remember(); report.locked = true
         } catch {
@@ -166,22 +168,29 @@ final class HealthSync {
 
     // MARK: Daily numbers
 
-    private func daily() async throws -> [String: Any] {
-        let start = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-400 * 86400))
-        let since = HKQuery.predicateForSamples(withStart: start, end: nil)
+    /// Away from the screen's thread: a watch worn at night makes thousands of readings.
+    private nonisolated static func daily(_ store: HKHealthStore, back: Int) async throws -> String {
+        let start = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-Double(back) * 86400))
+        // one night more, so the sleep of the first day is whole
+        let since = HKQuery.predicateForSamples(withStart: start.addingTimeInterval(-86400), end: nil)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.timeZone = .current; f.dateFormat = "yyyy-MM-dd"
         func values(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit) async throws -> [[Any]] {
             try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id), predicate: since)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
-                .map { [local($0.startDate, "yyyy-MM-dd"), $0.quantity.doubleValue(for: unit)] }
+                .filter { $0.startDate >= start }.map { [f.string(from: $0.startDate), $0.quantity.doubleValue(for: unit)] }
         }
+        func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
         let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
         let nights = try await HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: since)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
-            .filter { asleep.contains($0.value) }.map { [ms($0.startDate), ms($0.endDate), local($0.endDate, "yyyy-MM-dd")] as [Any] }
-        return [
-            "rhr": try await values(.restingHeartRate, Self.perMinute),
+            .filter { asleep.contains($0.value) && $0.endDate >= start }.map { [ms($0.startDate), ms($0.endDate), f.string(from: $0.endDate)] as [Any] }
+        let all: [String: Any] = [
+            "rhr": try await values(.restingHeartRate, HKUnit.count().unitDivided(by: .minute())),
             "vo2": try await values(.vo2Max, HKUnit(from: "ml/kg*min")),
             "hrv": try await values(.heartRateVariabilitySDNN, .secondUnit(with: .milli)),
             "sleep": nights
         ]
+        guard JSONSerialization.isValidJSONObject(all) else { throw CocoaError(.coderInvalidValue) }
+        return String(decoding: try JSONSerialization.data(withJSONObject: all), as: UTF8.self)
     }
 
     private static func kind(_ t: HKWorkoutActivityType) -> String {

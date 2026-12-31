@@ -62,6 +62,9 @@ final class WebHost: NSObject, ObservableObject {
         view.evaluateJavaScript("document.documentElement.classList.toggle('bare', \(bare)); location.hash = '\(hash.filter { $0.isLetter || $0.isNumber || "-_".contains($0) })'; scrollTo(0, 0)", completionHandler: nil)
     }
 
+    /// Brings one part of a long page into view, once the page is there.
+    func scroll(to id: String) { view.evaluateJavaScript("setTimeout(() => document.getElementById('\(id)')?.scrollIntoView({ block: 'center' }), 350)", completionHandler: nil) }
+
     /// A page reached from inside another one needs its own title row, for its back button.
     func showTitle(_ on: Bool) { view.evaluateJavaScript("document.documentElement.classList.toggle('bare', \(!on))", completionHandler: nil) }
 
@@ -86,7 +89,7 @@ final class WebHost: NSObject, ObservableObject {
 
     /// Opens the tools of an activity: cutting it, photos, shoes, date and kind.
     func tools(_ id: String) async -> Bool {
-        let r = try? await view.callAsyncJavaScript("return await contourHost.tools(id)", arguments: ["id": id], in: nil, contentWorld: .page)
+        let r = try? await view.callAsyncJavaScript("return await contourHost.tools(id, temp)", arguments: ["id": id, "temp": Units.fahrenheit ? "f" : "c"], in: nil, contentWorld: .page)
         return (r as? Bool) ?? false
     }
 

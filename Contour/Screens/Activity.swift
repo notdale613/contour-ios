@@ -122,6 +122,8 @@ struct ActivityView: View {
         let l = log.load(r); if l >= 1 { a.append(("Relative Effort", "\(Int(l.rounded()))")) }
         add("Avg Power", r.pow) { "\(Int($0)) W" }; add("Cadence", r.cad) { "\(Int($0)) spm" }; add("Steps", r.steps) { Int($0).formatted() }
         add("Temperature", r.temp) { Units.temp($0) }
+        if let m = ["race": "Race", "long": "Long Run", "workout": "Workout"][r.mark] { a.append(("Marked As", m)) }
+        if r.felt > 0 { a.append(("How Hard It Felt", "\(r.felt) of 10")) }
         return a
     }
 

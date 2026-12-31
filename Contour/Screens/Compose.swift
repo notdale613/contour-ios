@@ -173,6 +173,7 @@ struct AddView: View {
             }
             .bar("Add Activity")
             .task(id: picked) { await fetch() }
+            .onDisappear { Kept.items = [:] }
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.foregroundStyle(.white) } }
         }
     }
