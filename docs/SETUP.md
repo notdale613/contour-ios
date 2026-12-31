@@ -95,7 +95,13 @@ They get an email, install Apple's **TestFlight** app, install Contour, open it 
 
 ## Sending a new version
 
-Get the newest code into the fork (`gh repo sync $R`), then start the TestFlight workflow again. Testers in the internal group get it by themselves.
+For when Contour is on TestFlight already. It is an update to the same app, with the same App ID, so nothing has to be set up again and the tester's workouts stay on the phone.
+
+1. Get the newest code into the fork: `gh repo sync $R` (the default branch, `main`, is always the version to ship).
+2. `gh workflow run testflight.yml --repo $R` and `gh run watch --repo $R`. On a Mac: `git pull`, then `APPLE_TEAM_ID=... scripts/build.sh upload`.
+3. When Apple has processed it (usually a few minutes), testers in the internal group get it by themselves: TestFlight, Contour, Update.
+
+The version number is `MARKETING_VERSION` in `project.yml`. The build number is made from the date and time, so it always goes up.
 
 ## If something goes wrong
 
