@@ -8,8 +8,7 @@ cd "$(dirname "$0")/.."
 MODE="${1:-archive}"
 BUNDLE_ID="${BUNDLE_ID:-com.example.contour}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d.%H%M)}"
-command -v xcodegen >/dev/null || brew install xcodegen
-xcodegen generate
+scripts/xcodegen.sh
 mkdir -p dist
 
 # The archive is not signed by a developer certificate. That way no test device has to be registered
