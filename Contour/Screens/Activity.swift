@@ -67,11 +67,10 @@ private struct RouteMap: View {
         let p = run.path
         return Map(interactionModes: move ? .all : []) {
             MapPolyline(coordinates: p).stroke(Color.contour, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-            if let a = p.first { Annotation("Start", coordinate: a) { Circle().fill(.green).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) } }
-            if let b = p.last { Annotation("Finish", coordinate: b) { Circle().fill(Color.contour).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) } }
+            if let a = p.first { Annotation("Start", coordinate: a) { Circle().fill(.green).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) }.annotationTitles(.hidden) }
+            if let b = p.last { Annotation("Finish", coordinate: b) { Circle().fill(Color.contour).stroke(.white, lineWidth: 2).frame(width: 13, height: 13) }.annotationTitles(.hidden) }
         }
         .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
-        .annotationTitles(.hidden)
     }
 }
 
@@ -135,41 +134,81 @@ private struct TrackCharts: View {
     }
 
     private func chart(_ name: String, _ v: [Double?], _ color: Color, _ time: Bool, base: Double?, text: @escaping (Double) -> String) -> some View {
-        let xs = time ? track.seconds.map { $0 / 60 } : (track.metres ?? []).map { $0 / Units.length }
-        let real = v.compactMap { $0 }, sorted = real.sorted()
-        let lo = base ?? (sorted.isEmpty ? 0 : sorted[sorted.count / 50]), hi = sorted.isEmpty ? 1 : sorted[sorted.count - 1 - sorted.count / 100], room = max((hi - lo) * 0.12, 0.05)
-        let hills = (track.e ?? []).compactMap { $0 }, low = hills.min() ?? 0, rise = max((hills.max() ?? 0) - low, 15), step = max(1, v.count / 220)
-        let dots: [Dot] = xs.count != v.count ? [] : stride(from: 0, to: v.count, by: step).compactMap { i in
-            guard let y = v[i] else { return nil }
-            let h = track.e.flatMap { $0.count == v.count ? $0[i] : nil } ?? low
-            return Dot(id: i, x: xs[i], y: min(max(y, lo - room), hi + room), hill: lo - room + (h - low) / rise * (hi - lo) * 0.45)
+        let xs: [Double] = time ? track.seconds.map { $0 / 60 } : (track.metres ?? []).map { $0 / Units.length }
+        let real: [Double] = v.compactMap { $0 }
+        let sorted: [Double] = real.sorted()
+        // A few odd readings must not squash the rest of the line.
+        let lo: Double = base ?? (sorted.isEmpty ? 0 : sorted[sorted.count / 50])
+        let hi: Double = sorted.isEmpty ? 1 : sorted[sorted.count - 1 - sorted.count / 100]
+        let room: Double = max((hi - lo) * 0.12, 0.05)
+        let bottom: Double = lo - room, top: Double = hi + room
+        let hills: [Double] = (track.e ?? []).compactMap { $0 }
+        let low: Double = hills.min() ?? 0
+        let rise: Double = max((hills.max() ?? 0) - low, 15)
+        let step: Int = max(1, v.count / 220)
+        var dots: [Dot] = []
+        if xs.count == v.count {
+            for i in stride(from: 0, to: v.count, by: step) {
+                guard let y = v[i] else { continue }
+                var ground: Double = low
+                if let e = track.e, e.count == v.count, let h = e[i] { ground = h }
+                let part: Double = (ground - low) / rise
+                dots.append(Dot(id: i, x: xs[i], y: min(max(y, bottom), top), hill: bottom + part * (hi - lo) * 0.45))
+            }
         }
-        return OneChart(name: name, dots: dots, color: color, range: (lo - room)...(hi + room), hills: name != "Elevation" && !hills.isEmpty, unit: time ? "min" : Units.short, average: real.isEmpty ? "" : "Avg " + text(real.reduce(0, +) / Double(real.count)), text: text)
+        let average: String = real.isEmpty || name == "Elevation" ? "" : "Avg " + text(real.reduce(0, +) / Double(real.count))
+        return OneChart(name: name, dots: dots, color: color, range: bottom...top, hills: name != "Elevation" && !hills.isEmpty, unit: time ? "min" : Units.short, average: average, text: text)
     }
 
     struct OneChart: View {
         let name: String, dots: [Dot], color: Color, range: ClosedRange<Double>, hills: Bool, unit: String, average: String, text: (Double) -> String
         @State private var at: Double?
+
         var body: some View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(name).font(.subheadline.weight(.semibold))
                     Spacer()
-                    Text(touched.map { text($0.y) + "  at " + $0.x.formatted(.number.precision(.fractionLength(unit == "min" ? 0 : 2))) + " " + unit } ?? (name == "Elevation" ? "" : average)).font(.subheadline).foregroundStyle(touched == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(color)).monospacedDigit()
+                    Text(reading).font(.subheadline).foregroundStyle(touched == nil ? Color.secondary : color).monospacedDigit()
                 }
-                Chart {
-                    if hills { ForEach(dots) { AreaMark(x: .value("x", $0.x), yStart: .value("base", range.lowerBound), yEnd: .value("Hills", $0.hill), series: .value("s", "hills")).foregroundStyle(Color.gray.opacity(0.35)) } }
-                    ForEach(dots) { AreaMark(x: .value("x", $0.x), yStart: .value("base", range.lowerBound), yEnd: .value(name, $0.y), series: .value("s", "area")).foregroundStyle(LinearGradient(colors: [color.opacity(0.55), color.opacity(0.05)], startPoint: .top, endPoint: .bottom)) }
-                    ForEach(dots) { LineMark(x: .value("x", $0.x), y: .value(name, $0.y), series: .value("s", "line")).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round)) }
-                    if let touched { RuleMark(x: .value("x", touched.x)).foregroundStyle(.white.opacity(0.6)) }
-                }
-                .chartYScale(domain: range)
-                .chartXScale(domain: 0...max(dots.last?.x ?? 1, 0.01))
-                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let y = v.as(Double.self) { Text(text(y)) } } } }
-                .chartXSelection(value: $at)
-                .frame(height: 170)
+                plot
             }
             .padding(.top, 6)
+        }
+
+        private var reading: String {
+            guard let d = touched else { return average }
+            let place: String = d.x.formatted(.number.precision(.fractionLength(unit == "min" ? 0 : 2)))
+            return "\(text(d.y))  at \(place) \(unit)"
+        }
+
+        private var plot: some View {
+            Chart {
+                if hills { ForEach(dots) { hill($0) } }
+                ForEach(dots) { area($0) }
+                ForEach(dots) { line($0) }
+                if let touched { RuleMark(x: .value("x", touched.x)).foregroundStyle(Color.white.opacity(0.6)) }
+            }
+            .chartYScale(domain: range)
+            .chartXScale(domain: 0...max(dots.last?.x ?? 1, 0.01))
+            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { label(v) } } }
+            .chartXSelection(value: $at)
+            .frame(height: 170)
+        }
+
+        @ViewBuilder private func label(_ v: AxisValue) -> some View { if let y = v.as(Double.self) { Text(text(y)) } }
+
+        private func hill(_ d: Dot) -> some ChartContent {
+            AreaMark(x: .value("x", d.x), yStart: .value("base", range.lowerBound), yEnd: .value("Hills", d.hill), series: .value("s", "hills"))
+                .foregroundStyle(Color.gray.opacity(0.35))
+        }
+        private func area(_ d: Dot) -> some ChartContent {
+            let fade = LinearGradient(colors: [color.opacity(0.55), color.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+            return AreaMark(x: .value("x", d.x), yStart: .value("base", range.lowerBound), yEnd: .value(name, d.y), series: .value("s", "area")).foregroundStyle(fade)
+        }
+        private func line(_ d: Dot) -> some ChartContent {
+            LineMark(x: .value("x", d.x), y: .value(name, d.y), series: .value("s", "line"))
+                .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
         }
         private var touched: Dot? { at.flatMap { a in dots.min { abs($0.x - a) < abs($1.x - a) } } }
     }
@@ -185,17 +224,24 @@ private struct SplitCard: View {
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 9) {
                     GridRow { Text(Units.short); Text(run.onFoot ? "Pace" : "Time"); Color.clear.frame(height: 1); Text("Elev"); Text("HR") }.font(.caption).foregroundStyle(.secondary)
                     ForEach(Array(splits.enumerated()), id: \.element.id) { i, s in
-                        GridRow {
-                            Text(s.length < Units.length * 0.98 ? (s.length / Units.length).formatted(.number.precision(.fractionLength(2))) : "\(s.id)")
-                            Text(Units.clock(run.onFoot ? pace[i] * Units.length : s.sec))
-                            GeometryReader { g in Capsule().fill(Color.paceBlue.gradient).frame(width: max(6, g.size.width * fast / max(pace[i], 0.001))) }.frame(height: 12)
-                            Text(s.climb.map { Units.climb($0) } ?? "–")
-                            Text(s.hr.map { "\(Int($0.rounded()))" } ?? "–")
-                        }
+                        row(s, pace[i], fast)
                         .font(.subheadline).monospacedDigit()
                     }
                 }
             }
+        }
+    }
+
+    private func row(_ s: Track.Split, _ pace: Double, _ fast: Double) -> some View {
+        let part: Double = s.length / Units.length
+        let number: String = part < 0.98 ? part.formatted(.number.precision(.fractionLength(2))) : "\(s.id)"
+        let share: Double = fast / max(pace, 0.001)
+        return GridRow {
+            Text(number)
+            Text(Units.clock(run.onFoot ? pace * Units.length : s.sec))
+            GeometryReader { g in Capsule().fill(Color.paceBlue.gradient).frame(width: max(6, g.size.width * share)) }.frame(height: 12)
+            Text(s.climb.map { Units.climb($0) } ?? "–")
+            Text(s.hr.map { "\(Int($0.rounded()))" } ?? "–")
         }
     }
 }
@@ -232,11 +278,14 @@ private struct ZoneCard: View {
         }
     }
     private var zones: [Double] {
-        run.beats.enumerated().reduce(into: [0, 0, 0, 0, 0]) { a, b in a[limits.filter { Double(run.beatFrom + b.offset) >= $0 }.count.clamped(4)] += b.element }
+        var out: [Double] = [0, 0, 0, 0, 0]
+        for (i, sec) in run.beats.enumerated() {
+            let beat = Double(run.beatFrom + i)
+            out[min(4, limits.filter { beat >= $0 }.count)] += sec
+        }
+        return out
     }
 }
-private extension Int { func clamped(_ top: Int) -> Int { Swift.min(self, top) } }
-
 let bestOrder = ["400 m", "Half mile", "1 km", "1 mile", "2 mile", "5K", "10K", "15K", "10 mile", "20K", "Half marathon", "Marathon"]
 func bestSort(_ a: String, _ b: String) -> Bool { (bestOrder.firstIndex(of: a) ?? 99, a) < (bestOrder.firstIndex(of: b) ?? 99, b) }
 

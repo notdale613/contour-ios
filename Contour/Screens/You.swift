@@ -72,20 +72,37 @@ private struct WeeksChart: View {
         let w = log.weeks(12, kind), pick = w.last { $0.id <= (at ?? .now) } ?? w[w.count - 1]
         VStack(alignment: .leading, spacing: 14) {
             Picker("Kind", selection: $kind) { Text("Run").tag("run"); Text("Walk").tag("walk"); Text("Ride").tag("ride") }.pickerStyle(.segmented)
-            Text(at == nil ? "This week" : pick.id.formatted(.dateTime.month().day()) + " to " + Day.add(pick.id, 6).formatted(.dateTime.month().day())).font(.headline)
+            Text(at == nil ? "This week" : span(pick.id)).font(.headline)
             HStack { Stat(name: "Distance", value: Units.distance(pick.sum.dist), big: true); Stat(name: "Time", value: Units.hours(pick.sum.sec), big: true); Stat(name: "Elev gain", value: Units.climb(pick.sum.climb), big: true) }
             Text("Past 12 weeks").font(.subheadline).foregroundStyle(.secondary)
             Chart(w) { x in
-                AreaMark(x: .value("Week", x.id), y: .value("Distance", x.sum.dist / Units.length)).foregroundStyle(LinearGradient(colors: [Color.contour.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom))
-                LineMark(x: .value("Week", x.id), y: .value("Distance", x.sum.dist / Units.length)).foregroundStyle(Color.contour).lineStyle(StrokeStyle(lineWidth: 2.5))
-                PointMark(x: .value("Week", x.id), y: .value("Distance", x.sum.dist / Units.length)).foregroundStyle(Color.contour).symbolSize(x.id == pick.id ? 110 : 34)
+                area(x)
+                line(x)
+                dot(x, x.id == pick.id)
             }
-            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let y = v.as(Double.self) { Text("\(Int(y)) \(Units.short)") } } } }
+            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { label(v) } } }
             .chartXAxis { AxisMarks(values: .stride(by: .month)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
             .chartXSelection(value: $at)
             .frame(height: 180)
         }
         .padding(.vertical, 6)
+    }
+
+    private func span(_ a: Date) -> String {
+        let f = Date.FormatStyle.dateTime.month().day()
+        return a.formatted(f) + " to " + Day.add(a, 6).formatted(f)
+    }
+    @ViewBuilder private func label(_ v: AxisValue) -> some View { if let y = v.as(Double.self) { Text("\(Int(y)) \(Units.short)") } }
+    private func far(_ x: Log.Week) -> Double { x.sum.dist / Units.length }
+    private func area(_ x: Log.Week) -> some ChartContent {
+        let fade = LinearGradient(colors: [Color.contour.opacity(0.5), Color.clear], startPoint: .top, endPoint: .bottom)
+        return AreaMark(x: .value("Week", x.id), y: .value("Distance", far(x))).foregroundStyle(fade)
+    }
+    private func line(_ x: Log.Week) -> some ChartContent {
+        LineMark(x: .value("Week", x.id), y: .value("Distance", far(x))).foregroundStyle(Color.contour).lineStyle(StrokeStyle(lineWidth: 2.5))
+    }
+    private func dot(_ x: Log.Week, _ on: Bool) -> some ChartContent {
+        PointMark(x: .value("Week", x.id), y: .value("Distance", far(x))).foregroundStyle(Color.contour).symbolSize(on ? 110 : 34)
     }
 }
 
