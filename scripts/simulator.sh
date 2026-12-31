@@ -28,7 +28,18 @@ fi
 ID="$(cat dist/phone)"
 xcrun simctl bootstatus "$ID"; say "the simulator is ready"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
+# When the app is busy for half a minute without a break, what it is doing is written down: that is how a freeze is found.
+( N=0; K=0; while [ $K -lt 4 ]; do sleep 10
+    P="$(ps -Ao pcpu=,pid=,comm= | awk '/Contour.app\/Contour$/ && $1 > 85 {print $2; exit}')"
+    if [ -n "$P" ]; then N=$((N+1)); else N=0; fi
+    if [ $N -ge 3 ]; then K=$((K+1)); N=0; sample "$P" 3 -file "$SHOTS/busy-$K.txt" > /dev/null 2>&1 || true; fi
+  done ) & WATCH=$!; trap 'kill $WATCH 2>/dev/null || true' EXIT
+try() {
 TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test-without-building -project Contour.xcodeproj -scheme Contour -configuration Debug \
   -destination "id=$ID" ${ONLY[@]+"${ONLY[@]}"} -derivedDataPath dist/sim > "$SHOTS/log.txt" 2>&1 && CODE=0 || CODE=$?
+}
+try
+# a simulator that was not ready yet has tested nothing
+if [ "$CODE" != 0 ] && grep -q "failed to initialize for UI testing" "$SHOTS/log.txt"; then say "once more, the simulator was not ready"; try; fi
 code "$SHOTS/log.txt"; say "tapped"
 exit $CODE

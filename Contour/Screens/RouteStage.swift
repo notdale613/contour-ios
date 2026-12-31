@@ -185,18 +185,28 @@ private struct RouteMap: UIViewRepresentable {
         /// Fits the route again when it does not fill the open part of the map as it should.
         private func settle() {
             guard let map, line.count > 1, !touched, !fitted.tilt, Date.now.timeIntervalSince(moving) > 0.8, fitted.size == map.bounds.size, map.bounds.height > 300 else { return }
-            let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
-            let wide = map.bounds.width - 120, tall = map.bounds.height - fitted.top - fitted.bottom - 32
-            guard wide > 40, tall > 40, map.visibleMapRect.width > 0 else { return }
-            let want = max(r.width / wide, r.height / tall), now = map.visibleMapRect.width / map.bounds.width
-            if want > 0, now / want > 1.15 || now / want < 0.85 { place(false) }
+            guard let goal, map.visibleMapRect.width > 0 else { return }
+            func off() -> Double { map.visibleMapRect.width / goal.width }
+            guard off() > 1.15 || off() < 0.85 else { return }
+            place(false)
+            guard off() > 1.15 || off() < 0.85 else { return }
+            // the camera itself always listens
+            let c = map.camera.copy() as! MKMapCamera; c.centerCoordinate = MKMapPoint(x: goal.midX, y: goal.midY).coordinate; c.centerCoordinateDistance /= off(); map.setCamera(c, animated: false)
         }
         private var moving = Date.distantPast
         private func place(_ animated: Bool) {
             guard let map else { return }
             if animated { moving = .now }
-            let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
-            map.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: fitted.top + 16, left: 60, bottom: fitted.bottom + 16, right: 60), animated: animated)
+            if let goal { map.setVisibleMapRect(goal, animated: animated) }
+        }
+        /// What the whole map has to show, also under the page, so the route fills the open part. Apple's own padding ends up far too wide when most of the map is covered.
+        private var goal: MKMapRect? {
+            guard let map else { return nil }
+            let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect, size = map.bounds.size
+            let wide = size.width - 120, tall = size.height - fitted.top - fitted.bottom - 32
+            guard wide > 40, tall > 40 else { return nil }
+            let one = max(r.width / wide, r.height / tall, 1)
+            return MKMapRect(x: r.midX - size.width / 2 * one, y: r.midY - (fitted.top + 16 + tall / 2) * one, width: size.width * one, height: size.height * one)
         }
         /// Fits the route into the part of the map that is not covered.
         func fit(_ top: CGFloat, _ bottom: CGFloat, _ tilt: Bool) {

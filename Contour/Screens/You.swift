@@ -21,7 +21,7 @@ struct YouView: View {
                             .frame(minHeight: 640 * U, alignment: .top).transition(.opacity)
                     } header: { parts }
                 }
-                .foregroundStyle(.white).pad(.bottom, 20).background { ScrollPlace.reader }
+                .foregroundStyle(.white).pad(.bottom, 20).background { if #unavailable(iOS 18.0) { ScrollPlace.reader } }
             }
             .coordinateSpace(name: "page")
             .onChange(of: part) {
@@ -298,9 +298,10 @@ struct StreakTile: View {
             HStack(alignment: .top) {
                 VStack(spacing: 0) { Tinted("g-flame", 64, .hot).size(66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 11)
                 Spacer()
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(10 * U), spacing: 8 * U), count: 7), spacing: 8 * U) {
-                    ForEach(0..<(lead + n), id: \.self) { i in Circle().fill(i < lead ? .clear : days.contains(Day.text(Day.add(first, i - lead))) ? .white : Color(hex: 0x242422)).size(10) }
-                }
+                // not a lazy grid: inside the lazy page it could measure itself for ever
+                VStack(spacing: 8 * U) { ForEach(0..<((lead + n + 6) / 7), id: \.self) { row in HStack(spacing: 8 * U) {
+                    ForEach(row * 7..<row * 7 + 7, id: \.self) { i in Circle().fill(i < lead || i >= lead + n ? .clear : days.contains(Day.text(Day.add(first, i - lead))) ? .white : Color(hex: 0x242422)).size(10) }
+                } } }
                 .frame(width: 118 * U).pad(.top, 15).pad(.trailing, 3)
             }
             Spacer(minLength: 0)

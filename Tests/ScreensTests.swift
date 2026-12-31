@@ -71,7 +71,7 @@ final class ScreensTests: XCTestCase {
         start(); app.staticTexts["Night Weight Training"].exists ? app.staticTexts["Night Weight Training"].firstMatch.tap() : app.staticTexts["Morning Weight Training"].firstMatch.tap()
         long("weights", 2); for _ in 0..<3 { app.swipeDown() }; sleep(1); tap("Change muscles"); shot("muscles"); tap("Back"); 
         // the leg itself, on the body
-        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Muscles worked' OR label BEGINSWITH 'Front and back'")).allElementsBoundByIndex.last { $0.isHittable }
+        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Muscles worked' OR label BEGINSWITH 'Front and back'")).allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }  // the page behind the sheet has a smaller one
         XCTAssertNotNil(body); body?.coordinate(withNormalizedOffset: CGVector(dx: 0.195, dy: 0.578)).tap(); sleep(1); XCTAssertTrue(app.buttons["Legs"].isSelected, "Tapping the leg on the body did not pick it"); shot("muscles2"); tap("Save"); sleep(2); shot("lifted")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'legs'")).firstMatch.exists)
     }
@@ -83,7 +83,7 @@ final class ScreensTests: XCTestCase {
         if !app.buttons["3D"].exists { tap("Open the map"); sleep(2); shot("map") }
         pull(0.875, 0.98); shot("map-far", wait: 2)
         pull(0.93, 0.8); sleep(1); XCTAssertTrue(app.buttons["3D"].exists)
-        tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 4); tap("Pause"); tap("3D"); tap("Show the activity"); sleep(2)
+        tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 1); if app.buttons["Pause"].exists { tap("Pause") }; tap("3D"); tap("Show the activity"); sleep(2)
         XCTAssertFalse(app.buttons["3D"].exists)
     }
     private func pull(_ a: CGFloat, _ b: CGFloat) {

@@ -11,11 +11,15 @@ struct GroupsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { reader in
             ScrollView {
+                Color.clear.frame(height: 0).id("top")
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     Section { switch tab { case 0: challenges; case 1: clubs; default: events } } header: { Tabs(names: ["Challenges", "Clubs", "Events"], pick: $tab) }
                 }
                 .foregroundStyle(.white).pad(.bottom, 20)
+            }
+            .onChange(of: tab) { reader.scrollTo("top", anchor: .top) }
             }
             .background(.black).bar("Groups").stops()
             .sheet(item: $form) { f in switch f { case .club(let c): ClubForm(was: c); case .event(let e): EventForm(was: e) } }
