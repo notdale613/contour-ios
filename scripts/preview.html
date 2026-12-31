@@ -1,41 +1,40 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Contour app preview</title>
-<meta name="claude:search" content="A phone mock-up of the Contour running log app that can be tapped through. It shows real simulator pictures of every screen with sample data. Tap the buttons in the picture, swipe up and down for long screens, or pick a screen from the list.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="A phone mock-up of the Contour running log app that can be tapped through. It shows real simulator pictures of every screen with sample data. Tap the buttons in the picture, scroll the long screens, or pick a screen from the list.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
-body{margin:0;background:#000;color:#fff;font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center}
-main{width:min(100%,430px)}
-#phone{position:relative;width:100%;aspect-ratio:375/812;background:#141414;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#phone img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-#phone button{position:absolute;background:none;border:0;padding:0;border-radius:12px;-webkit-tap-highlight-color:transparent}
-#phone button:active,.show button{background:#eb3a0440!important}#phone button:focus-visible{outline:2px solid #eb3a04}
-#say{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:#2a2a28;padding:12px 18px;border-radius:16px;width:80%;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}#say.on{opacity:1}
-nav{display:flex;gap:10px;padding:14px 16px 6px}select,nav button{font:inherit;color:#fff;background:#2a2a28;border:0;border-radius:22px;height:44px;padding:0 16px}select{flex:1}
-p{margin:0;padding:6px 18px 28px;color:#a9a9a4;font-size:14px}
-@media(min-width:760px){main{padding:24px 0}#phone{border-radius:48px;outline:8px solid #222}}
+html,body{height:100%;margin:0;background:#000;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+main{--u:calc(min(100vw,430px)/375);width:min(100vw,430px);height:100vh;height:100dvh;margin:auto;position:relative;display:flex;flex-direction:column;background:#141414;overflow:hidden}
+nav{flex:none;display:flex;gap:8px;padding:6px 12px;background:#141414;z-index:4}
+select,nav button{font:inherit;color:#fff;background:#2a2a28;border:0;border-radius:18px;height:36px;padding:0 14px}select{flex:1}
+#phone{flex:1;position:relative;overflow:hidden}
+#page{position:absolute;inset:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}#page::-webkit-scrollbar{display:none}
+#in{position:relative;width:100%}#in img,.bar img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-select:none;user-select:none}
+.bar{position:absolute;left:0;right:0;top:0;z-index:2}.bar[hidden]{display:none}
+#tabs{top:auto;bottom:calc(12*var(--u));left:calc(21*var(--u));right:auto;width:calc(333*var(--u));height:calc(62*var(--u));border-radius:calc(31*var(--u));overflow:hidden;z-index:3}
+.hit{position:absolute;background:none;border:0;padding:0;border-radius:12px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;z-index:3}
+.hit:active{background:#ffffff22}.hit:focus-visible{outline:2px solid #eb3a04}
+#say{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:#2a2a28;padding:12px 18px;border-radius:16px;width:80%;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5}#say.on{opacity:1}
 @media(prefers-reduced-motion:reduce){#say{transition:none}}
 </style></head><body><main>
-<div id="phone"><img id="pic" alt=""><div id="hits"></div><div id="say" role="status"></div></div>
 <nav><button id="back">Back</button><select id="list" aria-label="Screen"></select></nav>
-<p>Real pictures of the new app with sample data. Tap its buttons, and swipe up or down on long screens. Not every button leads somewhere here. Maps and Record are not shown.</p>
+<div id="phone"><div id="page"><div id="in"></div></div><div id="top" class="bar"></div><div id="pin" class="bar" hidden></div><div id="tabs" class="bar"></div><div id="fix"></div><div id="say" role="status"></div></div>
 </main>
 <script>{
-const D=/*DATA*/null,$=i=>document.getElementById(i),phone=$('phone'),past=[];let at='',timer
+const D=/*DATA*/null,$=i=>document.getElementById(i),past=[],places={};let at='',timer
+const u=n=>`calc(${n}*var(--u))`,pic=(src,alt='')=>{const i=new Image();i.src=src;i.alt=alt;return i}
 const say=t=>{$('say').textContent=t;$('say').classList.add('on');clearTimeout(timer);timer=setTimeout(()=>$('say').classList.remove('on'),1600)}
-const src=n=>D.s[n].p
-function show(n,keep){if(!D.s[n])return;if(at&&!keep)past.push(at);at=n;$('pic').src=src(n);$('pic').alt=D.s[n].t;$('list').value=n
- $('hits').replaceChildren(...D.s[n].h.map(([x,y,w,h,go,name])=>{const b=document.createElement('button');b.setAttribute('aria-label',name);b.style.cssText=`left:${x/3.75}%;top:${y/8.12}%;width:${w/3.75}%;height:${h/8.12}%`;b.dataset.go=go;return b}))
- try{history.replaceState(null,'','#'+n)}catch{}}
-const go=g=>g[0]==='?'?say('Not in this preview: '+g.slice(1)):show(g)
-const step=d=>{const c=D.long.find(c=>c.includes(at)),n=c&&c[c.indexOf(at)+d];if(n)show(n,true)
- else if(d<0&&at==='run'&&D.s.map)show('map');else if(d<0&&at==='map'&&D.s['map-far'])show('map-far');else if(d>0&&at==='map-far')show('map');else if(d>0&&at.startsWith('map'))show('run')}
-let y0=null;phone.addEventListener('pointerdown',e=>{y0=e.clientY});phone.addEventListener('pointerup',e=>{if(y0===null)return;const d=e.clientY-y0;y0=null
- if(Math.abs(d)>30)return step(d<0?1:-1)
- const b=document.elementsFromPoint(e.clientX,e.clientY).find(b=>b.dataset&&b.dataset.go);if(b)go(b.dataset.go);else{phone.classList.add('show');setTimeout(()=>phone.classList.remove('show'),350)}})
-phone.addEventListener('pointercancel',()=>y0=null)
-phone.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.go){e.preventDefault();go(e.target.dataset.go)}})
-let last=0;phone.addEventListener('wheel',e=>{e.preventDefault();if(Date.now()-last>450&&Math.abs(e.deltaY)>8){last=Date.now();step(Math.sign(e.deltaY))}},{passive:false})
+const hit=([x,y,w,h,to,name],low)=>{const b=document.createElement('button');b.className='hit';b.setAttribute('aria-label',name);b.style.cssText=`left:${u(x)};width:${u(w)};height:${u(h)};`+(low?`bottom:${u(804-y-h)}`:`top:${u(y-44)}`);b.onclick=()=>to[0]==='?'?say('Not in this preview: '+to.slice(1)):show(to);return b}
+function show(n,keep){const s=D.s[n];if(!s)return;if(at){places[at]=$('page').scrollTop;if(!keep)past.push(at)}at=n;$('list').value=n
+ // the picture starts under the clock
+ const box=document.createElement('div');box.style.cssText=`height:${u(s.y-44)};overflow:hidden`;const i=pic(s.p,s.t);i.style.cssText=`height:${u(s.y)};margin-top:${u(-44)}`;box.append(i)
+ $('in').replaceChildren(box,...s.h.map(h=>hit(h)))
+ for(const[id,src,h]of[['top',s.top,60],['pin',s.pin,s.ph],['tabs',s.tabs,62]]){$(id).replaceChildren(...src?[pic(src)]:[]);$(id).style.height=src?u(h):0}
+ $('fix').replaceChildren(...s.f.map(h=>hit(h,h[1]>700)))
+ $('page').scrollTop=keep?places[n]||0:0;bars();try{history.replaceState(null,'','#'+n)}catch{}}
+const bars=()=>{const s=D.s[at];$('pin').hidden=!(s.pin&&$('page').scrollTop>s.at*$('page').clientWidth/375)}
+$('page').addEventListener('scroll',bars,{passive:true})
 $('list').append(...Object.entries(D.s).map(([k,v])=>new Option(v.t,k)));$('list').onchange=e=>show(e.target.value)
 $('back').onclick=()=>past.length?show(past.pop(),true):show('home')
 show(D.s[location.hash.slice(1)]?location.hash.slice(1):'home')

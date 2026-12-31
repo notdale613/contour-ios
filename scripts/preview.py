@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Makes the preview page from the simulator pictures: python3 scripts/preview.py <folder with png and json> <new folder>
 
-The page shows the real pictures of the app. The buttons in them can be tapped, and swiping up and down goes through a long screen.
+The page shows the real pictures of the app. The buttons in them can be tapped. The pictures of a long screen are joined into one that scrolls,
+with the bar at the top and the tabs at the bottom staying in place.
 The pictures only hold the invented log (-demo)."""
 import base64, io, json, os, sys
+import numpy as np
 from PIL import Image
 
 src, out = sys.argv[1], sys.argv[2]
@@ -27,28 +29,81 @@ for c in long:
     for n in c[1:]: rules.setdefault(n, rules.get(c[0], {})); back.setdefault(n, back.get(c[0], ""))
 back.update({k: "home" for k in ("run", "run1", "run2", "run3", "run4", "map", "map-play", "map-far")})
 
-screens = {}
-for n in have:
-    im = Image.open(f"{src}/{n}.png").convert("RGB"); w = 750; im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(b := io.BytesIO(), "WEBP", quality=84, method=6)
-    spots = json.load(open(f"{src}/{n}.json")) if os.path.exists(f"{src}/{n}.json") else []
+S = 2  # picture points per screen point
+def uri(im, q=84):
+    im.save(b := io.BytesIO(), "WEBP", quality=q, method=6)
+    return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+def load(n):
+    im = Image.open(f"{src}/{n}.png").convert("RGB")
+    return im.resize((375 * S, 812 * S), Image.LANCZOS)
+def spots_of(n):
+    a = json.load(open(f"{src}/{n}.json")) if os.path.exists(f"{src}/{n}.json") else []
     # the hidden shared page behind the app is not on screen
-    cut = [i for i, s in enumerate(spots) if s["name"].startswith("Save a picture or copy")]
-    if cut: spots = spots[cut[-1] + 1:]
-    hits = []
-    for s in spots:
-        t = s["name"].strip()
-        if not (0 <= s["y"] < 790 and s["x"] < 370 and s["w"] > 4): continue
-        go = tabs.get(t) if s["y"] > 700 else None
-        if not go and s["x"] < 30 and s["y"] < 80 and back.get(n) and s["w"] < 60 and not t.startswith("Add"): go = back[n]
-        if not go: go = next((g for k, g in rules.get(n, {}).items() if t.startswith(k)), None)
-        if not go and n.startswith("set-") and s["y"] < 80: go = "settings3"
-        if not go and n.startswith("settings"): k = "set-" + t.split(",")[0].lower().replace(" ", "-"); go = k if k in have else None
-        if not go and "Weight Training" in t: go = "weights"
-        if not go and "Run" in t.split(",")[0] or not go and "Morning Run" in t: go = "run"
-        if not go and "8:20" in t: go = "run"
-        if not go and "12:01" in t: go = "weights"
-        if go and (go[0] == "?" or go in have): hits.append([round(s["x"]), round(s["y"]), round(s["w"]), round(s["h"]), go, t[:60]])
-    screens[n] = {"t": title.get(n, n.replace("set-", "Settings, ").replace("-", " ").replace("run", "Run, part ").capitalize()), "h": hits, "p": "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()}
-data = json.dumps({"s": screens, "long": [[n for n in c if n in have] for c in long]}, separators=(",", ":")).replace("<", "\\u003c")
+    cut = [i for i, s in enumerate(a) if s["name"].startswith("Save a picture or copy")]
+    return a[cut[-1] + 1:] if cut else a
+def target(n, s):
+    t = s["name"].strip(); go = tabs.get(t) if s["y"] > 700 else None
+    if not go and s["x"] < 30 and s["y"] < 80 and back.get(n) and s["w"] < 60 and not t.startswith("Add"): go = back[n]
+    if not go: go = next((g for k, g in rules.get(n, {}).items() if t.startswith(k)), None)
+    if not go and n.startswith("set-") and s["y"] < 80: go = "settings"
+    if not go and n.startswith("settings"): k = "set-" + t.split(",")[0].lower().replace(" ", "-"); go = k if k in have else None
+    if not go and ("Weight Training" in t or "12:01" in t): go = "weights"
+    if not go and ("Morning Run" in t or "8:20" in t): go = "run"
+    return go if go and (go[0] == "?" or go in have) else None
+def moved(a, b, top, end, sa, sb):
+    """How far the page went up between two pictures, or None."""
+    far = []
+    for s in sa:
+        same = lambda l: [x for x in l if x["name"] == s["name"]]
+        if s["y"] > top and len(same(sa)) == 1 and len(same(sb)) == 1 and s["name"] not in tabs: far.append(round(s["y"] - same(sb)[0]["y"]))
+    far = [d for d in far if d]
+    if far and max(set(far), key=far.count) < end - top + 2: return max(set(far), key=far.count)
+    x, y = (np.asarray(i.convert("L").resize((94, 812)), dtype=np.int16)[top:end] for i in (a, b)); n = len(x)
+    best = min((float(np.abs(x[d:] - y[:n - d]).mean() if d else np.abs(x - y).mean()), d) for d in range(0, n - 60))
+    return best[1] if best[0] < 4 else None
+
+HEAD, TABS = 104, 728
+screens = {}; inside = {n: c[0] for c in long for n in c if c[0] in have}
+for n in have:
+    if inside.get(n, n) != n: continue
+    chain = [n] + [m for c in long if c[0] == n for m in c[1:] if m in have]
+    pics = [load(m) for m in chain]; spots = [spots_of(m) for m in chain]
+    tabbed = any(s["name"] == "Groups" and s["y"] > 700 for s in spots[0]); sheet = n in ("menu", "muscles", "muscles2"); full = n.startswith("map")
+    end = TABS if tabbed else 800
+    pin = next((round(s["y"]) for s in spots[0] if n == "you" and s["name"] == "Progress"), None)
+    tall = {"you": 104 + 64, "run": 138}.get(n, HEAD + 6)
+    at, parts = 0, [(0, pics[0], 0, spots[0])]
+    for a, b, sa, sp in zip(pics, pics[1:], spots, spots[1:]):
+        # the page of the first picture may hold things that do not move, so only the part under the bar is compared
+        d = moved(a, b, tall, end, sa, sp)
+        if d is None: print("cannot join", n); break
+        if d: at += d; parts.append((at, b, tall, sp))
+    high = at + end; page = Image.new("RGB", (375 * S, (high + (84 if tabbed else 12 if not (sheet or full) else 0)) * S), parts[-1][1].getpixel((8, (end - 4) * S)))
+    for y, im, top, _ in parts: page.paste(im.crop((0, top * S, 375 * S, end * S)), (0, (y + top) * S))
+    hits, fixed = [], []
+    for y, im, top, sp in parts:
+        for s in sp:
+            t = s["name"].strip(); go = target(n, s)
+            if not go or s["w"] < 5 or s["x"] > 370 or s["y"] > 806: continue
+            box = [round(s["x"]), round(s["y"]), round(s["w"]), round(s["h"]), go, t[:60]]
+            if tabbed and s["y"] > TABS and t in tabs: 
+                if y == 0: fixed.append(box)
+            elif s["y"] < HEAD - 6 and not sheet and not full and s["h"] < 60:
+                if y == 0: fixed.append(box)
+            elif top <= s["y"] + s["h"] / 2 < end:
+                box[1] += y
+                if not any(h[4:] == box[4:] and abs(h[1] - box[1]) < 12 for h in hits): hits.append(box)
+    o = {"t": title.get(n, n.replace("set-", "Settings, ").replace("-", " ").capitalize()), "p": uri(page), "h": hits, "f": fixed, "y": page.height // S}
+    # buttons over a picture have no bar behind them until the page moves
+    if not sheet and not full and n not in ("weights", "weights2", "run"): o["top"] = uri(pics[0].crop((0, 44 * S, 375 * S, HEAD * S)))
+    if n == "run" and "weights" in have:
+        bar = load("weights").crop((0, 44 * S, 375 * S, HEAD * S)); o["pin"] = uri(bar); o["at"] = 240; o["ph"] = 60
+    if len(parts) > 1 and n == "you": o["pin"] = uri(parts[1][1].crop((0, 44 * S, 375 * S, (tall - 4) * S))); o["at"] = (pin or 300) - HEAD; o["ph"] = tall - 48
+    if tabbed: o["tabs"] = uri(pics[0].crop((21 * S, 730 * S, 354 * S, 792 * S)))
+    screens[n] = o
+also = {m: c[0] for c in long for m in c[1:]}
+for o in screens.values():
+    for h in o["h"] + o["f"]: h[4] = also.get(h[4], h[4])
+data = json.dumps({"s": screens}, separators=(",", ":")).replace("<", "\\u003c")
 open(out + "/index.html", "w").write(open(os.path.join(os.path.dirname(__file__), "preview.html")).read().replace("/*DATA*/null", data))
-print(len(have), "screens")
+print(len(screens), "screens from", len(have), "pictures")
