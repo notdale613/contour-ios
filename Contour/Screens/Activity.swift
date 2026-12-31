@@ -233,7 +233,7 @@ struct MuscleSheet: View {
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { let list = Figure.all.filter(on.contains); Task { if await log.edit(run.id, ["mus": list.isEmpty ? NSNull() : list as Any]) { dismiss() } else { failed = true } } } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { let list = Figure.all.filter(on.contains); Task { if await log.edit(run.id, ["mus": list.isEmpty ? NSNull() as Any : list as Any]) { dismiss() } else { failed = true } } } }
             }
         }
     }

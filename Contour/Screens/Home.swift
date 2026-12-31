@@ -201,18 +201,19 @@ struct Who: View {
 /// Like, note and share.
 struct Social: View {
     let run: Run
+    private var summary: String { ([run.name, Day.when(run.day, run.time)] + mainStats(run).map { "\($0.0): \($0.1)" }).joined(separator: "\n") }
     @EnvironmentObject private var log: Log
     @State private var talking = false
     var body: some View {
         HStack(spacing: 0) {
-            Button { Task { _ = await log.edit(run.id, ["fav": run.fav ? NSNull() : 1]) } } label: { Icon(run.fav ? "g-like-on" : "g-like-off", 25).offset(y: -1.5 * U).wide(.center).frame(height: 44 * U).tappable() }
+            Button { Task { _ = await log.edit(run.id, ["fav": run.fav ? NSNull() as Any : 1 as Any]) } } label: { Icon(run.fav ? "g-like-on" : "g-like-off", 25).offset(y: -1.5 * U).wide(.center).frame(height: 44 * U).tappable() }
                 .sensoryFeedback(.selection, trigger: run.fav).accessibilityLabel(run.fav ? "Unlike" : "Like")
             Button { talking = true } label: {
                 Icon("g-note", 25).overlay(alignment: .topTrailing) { if let n = log.talk[run.id]?.count, n > 0 { Text("\(n)").font(.u(9, .bold)).padding(3 * U).background(Color.hot, in: Circle()).offset(x: 7 * U, y: -5 * U) } }
                     .wide(.center).frame(height: 44 * U).tappable()
             }
             .accessibilityLabel("Comments")
-            ShareLink(item: ([run.name, Day.when(run.day, run.time)] + mainStats(run).map { $0.0 + ": " + $0.1 }).joined(separator: "\n")) { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
+            ShareLink(item: summary) { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
         }
         .buttonStyle(Quiet()).foregroundStyle(.white)
         .sheet(isPresented: $talking) { NavigationStack { TalkView(id: run.id, title: "Comments", sheet: true) }.presentationDetents([.medium, .large]) }

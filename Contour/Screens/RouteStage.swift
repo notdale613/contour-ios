@@ -40,7 +40,6 @@ struct RouteStage<Page: View>: View {
         }
         .ignoresSafeArea().sensoryFeedback(.impact(weight: .light), trigger: open)
     }
-    private struct Pulled: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() } }
     private func set(_ on: Bool) { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { open = on; pull = 0; if !on { tilt = false } } }
 
     /// What can be touched while the map is uncovered.
@@ -67,6 +66,8 @@ struct RouteStage<Page: View>: View {
     private func round(_ icon: String, _ size: CGFloat, _ inner: CGFloat) -> some View { Icon(icon, inner).size(size).background(Color.page, in: Circle()) }
 }
 
+private struct Pulled: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() } }
+
 /// Apple's map with the route on it. It stays still behind the page, so scrolling the page never redraws it.
 private struct RouteMap: UIViewRepresentable {
     let path: String, look: String, tilt: Bool
@@ -84,9 +85,14 @@ private struct RouteMap: UIViewRepresentable {
         let p = context.coordinator
         p.told = { on, x in playing = on; part = x }
         p.show(path)
-        if p.look != look { p.look = look; m.preferredConfiguration = look == "satellite" ? MKHybridMapConfiguration(elevationStyle: .realistic) : { let c = MKStandardMapConfiguration(elevationStyle: .realistic); c.pointOfInterestFilter = .excludingAll; return c }() }
+        if p.look != look {
+            p.look = look
+            if look == "satellite" { m.preferredConfiguration = MKHybridMapConfiguration(elevationStyle: .realistic) } else {
+                let c = MKStandardMapConfiguration(elevationStyle: .realistic); c.pointOfInterestFilter = .excludingAll; m.preferredConfiguration = c
+            }
+        }
         p.fit(top, bottom, tilt)
-        if playing != p.running { playing ? p.play() : p.pause() }
+        if playing, !p.running { p.play() } else if !playing, p.running { p.pause() }
     }
     static func dismantleUIView(_ m: MKMapView, coordinator: Pilot) { coordinator.pause(); m.delegate = nil }
 

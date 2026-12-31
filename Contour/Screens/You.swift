@@ -366,7 +366,7 @@ private struct ActivitiesPart: View {
     @State private var kind = ""
     @State private var shown = 15
     var body: some View {
-        let list = log.runs.filter { r in (kind.isEmpty || r.kind == kind) && (text.isEmpty || (r.name + " " + r.notes + " " + r.when + " " + r.kind).localizedCaseInsensitiveContains(text)) }
+        let list = log.runs.filter { r in (kind.isEmpty || r.kind == kind) && (text.isEmpty || r.words.localizedCaseInsensitiveContains(text)) }
         LazyVStack(spacing: 0) {
             HStack(spacing: 8 * U) {
                 Icon("g-search", 18).opacity(0.6)

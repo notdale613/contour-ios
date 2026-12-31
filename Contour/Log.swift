@@ -38,6 +38,8 @@ struct Run: Identifiable, Hashable, Sendable {
     var word: String {
         ["run": "Run", "walk": "Walk", "hike": "Hike", "ride": "Ride", "swim": "Swim", "soccer": "Soccer", "strength": "Weight Training"][kind] ?? "Workout"
     }
+    /// What searching looks through.
+    var words: String { [name, notes, when, kind, word].joined(separator: " ") }
     var symbol: String {
         ["run": "figure.run", "walk": "figure.walk", "hike": "figure.hiking", "ride": "figure.outdoor.cycle", "swim": "figure.pool.swim", "soccer": "figure.soccer", "strength": "figure.strengthtraining.traditional"][kind] ?? "figure.mixed.cardio"
     }
@@ -218,13 +220,20 @@ final class Log: ObservableObject {
     func saved(_ r: Run) -> Bool { r.line.isEmpty ? r.keep : routes.values.contains(r.line) }
     /// Saves the route of an activity under Maps, or takes it out again. One without a route only gets a mark.
     func bookmark(_ r: Run, _ track: Track?) async -> Bool {
-        if r.line.isEmpty { return await edit(r.id, ["keep": r.keep ? NSNull() : 1]) }
+        if r.line.isEmpty { return await edit(r.id, ["keep": r.keep ? NSNull() as Any : 1 as Any]) }
         let old = routes.filter { $0.value == r.line }.map(\.key)
         if !old.isEmpty { for k in old { if !(await WebHost.shared.remove("routes/" + k)) { return false } }; return true }
         var path = r.line
         if let a = track?.la, let b = track?.lo, a.count == b.count, a.count > 1 {
             let step = Swift.max(1, a.count / 600), e = track?.e
-            path = stride(from: 0, to: a.count, by: step).compactMap { i in a[i].flatMap { x in b[i].map { y in String(format: "%.5f,%.5f", x, y) + (e?.count == a.count ? e?[i].map { ",\(Int($0.rounded()))" } ?? "" : "") } } }.joined(separator: " ")
+            var points: [String] = []
+            for i in stride(from: 0, to: a.count, by: step) {
+                guard let x = a[i], let y = b[i] else { continue }
+                var p = String(format: "%.5f,%.5f", x, y)
+                if let e, e.count == a.count, let h = e[i] { p += ",\(Int(h.rounded()))" }
+                points.append(p)
+            }
+            path = points.joined(separator: " ")
         }
         return await save("routes/rt\(Int(Date.now.timeIntervalSince1970 * 1000))", ["name": String(r.name.prefix(60)), "kind": r.kind, "day": r.day, "dist": Int(r.dist.rounded()), "elev": Int((r.elev ?? 0).rounded()), "line": r.line, "path": path])
     }

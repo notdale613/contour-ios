@@ -199,7 +199,7 @@ struct GoalsView: View {
         .modifier(SaveBar(title: "Weekly Goals") {
             let n = runs.isEmpty ? 0 : number(runs) ?? -1, d = dist.isEmpty ? 0 : number(dist) ?? -1
             guard (0...50).contains(n), n.rounded() == n, (0...500).contains(d) else { return "Check the numbers." }
-            return await log.configure(["weekN": n > 0 ? Int(n) : NSNull() as Any, "week": d > 0 ? d * Units.length : NSNull() as Any]) ? nil : notSaved
+            return await log.configure(["weekN": n > 0 ? Int(n) as Any : NSNull() as Any, "week": d > 0 ? (d * Units.length) as Any : NSNull() as Any]) ? nil : notSaved
         })
     }
 }
@@ -250,7 +250,7 @@ struct BodyView: View {
             guard let a = number(top), let b = number(rest), (120...230).contains(a), (25...110).contains(b), b < a - 30 else { return "Check the heart rates." }
             let k = weight.isEmpty ? 0 : (number(weight) ?? -1) / (log.settings.metric ? 1 : 2.20462)
             guard k == 0 || (25...300).contains(k) else { return "Check the weight." }
-            return await log.configure(["max": Int(a), "rest": Int(b), "kg": k > 0 ? (k * 10).rounded() / 10 : NSNull() as Any]) ? nil : notSaved
+            return await log.configure(["max": Int(a), "rest": Int(b), "kg": k > 0 ? (k * 10).rounded() / 10 as Any : NSNull() as Any]) ? nil : notSaved
         })
     }
 }
