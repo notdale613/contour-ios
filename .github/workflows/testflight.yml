@@ -1,14 +1,22 @@
 name: TestFlight
 # Started by hand. Signs Contour with the Apple account whose key is in this repository's secrets, and uploads it.
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch:
+    inputs:
+      mac: { description: Which GitHub Mac to use, type: choice, options: [macos-26, macos-15-intel], default: macos-26 }
 permissions: { contents: read }
 concurrency: testflight
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest Xcode 26
+        run: |
+          X="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          [ -z "$X" ] || sudo xcode-select -s "$X"
+          xcodebuild -version
       - name: Build, sign and upload
         env:
           BUNDLE_ID: ${{ vars.BUNDLE_ID }}

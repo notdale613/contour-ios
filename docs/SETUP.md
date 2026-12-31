@@ -97,18 +97,19 @@ They get an email, install Apple's **TestFlight** app, install Contour, open it 
 
 | You see | Do this |
 |---|---|
-| A Swift compile error | Fix it in the fork and open a pull request. See "Not yet proven" below |
+| A Swift compile error | Fix it in the fork and open a pull request. It compiled on December 31, 2026, so look first at what changed since |
 | `Cloud signing permission error` | The key is not an Admin key. Make a new one |
 | A message about an agreement | The Account Holder has to accept it on developer.apple.com or in App Store Connect, Business |
 | `no Apple Health permission` | Run `node scripts/asc.mjs appid`, then build again |
 | The name is taken | Pick another name for the app page. Nothing in the code changes |
 | The build does not appear | Wait 15 minutes, then read the email Apple sends to the account owner |
+| "The job was not acquired by Runner" | GitHub has no free Macs of that kind. Use `gh workflow run testflight.yml --repo $R -f mac=macos-15-intel` |
 | The upload asks for a newer SDK | Change `macos-26` in the workflow to the newest macOS image |
 | The export fails for another reason | On a Mac signed in to the team: `xcodegen generate`, open the project, set the team and App ID, then Product, Archive, Distribute App, TestFlight Internal Only |
 
 ## Not yet proven
 
 - `web/` and `web/native.js` are tested with invented workouts (`node test/native.js`).
-- The Swift code was written without a Mac. The **Check** workflow is what compiles and starts it.
+- The app compiles, and starts in an iPhone simulator without closing (**Check** workflow, December 31, 2026). Nobody has used it by hand yet.
 - `scripts/asc.mjs` and the upload have never run against a real Apple account.
 - Reading real workouts has not been tried on an iPhone.
