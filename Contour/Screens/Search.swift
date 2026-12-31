@@ -7,6 +7,9 @@ struct SearchView: View {
     @State private var sort = 0
     @State private var text = ""
     @State private var all = false
+    @State private var looked = false
+    @State private var club: Club?
+    @ObservedObject private var host = WebHost.shared
 
     var body: some View {
         ScrollView {
@@ -23,7 +26,7 @@ struct SearchView: View {
             }
             .foregroundStyle(.white)
         }
-        .background(Color.page).bar("Search").scrollDismissesKeyboard(.immediately)
+        .background(Color.page).bar("Search").sheet(item: $club) { ClubForm(was: $0) }.scrollDismissesKeyboard(.immediately)
     }
 
     private var sorts: some View {
@@ -64,7 +67,8 @@ struct SearchView: View {
         }
         VStack(spacing: 14 * U) {
             Text("Bring in anything that is missing").font(.u(14.6))
-            Button { WebHost.shared.lookNow() } label: { HStack(spacing: 8 * U) { Icon("g-share", 17); Text("Check Apple Health") } }.buttonStyle(Pill(look: .fill, height: 34))
+            Button { host.lookNow(); looked = true } label: { HStack(spacing: 8 * U) { Icon("g-share", 17); Text("Check Apple Health") } }.buttonStyle(Pill(look: .fill, height: 34))
+            if looked, !host.healthStatus.isEmpty { Text(host.healthStatus).font(.u(12.4)).foregroundStyle(Color.soft).multilineTextAlignment(.center) }
         }
         .pad(.horizontal, 16).pad(.top, 4).pad(.bottom, 14)
     }
@@ -72,7 +76,7 @@ struct SearchView: View {
     @ViewBuilder private var clubs: some View {
         let list = log.settings.clubs.filter { text.isEmpty || ($0.name + $0.place).localizedCaseInsensitiveContains(text) }
         if list.isEmpty { Empty(art: "e-shoe", title: text.isEmpty ? "No clubs yet" : "Nothing found", text: "Running clubs you add under Groups show up here.") }
-        ForEach(list) { ClubRow(club: $0) }
+        ForEach(list) { c in Button { club = c } label: { ClubRow(club: c).tappable() }.buttonStyle(Quiet()).accessibilityHint("Shows the club") }
     }
 }
 

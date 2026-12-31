@@ -14,7 +14,7 @@ If something does not compile, tell the owner the error instead of changing the 
 - Apple's own components, with Liquid Glass on iOS 26. Dark, orange, miles.
 - Maps and Record stay as they are.
 - No paywall and nothing for sale. No other company's name or logo. No invented friends, likes or numbers: everything comes from the owner's own activities.
-- The gallery holds only photos the owner added.
+- The gallery holds only photos the owner added to an activity, so not those of a post. "Appearance: Dark" is a line of the mockup; there is only the dark look.
 - Only the iPhone app. `web/` is its engine and stays.
 - The activity page scrolls smoothly and stays where it is while workouts come in. Its map can be pulled open, pulled open further, moved and zoomed.
 - The muscles on the body in a weight workout can be tapped and saved.
@@ -23,7 +23,7 @@ If something does not compile, tell the owner the error instead of changing the 
 
 ## Where it stands (December 31, 2026)
 
-- Bugs: 6 out of 10 in the first round. The fixes are on `look-next` and not rated again. Looks and functions are not rated yet.
+- Bugs: 6, then 7 out of 10. Functions: 7 out of 10. What both found is fixed on `look-next` and not rated again. Looks is not rated yet.
 - The first simulator run compiled, but some of its tests failed. The causes seen in the pictures are fixed; a complete run that passes has not been seen yet.
 - Never tried on a real iPhone: version 2.0, background delivery from Apple Health, and the mailbox on Cloudflare.
 

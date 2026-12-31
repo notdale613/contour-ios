@@ -50,7 +50,7 @@ final class ScreensTests: XCTestCase {
     }
 
     func testGroups() {
-        start(); tap("Groups"); long("events", 1); tap("Clubs"); long("clubs", 1); tap("Challenges"); long("challenges", 1)
+        start(); tap("Groups"); long("events", 1); for _ in 0..<2 { app.swipeDown() }; app.buttons["View all"].firstMatch.tap(); shot("set-events", wait: 2); back(); tap("Clubs"); long("clubs", 1); tap("Challenges"); long("challenges", 1)
     }
 
     func testYou() {
@@ -69,7 +69,10 @@ final class ScreensTests: XCTestCase {
 
     func testMuscles() {
         start(); app.staticTexts["Night Weight Training"].exists ? app.staticTexts["Night Weight Training"].firstMatch.tap() : app.staticTexts["Morning Weight Training"].firstMatch.tap()
-        long("weights", 2); for _ in 0..<3 { app.swipeDown() }; sleep(1); tap("Change muscles"); shot("muscles"); tap("Back"); tap("Legs"); shot("muscles2"); tap("Save"); sleep(2); shot("lifted")
+        long("weights", 2); for _ in 0..<3 { app.swipeDown() }; sleep(1); tap("Change muscles"); shot("muscles"); tap("Back"); 
+        // the leg itself, on the body
+        let body = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Muscles worked' OR label BEGINSWITH 'Front and back'")).allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(body); body?.coordinate(withNormalizedOffset: CGVector(dx: 0.195, dy: 0.578)).tap(); sleep(1); XCTAssertTrue(app.buttons["Legs"].isSelected, "Tapping the leg on the body did not pick it"); shot("muscles2"); tap("Save"); sleep(2); shot("lifted")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'legs'")).firstMatch.exists)
     }
 

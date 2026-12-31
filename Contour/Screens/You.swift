@@ -142,7 +142,7 @@ private struct ProgressPart: View {
                 HStack(spacing: 12 * U) {
                     Icon(i == 0 ? "g-medal-gold" : "g-medal-silver", 40)
                     VStack(alignment: .leading, spacing: 2 * U) { Text(i == 0 ? "\(n ?? "") PR" : "2nd-fastest \(n ?? "")").font(.u(14.6)); Text(Day.nice(e.run.day)).font(.u(10.8)).foregroundStyle(Color.soft) }
-                    Spacer(); Text(Units.clock(e.sec)).font(.u(14.6)).monospacedDigit()
+                    Spacer(); Text((e.exact ? "" : "about ") + Units.clock(e.sec)).font(.u(14.6)).monospacedDigit()
                 }
                 .pad(.trailing, 24).pad(.top, i == 0 ? 17 : 23)
             }
@@ -399,8 +399,8 @@ struct ActivitiesPart: View {
                 Menu { Picker("Kind", selection: $look.kind) { Text("Everything").tag(""); ForEach(AddView.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { Image(systemName: kind.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill").foregroundStyle(kind.isEmpty ? .white : Color.hot).size(38) }.accessibilityLabel("Filter")
             }
             .pad(.leading, 15).pad(.trailing, 4).frame(height: 44 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 13 * U)).pad(.horizontal, 8).pad(.vertical, 8).background(Color.page).pad(.bottom, 3)
-            if list.isEmpty { Empty(art: "e-find", title: log.runs.isEmpty ? "No activities yet" : "Nothing found", text: log.runs.isEmpty ? "Workouts from Apple Health appear here by themselves." : "Try another word or filter.") }
-            ForEach(list.prefix(shown)) { r in FeedCard(run: r).onAppear { if r.id == list.prefix(shown).last?.id, shown < list.count { look.shown += 15 } } }
+            if log.loaded, list.isEmpty { Empty(art: "e-find", title: log.runs.isEmpty ? "No activities yet" : "Nothing found", text: log.runs.isEmpty ? "Workouts from Apple Health appear here by themselves." : "Try another word or filter.") }
+            ForEach(list.prefix(shown)) { r in FeedCard(run: r, stamp: log.stamp).onAppear { if r.id == list.prefix(shown).last?.id, shown < list.count { look.shown += 15 } } }
         }
     }
 }

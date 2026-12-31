@@ -1579,9 +1579,10 @@ $('d-save').onclick = async () => {
   const at = q => +new Date(q.day + 'T' + (q.time || '12:00')); if (r.ts && r.time && o.time && at(o) !== at(r)) o.mv = (r.mv || 0) + (at(o) - at(r)) / 1000;
   if (await saveRun(o)) { closeEd(); say('Saved'); vRun(o.id); }
 };
+const drop = async id => { if (db) { for (const p of (runs.find(r => r.id === id) || {}).ph || []) await db.doc('photos/' + p).delete(); await db.doc('runs/' + id).delete(); await db.doc('tracks/' + id).delete(); if ((runs.find(r => r.id === id) || {}).cut) await db.doc('tracks/' + id + '-full').delete(); } if (id[0] === 'a') { const x = whole(runs.find(r => r.id === id) || {}); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day } : 1 }; await put('config/gone', { ids: gone }); } for (const g of segs) if (g.efforts && g.efforts[id]) { const e = { ...g.efforts }; delete e[id]; g.efforts = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } runs = runs.filter(r => r.id !== id); };
 $('d-del').onclick = async () => {
   const b = $('d-del'); if (b.textContent !== 'Tap again to delete') { b.textContent = 'Tap again to delete'; return; }
-  const id = cur; try { if (db) { for (const p of (runs.find(r => r.id === id) || {}).ph || []) await db.doc('photos/' + p).delete(); await db.doc('runs/' + id).delete(); await db.doc('tracks/' + id).delete(); if ((runs.find(r => r.id === id) || {}).cut) await db.doc('tracks/' + id + '-full').delete(); } if (id[0] === 'a') { const x = whole(runs.find(r => r.id === id) || {}); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day } : 1 }; await put('config/gone', { ids: gone }); } for (const g of segs) if (g.efforts && g.efforts[id]) { const e = { ...g.efforts }; delete e[id]; g.efforts = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } runs = runs.filter(r => r.id !== id); location.hash = from; } catch (e) { say('Could not delete that run. Try again in a moment.'); }
+  try { await drop(cur); location.hash = from; } catch (e) { say('Could not delete that run. Try again in a moment.'); }
 };
 
 // time over a distance: measured, or worked out from a whole run's average pace
@@ -2223,7 +2224,7 @@ async function store(a, inbox) {
   // a file can cover several pieces the phone had split up
   const drop = runs.filter(x => x.id !== r.id && (x === old || !inbox && x.src === 'inbox' && rough(x)));
   { const ph = [...new Set([...(r.ph || []), ...drop.flatMap(x => x.ph || [])])]; if (ph.length) r.ph = ph.slice(0, 6); if (db) for (const p of ph.slice(6)) await db.doc('photos/' + p).delete(); }
-  if (db) { await put('runs/' + r.id, strip(r)); for (const x of drop) { await db.doc('runs/' + x.id).delete(); if (x.tr) await db.doc('tracks/' + x.id).delete(); } }
+  if (db) { await put('runs/' + r.id, strip(r)); for (const x of drop) { if (x.id !== r.id && window.contourHost) await contourHost.talk(x.id, r.id).catch(() => {}); await db.doc('runs/' + x.id).delete(); if (x.tr) await db.doc('tracks/' + x.id).delete(); } }
   runs = runs.filter(x => x.id !== r.id && !drop.includes(x)).concat(r); order();
   if (a.track) for (const g of segs) if (!g.kind || g.kind === n.kind) { const e = C.segTimes(a.track, g), stale = drop.some(x => g.efforts && g.efforts[x.id]); if (e.length || stale) { g.efforts = { ...g.efforts }; for (const x of drop) delete g.efforts[x.id]; if (e.length) g.efforts[a.id] = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } }
   return [old ? 'up' : 'new', a.id];
@@ -2298,6 +2299,7 @@ $('gm-off').onclick = async () => { if (gmOn) return gmSay('Still reading. Try a
 const hkFree = async () => { while (busy || reading || !loaded || !goneOk || !segsOk) await wait(100); };
 if (window.contourHost) contourHost.ready({
   say: t => say(t), added: q => added(q), redraw: () => redraw(), run: id => runs.find(r => r.id === id),
+  open: () => cur, drop: async id => { await drop(id); redraw(); },
   add: async a => { await hkFree(); busy = true; try { return await store(a); } finally { settle(); } },
   days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } if (new1) { Object.assign(health, o); await put('health/y' + y, { days: o }); } } }
 });
@@ -2421,7 +2423,7 @@ $('x-go').onclick = async () => {
 };
 $('x-gone').onclick = async () => { try { await put('config/gone', { ids: {} }); gone = {}; $('x-gone').hidden = true; $('x-m').textContent = 'Done. Import again to bring them back.'; } catch (e) { $('x-m').textContent = 'Could not save. Try again.'; } };
 $('m-day').value = today(); fillCfg(); vAdd();
-let cfgSaved = false;
+let cfgSaved = false; const cfg0 = { ...cfg };
 const redraw = () => { if (!busy && document.activeElement?.id !== 'd-name' && document.activeElement?.id !== 'd-notes') show(); };
 // left open overnight: "Today", the week totals and the countdown move on when the app comes back
 let dayWas = today(); const newDay = () => { if (document.hidden || today() === dayWas) return; if ($('m-day').value === dayWas) $('m-day').value = today(); dayWas = today(); if (!busy) show(); };
@@ -2431,7 +2433,7 @@ document.addEventListener('visibilitychange', newDay); window.addEventListener('
   if (!db) { loaded = true; say('Your saved log is not available here. ' + (window.contourHost ? 'Close Contour and open it again.' : 'Open the page while signed in to Claude.'), 1); show(); return; }
   const slow = setTimeout(() => say('Your log is taking a while to load. Check your connection.', 1), 10000);
   const err = () => { clearTimeout(slow); say('Lost the connection to your log. Close and reopen the page.', 1); };
-  db.doc('config/main').onSnapshot(s => { if (s.exists) { cfgSaved = true; cfg = { ...cfg, ...s.data() }; if (!$('v-set').contains(document.activeElement)) fillCfg(); redraw(); } }, err);
+  db.doc('config/main').onSnapshot(s => { if (s.exists) { cfgSaved = true; cfg = { ...cfg0, ...s.data() }; if (!$('v-set').contains(document.activeElement)) fillCfg(); redraw(); } }, err);
   db.doc('config/gone').onSnapshot(s => { gone = s.exists ? { ...s.data().ids } : {}; if (!s.metadata?.fromCache) { goneOk = true; setTimeout(inbox); } $('x-gone').hidden = !Object.keys(gone).length; }, err);
   db.collection('health').onSnapshot(s => { if (busy) return; health = {}; for (const d of s.docs) Object.assign(health, d.data().days); redraw(); }, err);
   db.collection('segs').onSnapshot(s => { if (!s.metadata.fromCache) { segsOk = true; setTimeout(inbox); } if (busy) return; segs = s.docs.map(d => ({ ...d.data(), id: d.id })); redraw(); }, err);

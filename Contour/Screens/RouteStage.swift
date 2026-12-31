@@ -6,7 +6,7 @@ import SwiftUI
 /// Pulling the page down uncovers the map, pulling it down once more leaves only its edge, and pulling it up brings it back.
 /// The uncovered map moves and zooms freely, out to the whole world.
 struct RouteStage<Page: View>: View {
-    let run: Run
+    let run: Run, track: Track?
     @Binding var open: Bool
     @ViewBuilder let page: Page
     @AppStorage("picture") private var look = "standard"
@@ -25,9 +25,9 @@ struct RouteStage<Page: View>: View {
 
     var body: some View {
         GeometryReader { g in
-            let tall = g.size.height, low = tall - (deep ? 40 : 113) * U, shift = open ? low - up + pull : 0
+            let tall = g.size.height, low = tall - (deep ? 72 : 113) * U, shift = open ? low - up + pull : 0
             ZStack(alignment: .topLeading) {
-                RouteMap(path: run.line, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
+                RouteMap(path: run.line, fine: track, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
                 if covered { Color.page }
                 ScrollViewReader { reader in
                 ScrollView {
@@ -55,7 +55,7 @@ struct RouteStage<Page: View>: View {
                 if open { over(tall, low).transition(.opacity) }
             }
         }
-        .ignoresSafeArea().sensoryFeedback(.impact(weight: .light), trigger: open)
+        .ignoresSafeArea().defersSystemGestures(on: open ? .bottom : []).sensoryFeedback(.impact(weight: .light), trigger: open)
     }
     private func set(_ on: Bool) { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { open = on; pull = 0; deep = false; if !on { tilt = false } } }
 
@@ -77,7 +77,7 @@ struct RouteStage<Page: View>: View {
             .offset(x: 319 * U, y: 111 * U)
             Button { playing.toggle() } label: { round(playing ? "g-pause" : "g-play", 60, 26) }.accessibilityLabel(playing ? "Pause" : "Play the route").offset(x: 299 * U, y: low - 76 * U)
             if let part {
-                Text(Units.distance(run.dist * part) + "  ·  " + Units.clock(run.sec * part)).font(.u(13.4, .semibold)).monospacedDigit().foregroundStyle(.white).pad(.horizontal, 14).frame(height: 36 * U).background(Color.page, in: Capsule()).offset(x: 16 * U, y: low - 64 * U)
+                Text(Units.distance(run.dist * part)).font(.u(13.4, .semibold)).monospacedDigit().foregroundStyle(.white).pad(.horizontal, 14).frame(height: 36 * U).background(Color.page, in: Capsule()).offset(x: 16 * U, y: low - 64 * U)
             }
             Color.clear.frame(height: tall - low).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged { pull = min(deep ? 0 : 73 * U, $0.translation.height) }.onEnded { settle($0.predictedEndTranslation.height) })
@@ -91,7 +91,7 @@ struct RouteStage<Page: View>: View {
 
 /// Apple's map with the route on it. It stays still behind the page, so scrolling the page never redraws it.
 private struct RouteMap: UIViewRepresentable {
-    let path: String, look: String, tilt: Bool
+    let path: String, fine: Track?, look: String, tilt: Bool
     @Binding var playing: Bool
     @Binding var part: Double?
     let top, bottom: CGFloat
@@ -106,7 +106,7 @@ private struct RouteMap: UIViewRepresentable {
     func updateUIView(_ m: MKMapView, context: Context) {
         let p = context.coordinator
         p.told = { on, x in playing = on; part = x }
-        p.show(path)
+        p.show(path); p.refine(fine)
         if p.look != look {
             p.look = look
             if look == "satellite" { m.preferredConfiguration = MKHybridMapConfiguration(elevationStyle: .realistic) } else {
@@ -129,14 +129,28 @@ private struct RouteMap: UIViewRepresentable {
 
         func show(_ text: String) {
             guard text != shown, let map else { return }
-            shown = text; fitted.size = .zero; at = 0; map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations); dot = nil
+            shown = text; fitted.size = .zero; at = 0; detail = 0; if let dot { map.removeAnnotation(dot) }; dot = nil
             line = text.split(separator: " ").compactMap { p in let q = p.split(separator: ",").compactMap { Double($0) }; return q.count > 1 ? CLLocationCoordinate2D(latitude: q[0], longitude: q[1]) : nil }
-            guard line.count > 1 else { return }
+            draw()
+        }
+        /// The recorded track follows the streets much closer than the short line that is there at once. The map stays where it is.
+        func refine(_ t: Track?) {
+            guard let a = t?.la, let b = t?.lo, a.count == b.count, a.count > line.count, a.count != detail else { return }
+            detail = a.count
+            let all = zip(a, b).compactMap { x, y in if let x, let y { CLLocationCoordinate2D(latitude: x, longitude: y) } else { nil } }
+            if all.count > line.count { line = all; draw() }
+        }
+        private var detail = 0
+        private func draw() {
+            guard let map else { return }
+            map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations)
+            guard line.count > 1 else { dot = nil; return }
             along = [0]; for i in 1..<line.count { along.append(along[i - 1] + MKMapPoint(line[i - 1]).distance(to: MKMapPoint(line[i]))) }
             let edge = MKPolyline(coordinates: line, count: line.count), top = MKPolyline(coordinates: line, count: line.count)
             edge.title = "edge"; map.addOverlays([edge, top], level: .aboveRoads)
             pin(line[line.count - 1], Self.finish()); pin(line[0], Self.start())
             for k in [0.3, 0.7] { let (c, turn) = spot(k); pin(c, Self.arrow(turn)) }
+            if let dot { dot.coordinate = spot(at).0; map.addAnnotation(dot) }
         }
         private func pin(_ c: CLLocationCoordinate2D, _ art: UIImage) { let p = Pin(); p.coordinate = c; p.art = art; map?.addAnnotation(p) }
 

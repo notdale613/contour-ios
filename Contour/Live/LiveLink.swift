@@ -80,7 +80,8 @@ final class LiveLink: ObservableObject {
     }
 
     func kick(after s: Double = 0) {
-        guard connected, !pending.isEmpty else { return }
+        // what is being sent goes on, and takes the new change along by itself
+        guard connected, !pending.isEmpty, !sending else { return }
         timer?.cancel()
         timer = Task { try? await Task.sleep(for: .seconds(s)); if !Task.isCancelled { await flush() } }
     }

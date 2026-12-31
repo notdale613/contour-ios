@@ -110,6 +110,27 @@
     // the native screens change a document through here, so both sides stay the same
     async save(p, t) { await db.doc(p).set(JSON.parse(t)); return true; },
     async remove(p) { await db.doc(p).delete(); return true; },
+    // the owner's comments go along when an activity continues under another name
+    async talk(from, to) {
+      const read = async p => (await db.doc(p).get()).data()?.list || [], a = await read('talk/' + from); if (!a.length) return;
+      await db.doc('talk/' + to).set({ list: [...await read('talk/' + to), ...a].sort((x, y) => x.at - y.at) }); await db.doc('talk/' + from).delete();
+    },
+    async drop(id) { try { await app.drop(id); return true; } catch (e) { return false; } },
+    // opens the sheet with the tools of an activity, and tells the app when it is closed again
+    async tools(id) {
+      const ed = document.getElementById('d-ed'); let last = null;
+      for (let i = 0; i < 60 && !(app && app.open() === id && location.hash === '#run-' + id); i++) await new Promise(r => setTimeout(r, 50));
+      if (!app || app.open() !== id) return false;
+      if (ed.hidden) document.getElementById('d-more').click();
+      const tap = e => { last = e.target; }; document.addEventListener('click', tap, true);
+      const o = new MutationObserver(() => {
+        if (!ed.hidden) return; o.disconnect(); document.removeEventListener('click', tap, true);
+        // sharing a picture or a file goes on after the sheet has closed
+        if (last && last.closest('#d-x2')) return;
+        setTimeout(() => call('at', { text: 'tools-done' }).catch(() => {}), 500);
+      });
+      o.observe(ed, { attributes: true, attributeFilter: ['hidden'] }); return true;
+    },
     async look() { await sync(true); return true; },
     // the app came back to the front
     wake() { if (ready) sync(); }

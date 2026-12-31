@@ -26,6 +26,7 @@ struct HomeView: View {
     @State private var shown = 15
     @State private var path = NavigationPath()
     @State private var opened = false
+    @State private var note = ""
     @State private var making: Making?
     enum Making: String, Identifiable { case post, photos, manual; var id: String { rawValue } }
 
@@ -33,10 +34,11 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if log.runs.isEmpty { empty } else { Streak() }
-                    ForEach(feed.prefix(shown)) { i in
-                        Group { switch i { case .run(let r): FeedCard(run: r); case .post(let p): PostCard(post: p) } }
-                            .onAppear { if i.id == feed.prefix(shown).last?.id, shown < feed.count { shown += 15 } }
+                    let list = feed
+                    if !log.loaded { ProgressView().tint(.white).padding(60 * U) } else if log.runs.isEmpty { empty } else { Streak() }
+                    ForEach(list.prefix(shown)) { i in
+                        Group { switch i { case .run(let r): FeedCard(run: r, stamp: log.stamp); case .post(let p): PostCard(post: p) } }
+                            .onAppear { if i.id == list.prefix(shown).last?.id, shown < list.count { shown += 15 } }
                     }
                 }
                 .pad(.bottom, 20)
@@ -44,7 +46,13 @@ struct HomeView: View {
             .background(.black)
             .bar("")
             .stops()
-            .refreshable { host.lookNow(); try? await Task.sleep(for: .seconds(1)) }
+            .refreshable {
+                host.lookNow(); try? await Task.sleep(for: .seconds(1))
+                for _ in 0..<12 where host.healthStatus.hasPrefix("Looking") { try? await Task.sleep(for: .seconds(0.5)) }
+                withAnimation { note = host.healthStatus }
+            }
+            .overlay(alignment: .top) { if !note.isEmpty { Text(note).font(.u(12.6)).foregroundStyle(.white).multilineTextAlignment(.center).padding(.horizontal, 16 * U).padding(.vertical, 10 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 18 * U)).padding(12 * U).transition(.opacity) } }
+            .task(id: note) { if !note.isEmpty { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { withAnimation { note = "" } } } }
             .fullScreenCover(item: $making) { m in
                 switch m { case .post: PostView(); case .photos: PostView(pickFirst: true); case .manual: AddView() }
             }
@@ -204,9 +212,10 @@ struct Social: View {
     private var summary: String { ([run.name, Day.when(run.day, run.time)] + mainStats(run).map { "\($0.0): \($0.1)" }).joined(separator: "\n") }
     @EnvironmentObject private var log: Log
     @State private var talking = false
+    @State private var failed = false
     var body: some View {
         HStack(spacing: 0) {
-            Button { Task { _ = await log.edit(run.id, ["fav": run.fav ? NSNull() as Any : 1 as Any]) } } label: { Icon(run.fav ? "g-like-on" : "g-like-off", 25).offset(y: -1.5 * U).wide(.center).frame(height: 44 * U).tappable() }
+            Button { Task { if !(await log.edit(run.id, ["fav": run.fav ? NSNull() as Any : 1 as Any])) { failed = true } } } label: { Icon(run.fav ? "g-like-on" : "g-like-off", 25).offset(y: -1.5 * U).wide(.center).frame(height: 44 * U).tappable() }
                 .sensoryFeedback(.selection, trigger: run.fav).accessibilityLabel(run.fav ? "Unlike" : "Like")
             Button { talking = true } label: {
                 Icon("g-note", 25).overlay(alignment: .topTrailing) { if let n = log.talk[run.id]?.count, n > 0 { Text("\(n)").font(.u(9, .bold)).padding(3 * U).background(Color.hot, in: Circle()).offset(x: 7 * U, y: -5 * U) } }
@@ -216,22 +225,27 @@ struct Social: View {
             ShareLink(item: summary) { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
         }
         .buttonStyle(Quiet()).foregroundStyle(.white)
+        .alert("Could not save. Try again.", isPresented: $failed) {}
         .sheet(isPresented: $talking) { NavigationStack { TalkView(id: run.id, title: "Comments", sheet: true) }.presentationDetents([.medium, .large]) }
     }
 }
 
 struct Private: View {
     var size: CGFloat = 18
+    @ObservedObject private var live = LiveLink.shared
+    private var place: String { live.connected ? "It is kept on this iPhone and in your own Claude mailbox." : "It stays on this iPhone and is never posted anywhere." }
     var body: some View {
         HStack(alignment: .center, spacing: 12 * U) {
             Icon("g-lock", size).frame(width: 16 * U)
-            Text("Only you can view this activity. It stays on this iPhone and is never posted anywhere.").font(.u(10.8)).lineSpacing(1.2 * U).foregroundStyle(Color(hex: 0xBDBDB8)).fixedSize(horizontal: false, vertical: true)
+            Text("Only you can view this activity. " + place).font(.u(10.8)).lineSpacing(1.2 * U).foregroundStyle(Color(hex: 0xBDBDB8)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
 struct FeedCard: View {
     let run: Run
+    /// Only there to draw the card again on a new day or in other units.
+    let stamp: String
     @AppStorage("showBody") private var showBody = true
     @AppStorage("highlight") private var highlight = "map"
     @ObservedObject private var places = Places.shared
@@ -265,26 +279,49 @@ struct FeedCard: View {
 /// Pictures of an activity or a post, side by side.
 struct Shots: View {
     let ids: [String]
+    /// Whether a tap shows the photo in full. In the feed it opens the activity instead.
+    var opens = false
+    @State private var looking: Look?
+    private struct Look: Identifiable { let id: String }
     var body: some View {
         if !ids.isEmpty {
-            ScrollView(.horizontal) { HStack(spacing: 6 * U) { ForEach(ids, id: \.self) { Shot(id: $0).size(ids.count == 1 ? 343 : 230, 230).clipShape(RoundedRectangle(cornerRadius: 10 * U, style: .continuous)) } } }
+            ScrollView(.horizontal) { HStack(spacing: 6 * U) { ForEach(ids, id: \.self) { one($0) } } }
                 .scrollIndicators(.hidden).pad(.top, 14)
+                .fullScreenCover(item: $looking) { PhotoPages(ids: ids, at: $0.id) }
         }
+    }
+    @ViewBuilder private func one(_ id: String) -> some View {
+        let s = Shot(id: id).size(ids.count == 1 ? 343 : 230, 230).clipShape(RoundedRectangle(cornerRadius: 10 * U, style: .continuous))
+        if opens { Button { looking = Look(id: id) } label: { s }.buttonStyle(Quiet()).accessibilityLabel("Open photo") } else { s }
+    }
+}
+
+/// Photos over the whole screen, one after the other.
+struct PhotoPages: View {
+    let ids: [String]
+    @State var at: String
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        TabView(selection: $at) { ForEach(ids, id: \.self) { Shot(id: $0, whole: true).tag($0) } }
+            .tabViewStyle(.page(indexDisplayMode: ids.count > 1 ? .always : .never)).background(.black)
+            .overlay(alignment: .topTrailing) { Button { dismiss() } label: { Image(systemName: "xmark").font(.u(16, .semibold)).foregroundStyle(.white).size(44).background(Color.raised, in: Circle()) }.accessibilityLabel("Close").padding(16 * U) }
     }
 }
 
 struct Shot: View {
     let id: String
+    var whole = false
     @State private var image: UIImage?
     private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 30; return c }()
     var body: some View {
-        Color.raised.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped()
-            .task(id: id) {
-                if let have = Self.cache.object(forKey: id as NSString) { image = have; return }
-                guard let t = try? await DocStore.shared.get("photos/" + id), let made = await Task.detached(operation: { Self.read(t) }).value else { return }
-                Self.cache.setObject(made, forKey: id as NSString); image = made
-            }
+        (whole ? Color.black : Color.raised).overlay { if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill) } }.clipped()
+            .task(id: id) { if let i = await Self.load(id) { image = i } }
             .accessibilityLabel("Photo")
+    }
+    static func load(_ id: String) async -> UIImage? {
+        if let have = cache.object(forKey: id as NSString) { return have }
+        guard let t = try? await DocStore.shared.get("photos/" + id), let made = await Task.detached(operation: { read(t) }).value else { return nil }
+        cache.setObject(made, forKey: id as NSString); return made
     }
     private nonisolated static func read(_ t: String) -> UIImage? {
         guard let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any], let s = o["d"] as? String, let c = s.firstIndex(of: ",") else { return nil }
@@ -296,6 +333,7 @@ private struct PostCard: View {
     let post: Post
     @EnvironmentObject private var log: Log
     @State private var asking = false
+    @State private var failed = false
     var body: some View {
         Band {
             VStack(alignment: .leading, spacing: 0) {
@@ -305,18 +343,24 @@ private struct PostCard: View {
                 }
                 .pad(.top, 24)
                 if !post.text.isEmpty { Text(post.text).font(.u(14.6)).pad(.top, 16) }
-                Shots(ids: post.photos)
+                Shots(ids: post.photos, opens: true)
                 HStack(spacing: 0) {
                     if post.talk { NavigationLink(value: Stop.post(post)) { Icon("g-note", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Comments") }
-                    ShareLink(item: post.text) { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
+                    Button { Task { var a: [Any] = post.text.isEmpty ? [] : [post.text]; for p in post.photos { if let i = await Shot.load(p) { a.append(i) } }; WebHost.shared.hand(a) } } label: { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
                 }
                 .buttonStyle(Quiet()).pad(.vertical, 14)
             }
             .foregroundStyle(.white).pad(.horizontal, 16)
         }
         .confirmationDialog("Delete this post?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { for p in post.photos { _ = await WebHost.shared.remove("photos/" + p) }; _ = await WebHost.shared.remove("talk/" + post.id); _ = await WebHost.shared.remove("posts/" + post.id) } }
+            Button("Delete", role: .destructive) { Task {
+                // The post goes first: if that fails, its photos and comments are still there.
+                guard await WebHost.shared.remove("posts/" + post.id) else { failed = true; return }
+                for p in post.photos { _ = await WebHost.shared.remove("photos/" + p) }
+                _ = await WebHost.shared.remove("talk/" + post.id)
+            } }
         }
+        .alert("Could not delete. Try again.", isPresented: $failed) {}
     }
 }
 
@@ -338,6 +382,8 @@ struct TalkView: View {
                     HStack(alignment: .top, spacing: 12 * U) {
                         Face(size: 36)
                         VStack(alignment: .leading, spacing: 3 * U) { Text(log.shownName).font(.u(12.7, .bold)); Text(r.text).font(.u(14.6)); Text(r.at.formatted(date: .abbreviated, time: .shortened)).font(.u(11)).foregroundStyle(Color.dim) }
+                        Spacer(minLength: 0)
+                        Menu { Button("Delete", systemImage: "trash", role: .destructive) { Task { if !(await log.unremark(id, r)) { failed = true } } } } label: { Icon("g-dots", 20).size(40) }.accessibilityLabel("Comment options")
                     }
                 }
             }

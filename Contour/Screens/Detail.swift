@@ -6,11 +6,17 @@ struct DetailView: View {
     let what: String
     @EnvironmentObject private var log: Log
     @State private var length = "5K"
+    @State private var chosen: Event?
+    @State private var editing: Event?
+    @State private var adding = false
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14 * U) { content }.foregroundStyle(.white).padding(16 * U)
         }
         .background(.black).bar(title)
+        .sheet(item: $chosen) { e in EventSheet(event: e) { chosen = nil; editing = e }.presentationDetents([.medium]) }
+        .sheet(item: $editing) { EventForm(was: $0) }
+        .sheet(isPresented: $adding) { EventForm(was: nil) }
     }
     private var title: String { ["race": "Performance Predictions", "streak": "Streak", "weeks": "Your Progress", "best": "Best Efforts", "effort": "Relative Effort", "log": "Training Log", "month": "Month In Sport", "trophies": "Trophy Case", "events-local": "Local Events", "events-race": "Races"][what] ?? "" }
 
@@ -110,6 +116,7 @@ struct DetailView: View {
 
     @ViewBuilder private var monthly: some View {
         let c = Calendar.current, first = c.dateInterval(of: .month, for: .now)!.start
+        if log.runs.isEmpty { Empty(art: "e-bars", title: "Nothing to add up yet", text: "Each month with an activity gets its own card here.") }
         ForEach(0..<12, id: \.self) { k in
             let a = c.date(byAdding: .month, value: -k, to: first)!, key = String(Day.text(a).prefix(7)), r = log.runs.filter { $0.day.hasPrefix(key) }
             if !r.isEmpty {
@@ -130,10 +137,16 @@ struct DetailView: View {
         }
     }
 
+    private func card(_ e: Event) -> some View {
+        Button { chosen = e } label: { Group { if e.type == "race" { RaceCard(event: e) } else { LocalCard(event: e) } }.frame(maxWidth: .infinity) }.buttonStyle(Quiet())
+    }
     @ViewBuilder private var events: some View {
         let type = what == "events-race" ? "race" : "local", list = Event.coming(type, log)
         if list.isEmpty { Empty(art: "e-map", title: "Nothing coming up", text: "Add a race or a group run under Groups.") }
-        ForEach(list) { e in if type == "race" { RaceCard(event: e) } else { LocalCard(event: e).frame(maxWidth: .infinity) } }
+        let today = Day.text(.now), past = log.settings.events.filter { $0.type == type && !$0.weekly && $0.day < today }.sorted { $0.day > $1.day }
+        ForEach(list) { card($0) }
+        if !past.isEmpty { Text("Past").font(.u(19, .bold)).pad(.top, 10); ForEach(past) { card($0).opacity(0.7) } }
+        Button("Add an Event or Race") { adding = true }.buttonStyle(Pill(look: .outline, height: 44, size: 14))
     }
 }
 

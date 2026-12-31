@@ -35,6 +35,7 @@ const phone = () => {
     set: m => { if (!/^[A-Za-z0-9_-]{1,120}\/[A-Za-z0-9_-]{1,120}$/.test(m.path)) throw Error('path ' + m.path); S[m.path] = m.text; keep(); return true; },
     del: m => { delete S[m.path]; keep(); return true; },
     copy: m => { fake.clip = m.text; return true; },
+    at: m => { fake.at = m.text; return true; }, status: () => true,
     paste: () => fake.clip || '',
     share: m => { fake.share = m; return true; },
     sync: async () => {
@@ -77,6 +78,16 @@ const phone = () => {
   await p.evaluate(() => { location.hash = 'activities'; }); await p.waitForTimeout(600);
   await p.evaluate(() => [...document.querySelectorAll('#acts a.card')].find(c => / Run/.test(c.textContent)).click()); await p.waitForTimeout(1500);
   ok('a run opens with its map', await p.isVisible('#d-map')); await shot('run');
+  const rid = await p.evaluate(() => location.hash.slice(5));
+  await p.evaluate(id => contourHost.tools(id), rid); await p.waitForTimeout(500);
+  ok('the tools open by themselves', await p.isVisible('#d-ed') && await p.isVisible('#d-save'));
+  await p.evaluate(() => { fake.at = ''; document.querySelector('#d-x').click(); }); await p.waitForTimeout(1300);
+  ok('and closing them goes back to the app', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
+  await p.evaluate(() => contourHost.save('talk/old', '{"list":[{"text":"hi","at":1}]}')); await p.evaluate(() => contourHost.talk('old', 'new')); s = await disk();
+  ok('comments move along', s['talk/new'] && s['talk/new'].list[0].text === 'hi' && !s['talk/old'], s['talk/new']);
+  ok('deleting', await p.evaluate(id => contourHost.drop(id), rid)); s = await disk();
+  ok('it is gone, and stays gone', !s['runs/' + rid] && !s['tracks/' + rid] && s['config/gone'].ids[rid]);
+  await p.evaluate(() => contourHost.look()); await p.waitForTimeout(800); s = await disk(); ok('also after another look', !s['runs/' + rid] && Object.keys(s).filter(k => k.startsWith('runs/')).length === 17);
   await p.evaluate(() => navigator.clipboard.writeText('hello')); ok('copying', await p.evaluate(() => fake.clip) === 'hello');
   await p.evaluate(() => navigator.share({ files: [new File(['abc'], 'a.gpx')] })); ok('sharing a file', await p.evaluate(() => fake.share.files[0].data) === 'YWJj');
   await p.evaluate(() => { location.hash = 'add'; }); await p.waitForTimeout(300);

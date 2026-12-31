@@ -78,6 +78,18 @@ final class WebHost: NSObject, ObservableObject {
         return (r as? Bool) ?? false
     }
 
+    /// Deletes an activity with everything that belongs to it, and remembers that, so Apple Health does not bring it back.
+    func drop(_ id: String) async -> Bool {
+        let r = try? await view.callAsyncJavaScript("return await contourHost.drop(id)", arguments: ["id": id], in: nil, contentWorld: .page)
+        return (r as? Bool) ?? false
+    }
+
+    /// Opens the tools of an activity: cutting it, photos, shoes, date and kind.
+    func tools(_ id: String) async -> Bool {
+        let r = try? await view.callAsyncJavaScript("return await contourHost.tools(id)", arguments: ["id": id], in: nil, contentWorld: .page)
+        return (r as? Bool) ?? false
+    }
+
     // MARK: Apple Health
 
     private func sync() async throws -> String {
@@ -97,6 +109,13 @@ final class WebHost: NSObject, ObservableObject {
     }
 
     // MARK: Sharing
+
+    /// Apple's share sheet for texts and pictures.
+    func hand(_ items: [Any]) {
+        guard !items.isEmpty, var top = view.window?.rootViewController else { return }
+        while let p = top.presentedViewController { top = p }
+        top.present(UIActivityViewController(activityItems: items, applicationActivities: nil), animated: true)
+    }
 
     private func share(_ m: [String: Any]) async throws -> Bool {
         var items: [Any] = []

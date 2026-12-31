@@ -83,6 +83,30 @@ struct RoutePicture: View {
 
 /// Front and back of a body, with the muscles that worked in orange.
 struct Figure: View {
+    /// Where each muscle is, as a small mask made from its picture.
+    private static let wide = 135, tall = 184
+    private static let masks: [String: [UInt8]] = Dictionary(uniqueKeysWithValues: all.map { m in
+        var d = [UInt8](repeating: 0, count: wide * tall * 4)
+        d.withUnsafeMutableBytes { b in
+            guard let i = Art.image("body-" + m).cgImage, let c = CGContext(data: b.baseAddress, width: wide, height: tall, bitsPerComponent: 8, bytesPerRow: wide * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            c.draw(i, in: CGRect(x: 0, y: 0, width: wide, height: tall))
+        }
+        return (m, stride(from: 3, to: d.count, by: 4).map { d[$0] })
+    })
+    /// The muscle under a finger, or the nearest one a few points away.
+    static func muscle(at p: CGPoint, in size: CGSize) -> String? {
+        let x = Int(p.x / size.width * CGFloat(wide)), y = Int(p.y / size.height * CGFloat(tall))
+        for far in [0, 2, 4, 6] {
+            for m in all {
+                guard let mask = masks[m] else { continue }
+                for dy in [-far, 0, far] { for dx in [-far, 0, far] {
+                    let a = x + dx, b = y + dy
+                    if a >= 0, b >= 0, a < wide, b < tall, mask[b * wide + a] > 90 { return m }
+                } }
+            }
+        }
+        return nil
+    }
     let muscles: [String]
     static let all = ["chest", "shoulders", "back", "arms", "core", "glutes", "legs"]
     var body: some View {
@@ -91,6 +115,7 @@ struct Figure: View {
             ForEach(Self.all.filter(muscles.contains), id: \.self) { Image(uiImage: Art.image("body-" + $0)).resizable().scaledToFit().transition(.opacity) }
         }
         .accessibilityElement(children: .ignore)
+        .contentShape(Rectangle())
         .accessibilityLabel(muscles.isEmpty ? "Front and back of a body, no muscles picked" : "Muscles worked: " + muscles.joined(separator: ", "))
     }
 }

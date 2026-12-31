@@ -13,7 +13,7 @@ struct ContourApp: App {
                 .dynamicTypeSize(.large)
         }
         .onChange(of: phase) { _, now in
-            if now == .active { WebHost.shared.wake(); LiveLink.shared.kick() }
+            if now == .active { Log.shared.newDay(); WebHost.shared.wake(); LiveLink.shared.kick() }
         }
     }
 }

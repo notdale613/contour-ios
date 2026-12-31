@@ -10,6 +10,8 @@ struct ActivityView: View {
     @State private var more = false
     @State private var choosing = false
     @State private var map = false
+    @State private var dropping = false
+    @Environment(\.dismiss) private var dismiss
     /// How the page began. A route that comes in while it is being read waits for the next visit, so the page stays where it is.
     @State private var flat: Bool?
     @State private var failed = false
@@ -42,7 +44,8 @@ struct ActivityView: View {
                     Menu {
                         Button("Edit Activity", systemImage: "pencil") { editing = true }
                         if run.kind == "strength" { Button("Change Muscles", systemImage: "figure.strengthtraining.traditional") { choosing = true } }
-                        Button("Trim, Photos, Shoes and Delete", systemImage: "slider.horizontal.3") { more = true }
+                        Button("Trim, Photos, Shoes and Date", systemImage: "slider.horizontal.3") { more = true }
+                        Button("Delete", systemImage: "trash", role: .destructive) { dropping = true }
                     } label: { BarIcon("g-dots") }.accessibilityLabel("More")
                 }
             }
@@ -50,6 +53,9 @@ struct ActivityView: View {
         .sheet(isPresented: $editing) { if let run { EditSheet(run: run) } }
         .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run).presentationDetents([.large]) } }
         .fullScreenCover(isPresented: $more) { WebEditor(hash: "run-" + id) }
+        .confirmationDialog("Delete this activity?", isPresented: $dropping, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { failed = true } } }
+        } message: { Text("Its photos and comments go too. It stays in Apple Health, and Contour does not bring it back.") }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { if let run { places.want(run); if flat == nil { flat = run.line.isEmpty } } }
         .alert("Could not save. Try again.", isPresented: $failed) {}
@@ -61,7 +67,7 @@ struct ActivityView: View {
         if flat ?? r.line.isEmpty {
             // Not lazy on purpose: the page is short, and rows that guess their height make scrolling jump.
             ScrollView { VStack(spacing: 0) { top(r); panel(r).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous)).pad(.top, -14) } }.ignoresSafeArea(edges: .top)
-        } else { RouteStage(run: r, open: $map) { panel(r) } }
+        } else { RouteStage(run: r, track: track, open: $map) { panel(r) } }
     }
 
     private func panel(_ r: Run) -> some View {
@@ -79,12 +85,12 @@ struct ActivityView: View {
                 if !r.from.isEmpty { HStack(spacing: 12 * U) { Icon(r.from == "Typed in" ? "g-pen" : "g-dev", 24); Text(r.from).font(.u(14.6)) }.frame(height: 44 * U).pad(.top, 10.5) }
                 if let s = log.settings.shoes.first(where: { $0.id == r.shoe }) { HStack(spacing: 12 * U) { Icon("g-walk", 24); Text(s.name).font(.u(14.6)) }.frame(height: 44 * U) }
                 Private().pad(.top, 14)
-                Shots(ids: r.photos)
+                Shots(ids: r.photos, opens: true)
             }
             .pad(.horizontal, 16)
             Social(run: r).pad(.vertical, 12)
             if let traces { more(r, traces) }
-            if let laps = track?.laps, laps.count > 1 { rule; LapList(run: r, laps: laps) }
+            if let laps = track?.laps, laps.count > 1 { rule; LapList(run: r, laps: laps, stamp: log.stamp) }
             if !r.beats.isEmpty { rule; ZoneList(run: r, limits: log.settings.zones) }
             if !r.best.isEmpty { rule; BestList(run: r) }
         }
@@ -111,7 +117,7 @@ struct ActivityView: View {
         func add(_ n: String, _ v: Double?, _ f: (Double) -> String) { if let v { a.append((n, f(v))) } }
         if r.dist > 0 { a.append(("Distance", Units.distance(r.dist))); a.append(r.onFoot ? ("Avg Pace", Units.pace(r.sec, r.dist)) : ("Avg Speed", Units.speed(r.sec, r.dist))) }
         a.append((r.dist > 0 ? "Moving Time" : "Time", Units.clock(r.sec)))
-        add("Elevation Gain", r.elev) { Units.climb($0) }; add("Calories", r.cal) { "\(Int($0).formatted()) Cal" }
+        add("Elevation Gain", r.elev) { Units.climb($0) }; add("Calories", r.cal) { "\(Int($0).formatted()) Cal" }; add("Calories", log.calories(r)) { "About \(Int($0).formatted()) Cal" }
         add("Avg Heart Rate", r.hr) { "\(Int($0)) bpm" }; add("Max Heart Rate", r.max) { "\(Int($0)) bpm" }
         let l = log.load(r); if l >= 1 { a.append(("Relative Effort", "\(Int(l.rounded()))")) }
         add("Avg Power", r.pow) { "\(Int($0)) W" }; add("Cadence", r.cad) { "\(Int($0)) spm" }; add("Steps", r.steps) { Int($0).formatted() }
@@ -156,7 +162,7 @@ private struct SplitList: View {
 }
 
 private struct LapList: View {
-    let run: Run, laps: [Track.Lap]
+    let run: Run, laps: [Track.Lap], stamp: String
     var body: some View {
         Part(title: "Laps") {
             ForEach(Array(laps.enumerated()), id: \.offset) { i, l in
@@ -216,14 +222,18 @@ struct MuscleSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var on: [String] = []
     @State private var failed = false
+    private func flip(_ m: String) { withAnimation(.easeOut(duration: 0.18)) { if on.contains(m) { on.removeAll { $0 == m } } else { on.append(m) } } }
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18 * U) {
-                    Figure(muscles: on).size(235, 320).wide(.center).pad(.vertical, 8).background(LinearGradient(colors: [Color(hex: 0x0B0B0B), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom))
+                    Figure(muscles: on).size(235, 320)
+                        .onTapGesture { p in if let m = Figure.muscle(at: p, in: CGSize(width: 235 * U, height: 320 * U)) { flip(m) } }
+                        .wide(.center).pad(.vertical, 8).background(LinearGradient(colors: [Color(hex: 0x0B0B0B), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom))
+                    Text("Tap a muscle on the body, or its name").font(.u(12.4)).foregroundStyle(Color.soft)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10 * U) {
                         ForEach(Figure.all, id: \.self) { m in
-                            Button(m.capitalized) { withAnimation(.easeOut(duration: 0.18)) { if on.contains(m) { on.removeAll { $0 == m } } else { on.append(m) } } }
+                            Button(m.capitalized) { flip(m) }
                                 .buttonStyle(Pill(look: on.contains(m) ? .fill : .outline, height: 42, size: 14)).accessibilityAddTraits(on.contains(m) ? .isSelected : [])
                         }
                     }

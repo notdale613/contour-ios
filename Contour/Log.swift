@@ -39,7 +39,12 @@ struct Run: Identifiable, Hashable, Sendable {
         ["run": "Run", "walk": "Walk", "hike": "Hike", "ride": "Ride", "swim": "Swim", "soccer": "Soccer", "strength": "Weight Training"][kind] ?? "Workout"
     }
     /// What searching looks through.
-    var words: String { [name, notes, when, kind, word].joined(separator: " ") }
+    @MainActor var words: String {
+        let key = [name, notes, day, time, kind].joined(separator: "|")
+        if let k = Self.kept[id], k.key == key { return k.text }
+        let t = [name, notes, when, kind, word].joined(separator: " "); Self.kept[id] = (key, t); return t
+    }
+    @MainActor private static var kept: [String: (key: String, text: String)] = [:]
     var symbol: String {
         ["run": "figure.run", "walk": "figure.walk", "hike": "figure.hiking", "ride": "figure.outdoor.cycle", "swim": "figure.pool.swim", "soccer": "figure.soccer", "strength": "figure.strengthtraining.traditional"][kind] ?? "figure.mixed.cardio"
     }
@@ -102,7 +107,7 @@ struct Remark: Identifiable, Hashable, Sendable { let id: String, text: String, 
 struct Settings: Equatable, Sendable {
     var name = "", metric = false, race = "", goal = 0.0, zones: [Double] = [120, 145, 160, 175]
     var max = 190.0, rest = 60.0, raceDist = 42195.0, kilos = 0.0, week = 0.0, weekRuns = 0, shoe = ""
-    var shoes: [Shoe] = [], clubs: [Club] = [], events: [Event] = []
+    var shoes: [Shoe] = [], clubs: [Club] = [], events: [Event] = [], hidden: [String] = []
 }
 
 /// Everything the native screens show. Follows the documents by itself.
@@ -118,13 +123,20 @@ final class Log: ObservableObject {
     /// Saved routes: the line of each, by its id.
     @Published private(set) var routes: [String: String] = [:]
     @Published private(set) var loaded = false
+    @Published private(set) var today = Day.text(.now)
+    /// Changes when what is on a card reads differently although the activity is the same: a new day, other units.
+    var stamp: String { today + (settings.metric ? " km" : " mi") }
+    func newDay() { let t = Day.text(.now); if t != today { today = t } }
     private var timer: Task<Void, Never>?
     private var lastLoad = Date.distantPast
     private var loads = 0
     private var speaking: Task<Bool, Never>?
     private var streakKept: (day: String, n: Int)?
 
-    private init() { Task { await load() } }
+    private init() {
+        Task { await load() }
+        Task { for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged).map({ _ in true }) { newDay() } }
+    }
 
     func changed() {
         guard timer == nil else { return }
@@ -142,6 +154,7 @@ final class Log: ObservableObject {
         loads += 1; let mine = loads
         guard let text = try? await DocStore.shared.all() else { return }
         let a = await Task.detached(priority: .userInitiated) { Self.read(text) }.value
+        newDay()
         // a newer look at everything has begun meanwhile
         guard mine == loads else { return }
         Units.metric = a.settings.metric
@@ -168,6 +181,7 @@ final class Log: ObservableObject {
                 a.settings.max = n(o, "max") ?? 190; a.settings.rest = n(o, "rest") ?? 60; a.settings.kilos = n(o, "kg") ?? 0
                 if let d = n(o, "rd"), d > 0 { a.settings.raceDist = d }
                 a.settings.week = n(o, "week") ?? 0; a.settings.weekRuns = Int(n(o, "weekN") ?? 0); a.settings.shoe = o["shoe"] as? String ?? ""
+                a.settings.hidden = o["hidden"] as? [String] ?? []
                 func s(_ d: [String: Any], _ k: String) -> String { d[k] as? String ?? "" }
                 a.settings.shoes = (o["shoes"] as? [[String: Any]] ?? []).map { Shoe(id: s($0, "id"), name: s($0, "name"), since: s($0, "since"), start: n($0, "start") ?? 0, gone: (n($0, "gone") ?? 0) != 0) }
                 a.settings.clubs = (o["clubs"] as? [[String: Any]] ?? []).map { Club(id: s($0, "id"), name: s($0, "name"), place: s($0, "place"), link: s($0, "link")) }
@@ -194,7 +208,10 @@ final class Log: ObservableObject {
         for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
         guard let d = try? JSONSerialization.data(withJSONObject: o) else { return false }
         guard await WebHost.shared.save("runs/" + id, String(decoding: d, as: UTF8.self)) else { return false }
-        await now(); return true
+        // Shown at once. A look at everything that began before this is out of date; the next one is on its way.
+        loads += 1
+        if let r = Run(id: id, o), let i = runs.firstIndex(where: { $0.id == id }) { runs[i] = r }
+        changed(); return true
     }
 
     /// Changes some of the settings (NSNull removes one) and leaves the rest as it was.
@@ -234,6 +251,42 @@ final class Log: ObservableObject {
         }
         speaking = mine
         return await mine.value
+    }
+
+    func unremark(_ id: String, _ r: Remark) async -> Bool {
+        let before = speaking
+        let mine = Task { () -> Bool in
+            _ = await before?.value
+            guard let t = try? await DocStore.shared.get("talk/" + id), var list = ((try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any])?["list"] as? [[String: Any]] else { return false }
+            guard let i = list.firstIndex(where: { $0["text"] as? String == r.text && abs((($0["at"] as? NSNumber)?.doubleValue ?? 0) - r.at.timeIntervalSince1970) < 0.01 }) else { return true }
+            list.remove(at: i); return await save("talk/" + id, ["list": list])
+        }
+        speaking = mine
+        return await mine.value
+    }
+
+    func drop(_ id: String) async -> Bool {
+        guard await WebHost.shared.drop(id) else { return false }
+        if talk[id] != nil { _ = await WebHost.shared.remove("talk/" + id) }
+        await now(); return true
+    }
+
+    /// Calories worked out from the weight, for an activity that came without them. The same sum as calEst in web/core.js.
+    func calories(_ r: Run) -> Double? {
+        guard settings.kilos > 0, r.cal == nil, r.sec > 0 else { return nil }
+        let h = r.sec / 3600, km = r.dist / 1000, up = (r.elev ?? 0) * 0.0094, v = km / h
+        var c = 0.0
+        switch r.kind {
+        case "swim": c = 5 * h
+        case "soccer": c = 6 * h
+        case "strength": c = 2.5 * h
+        case "run": c = km > 0 ? km + up : 0
+        case "walk", "hike": c = km > 0 ? km * 0.55 + up : 0
+        case "ride": c = km > 0 ? (v < 16 ? 3 : v < 19 ? 5.8 : v < 22.5 ? 7 : v < 26 ? 9 : 11) * h : 0
+        default: break
+        }
+        let n = (c * settings.kilos / 10).rounded() * 10
+        return n > 0 ? n : nil
     }
 
     func saved(_ r: Run) -> Bool { r.line.isEmpty ? r.keep : routes.values.contains(r.line) }

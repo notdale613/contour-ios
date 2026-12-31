@@ -67,7 +67,7 @@ struct GroupsView: View {
         Band {
             VStack(alignment: .leading, spacing: 16.5 * U) {
                 Text("Explore Local Events").font(.u(21.4, .bold))
-                Text("Find runs and races near you, and turn plans into \(Units.metric ? "kilometers" : "miles").").font(.u(14.6)).lineSpacing(2.5 * U)
+                Text("Keep the runs and races near you here, and turn plans into \(Units.metric ? "kilometers" : "miles").").font(.u(14.6)).lineSpacing(2.5 * U)
                 Button("Find Your Next Event") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 5.5)
             }
             .pad(.horizontal, 16).pad(.top, 18).pad(.bottom, 24)
@@ -101,7 +101,7 @@ extension Event {
             guard e.weekly, e.day < today, !e.day.isEmpty else { return e }
             var n = e, d = e.date; while Day.text(d) < today { d = Day.add(d, 7) }; n.day = Day.text(d); return n
         }
-        return (mine + known.filter { k in !mine.contains { $0.id == k.id } }).filter { $0.type == type && $0.day >= today }.sorted { $0.day + $0.time < $1.day + $1.time }
+        return (mine + known.filter { k in !log.settings.hidden.contains(k.id) && !mine.contains { $0.id == k.id } }).filter { $0.type == type && $0.day >= today }.sorted { $0.day + $0.time < $1.day + $1.time }
     }
 }
 
@@ -188,7 +188,7 @@ struct ChallengeCard: View {
 
 // MARK: Sheets
 
-private struct EventSheet: View {
+struct EventSheet: View {
     let event: Event, edit: () -> Void
     @EnvironmentObject private var log: Log
     @Environment(\.dismiss) private var dismiss
@@ -204,7 +204,7 @@ private struct EventSheet: View {
             List {
                 Section { LabeledContent("Date", value: Day.date(event.day).formatted(date: .complete, time: .omitted)); if !event.place.isEmpty { LabeledContent("Place", value: event.place) }; if !event.by.isEmpty { LabeledContent("About", value: event.by) } }
                 Section {
-                    if !event.saved { Button("Save to My Events") { done { await EventForm.store(raw, log) } } }
+                    if !event.saved { Button("Save to My Events") { done { await EventForm.store(raw, log) } }; Button("Don’t Show This", role: .destructive) { done { await log.configure(["hidden": log.settings.hidden + [event.id]]) } } }
                     if event.type == "race", log.settings.race != event.day {
                         Menu("Make It My Race Goal") { ForEach([(5000.0, "5K"), (10000, "10K"), (21097.5, "Half Marathon"), (42195, "Marathon")], id: \.0) { m, n in Button(n) { done { await goal(m) } } } }
                     }

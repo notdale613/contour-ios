@@ -105,7 +105,7 @@ struct WebEditor: View {
         WebSlot()
             .ignoresSafeArea()
             .background(Color.black.ignoresSafeArea())
-            .onAppear { host.open(hash, bare: false); open = true }
+            .onAppear { host.open(hash, bare: false); open = true; if hash.hasPrefix("run-") { Task { _ = await host.tools(String(hash.dropFirst(4))) } } }
             .onDisappear { open = false }
             .onChange(of: host.at) { _, now in if open, now != hash, !now.hasPrefix("run-") { dismiss() } }
     }

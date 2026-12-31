@@ -14,6 +14,7 @@ struct PostView: View {
     @State private var picking = false
     @State private var busy = false
     @State private var failed = false
+    @State private var unread = false
     @FocusState private var typing: Bool
     private var ready: Bool { !busy && !fetching && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
@@ -48,6 +49,8 @@ struct PostView: View {
             .task(id: picked) { await fetch() }
             .onAppear { if pickFirst { picking = true } else { typing = true } }
             .alert("Could not save. Try again.", isPresented: $failed) {}
+            .alert("Some photos could not be read.", isPresented: $unread) {}
+            .onDisappear { if !picking { Kept.items = [:] } }
             .interactiveDismissDisabled(ready)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close") }
@@ -59,7 +62,7 @@ struct PostView: View {
     private func fetch() async {
         guard !picked.isEmpty || !pictures.isEmpty else { fetching = false; return }
         fetching = true; let got = await load(picked)
-        if !Task.isCancelled { pictures = got; fetching = false; if got.count < picked.count { failed = true } }
+        if !Task.isCancelled { pictures = got; fetching = false; if got.count < picked.count { unread = true; picked = picked.filter(Kept.has) } }
     }
     private func send() {
         busy = true
@@ -80,10 +83,17 @@ private struct PublishButton: View {
     }
 }
 
+/// Photos already fetched while something is being written, so leaving one out does not fetch the others again.
+@MainActor
+private enum Kept {
+    static var items: [PhotosPickerItem: UIImage] = [:]
+    static func has(_ i: PhotosPickerItem) -> Bool { items[i] != nil }
+}
+
 @MainActor
 func load(_ items: [PhotosPickerItem]) async -> [UIImage] {
     var out: [UIImage] = []
-    for i in items { if let d = try? await i.loadTransferable(type: Data.self), let p = UIImage(data: d) { out.append(p) } }
+    for i in items { if let p = Kept.items[i] { out.append(p) } else if let d = try? await i.loadTransferable(type: Data.self), let p = UIImage(data: d) { Kept.items[i] = p; out.append(p) } }
     return out
 }
 
@@ -99,7 +109,7 @@ struct Pictures: View {
                 HStack(spacing: 8 * U) {
                     ForEach(Array(pictures.enumerated()), id: \.offset) { i, p in
                         Image(uiImage: p).resizable().scaledToFill().size(116).clipShape(RoundedRectangle(cornerRadius: 10 * U))
-                            .overlay(alignment: .topTrailing) { Button { if picked.count == pictures.count { picked.remove(at: i) }; pictures.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").font(.u(20)).foregroundStyle(.white, .black.opacity(0.6)).size(38) }.accessibilityLabel("Remove photo") }
+                            .overlay(alignment: .topTrailing) { Button { if picked.count == pictures.count { picked.remove(at: i) }; pictures.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").font(.u(20)).foregroundStyle(.white, .black.opacity(0.6)).size(38) }.accessibilityLabel("Remove photo").disabled(loading) }
                     }
                 }
             }
@@ -176,7 +186,7 @@ struct AddView: View {
     private func fetch() async {
         guard !picked.isEmpty || !pictures.isEmpty else { fetching = false; return }
         fetching = true; let got = await load(picked)
-        if !Task.isCancelled { pictures = got; fetching = false; if got.count < picked.count { problem = "Some photos could not be read." } }
+        if !Task.isCancelled { pictures = got; fetching = false; if got.count < picked.count { problem = "Some photos could not be read."; picked = picked.filter(Kept.has) } }
     }
     private func save() {
         let metres = far ? (number(dist) ?? 0) * Units.length : 0, bpm = number(beats)

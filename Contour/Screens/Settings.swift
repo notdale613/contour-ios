@@ -70,7 +70,7 @@ struct SettingsView: View {
                 NavigationLink { DevicesView() } label: { SetRow("Manage apps and devices") }
                 Button { host.lookNow(); looked = true } label: { SetRow(title: "Check Apple Health Now", text: looked ? host.healthStatus : "") { EmptyView() } }
                 Button { naming = true } label: { SetRow("Change Name") }
-                NavigationLink { BodyView() } label: { SetRow("Body Measurements", "Used to work out your effort and zones") }
+                NavigationLink { BodyView() } label: { SetRow("Body Measurements", "Used to work out your effort and calories") }
                 NavigationLink { HelpView() } label: { SetRow("Help") }
                 Strip("Apple Health")
                 NavigationLink { HealthView() } label: { IconRow(icon: "e-heart", title: "Health", text: "Your sleep, resting heart rate and fitness over time", size: 36) }
@@ -163,7 +163,7 @@ struct DevicesView: View {
                     Strip("Tools")
                     NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: live.connected ? "Claude can read your training" : "Connect Claude for personalized conversations on your activities and training", mark: live.connected ? .tick : .go, big: true) }
                     Strip("Services")
-                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : "Connected with Apple Health. Tap to look for new workouts.", mark: log.runs.isEmpty ? .go : .tick, big: true) }
+                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : names.isEmpty ? "Tap to look for workouts in Apple Health" : "Connected with Apple Health. Tap to look for new workouts.", mark: names.isEmpty ? .go : .tick, big: true) }
                     Strip("Backup")
                     NavigationLink { BackupView() } label: { IconRow(icon: "g-folder", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud", big: true) }
                 }
@@ -257,7 +257,7 @@ struct BodyView: View {
     var body: some View {
         Form {
             Section { Field(name: "Highest heart rate", text: $top, unit: "bpm"); Field(name: "Resting heart rate", text: $rest, unit: "bpm") } footer: { Text("Used for Relative Effort.") }
-            Section { Field(name: "Weight", text: $weight, unit: log.settings.metric ? "kg" : "lb") }
+            Section { Field(name: "Weight", text: $weight, unit: log.settings.metric ? "kg" : "lb") } footer: { Text("Used for the calories of activities that came without them.") }
         }
         .onAppear { top = plain(log.settings.max, 0); rest = plain(log.settings.rest, 0); weight = plain(log.settings.kilos * (log.settings.metric ? 1 : 2.20462)) }
         .modifier(SaveBar(title: "Body Measurements") {
@@ -293,6 +293,9 @@ extension Log {
 struct ShoesView: View {
     @EnvironmentObject private var log: Log
     @State private var adding = false
+    @State private var renaming: Shoe?
+    @State private var dropping: Shoe?
+    @State private var unsaved = false
     @State private var name = ""
     @State private var start = ""
     @State private var failed = false
@@ -304,6 +307,8 @@ struct ShoesView: View {
                 Menu {
                     if s.id == log.settings.shoe { Button("Stop Using This Pair") { save(["shoe": ""]) } } else if !s.gone { Button("Use for New Runs") { save(["shoe": s.id]) } }
                     Button(s.gone ? "Bring Back" : "Retire") { change(s.id, s.gone ? 0 : 1) }
+                    Button("Rename") { name = s.name; renaming = s }
+                    Button("Delete", role: .destructive) { dropping = s }
                 } label: {
                     HStack(spacing: 14) {
                         Icon("g-walk", 26); VStack(alignment: .leading, spacing: 3) { Text(s.name).font(.headline); Text(s.id == log.settings.shoe ? "Used for new runs" : s.gone ? "Retired" : "In the closet").font(.footnote).foregroundStyle(.secondary) }
@@ -315,11 +320,19 @@ struct ShoesView: View {
         }
         .navigationTitle("Gear").navigationBarTitleDisplayMode(.inline)
         .alert(notSaved, isPresented: $failed) {}
+        .alert("Rename Shoes", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { s in
+            TextField("Name of the pair", text: $name)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { rewrite { $0.map { $0["id"] as? String == s.id ? $0.merging(["name": n]) { $1 } : $0 } } } }
+        }
+        .confirmationDialog("Delete these shoes?", isPresented: Binding(get: { dropping != nil }, set: { if !$0 { dropping = nil } }), titleVisibility: .visible, presenting: dropping) { s in
+            Button("Delete", role: .destructive) { rewrite(s.id == log.settings.shoe ? ["shoe": ""] : [:]) { $0.filter { $0["id"] as? String != s.id } } }
+        } message: { _ in Text("Your activities stay. To keep the distance, retire the pair instead.") }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { name = ""; start = ""; adding = true } } }
         .sheet(isPresented: $adding) {
             NavigationStack {
                 Form { TextField("Name of the pair", text: $name); Field(name: "Already worn", text: $start, hint: "0", unit: Units.short) }
-                    .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline)
+                    .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) } }
             }
             .presentationDetents([.medium])
@@ -327,7 +340,10 @@ struct ShoesView: View {
     }
     private func add() {
         let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": max(0, number(start) ?? 0) * Units.length]
-        Task { if await log.configure(["shoes": await stored("shoes") + [o], "shoe": id]) { adding = false } else { failed = true } }
+        Task { if await log.configure(["shoes": await stored("shoes") + [o], "shoe": id]) { adding = false } else { unsaved = true } }
+    }
+    private func rewrite(_ more: [String: Any] = [:], _ f: @escaping ([[String: Any]]) -> [[String: Any]]) {
+        Task { if !(await log.configure(more.merging(["shoes": f(await stored("shoes"))]) { $1 })) { failed = true } }
     }
     private func change(_ id: String, _ gone: Int) {
         Task {
@@ -356,8 +372,8 @@ struct HelpView: View {
         List {
             Section("My workout is missing") { Text("Open the Health app and check that the workout is there. Then tap Check Apple Health Now in Settings. The phone has to be unlocked.") }
             Section("Nothing comes in at all") { Text("Open iPhone Settings, Health, Data Access & Devices, Contour, and turn everything on.") }
-            Section("Two of the same workout") { Text("Open one of them, tap the dots, then Trim, Photos, Shoes and Delete.") }
-            Section("Changing the muscles on a workout") { Text("Open a weight training and tap the body or Change muscles.") }
+            Section("Two of the same workout") { Text("Open one of them, tap the dots, then Delete.") }
+            Section("Changing the muscles on a workout") { Text("Open a weight training and tap the body, then tap the muscles that worked.") }
             Section("Reading a graph") { Text("Hold the graph, or slide sideways over it, to see the numbers at that spot.") }
         }
         .navigationTitle("Help").navigationBarTitleDisplayMode(.inline)
@@ -393,6 +409,22 @@ struct BackupView: View {
             busy = false
         }
     }
+    /// Apple Health may have brought the workouts back before the backup does. This puts what the owner had added
+    /// to them back, without changing anything written since. Nil when nothing is missing.
+    private static func fill(_ path: String, _ have: String, _ old: String) -> String? {
+        func read(_ t: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] ?? [:] }
+        func empty(_ v: Any?) -> Bool { v == nil || v is NSNull || (v as? String)?.isEmpty == true || (v as? [Any])?.isEmpty == true }
+        var o = read(have); let b = read(old); var new = false
+        let keys = path.hasPrefix("runs/") ? ["title", "notes", "fav", "keep", "mus", "shoe", "rpe", "tag", "ph"] : path == "config/main" ? Array(b.keys) : []
+        for k in keys {
+            if empty(o[k]), !empty(b[k]) { o[k] = b[k]; new = true } else if ["shoes", "clubs", "events"].contains(k), let mine = o[k] as? [[String: Any]], let was = b[k] as? [[String: Any]] {
+                let ids = Set(mine.compactMap { $0["id"] as? String }), more = was.filter { !ids.contains($0["id"] as? String ?? "") }
+                if !more.isEmpty { o[k] = mine + more; new = true }
+            }
+        }
+        guard new, let d = try? JSONSerialization.data(withJSONObject: o) else { return nil }
+        return String(decoding: d, as: UTF8.self)
+    }
     private func restore(_ u: URL) {
         busy = true; note = "Reading the backup…"
         Task {
@@ -403,7 +435,11 @@ struct BackupView: View {
             var n = 0, bad = 0
             for (p, t) in b.docs.sorted(by: { ($0.key.hasPrefix("runs/") ? 1 : 0, $0.key) < ($1.key.hasPrefix("runs/") ? 1 : 0, $1.key) }) {
                 guard let have = try? await DocStore.shared.get(p) else { bad += 1; continue }
-                if !have.isEmpty { continue }
+                if !have.isEmpty {
+                    guard let more = Self.fill(p, have, t) else { continue }
+                    if await WebHost.shared.save(p, more) { n += 1 } else { bad += 1 }
+                    continue
+                }
                 if await WebHost.shared.save(p, t) { n += 1 } else { bad += 1 }
             }
             note = bad > 0 ? "\(n) items put back, \(bad) could not be saved. Try again." : n == 0 ? "Everything in that backup is already here." : "Done. \(n) items put back."
