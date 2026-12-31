@@ -64,6 +64,8 @@ struct WebSlot: UIViewRepresentable {
             let web = WebHost.shared.view
             web.frame = bounds; web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(web)
+            // Behind the native tabs nobody should reach it, not even VoiceOver.
+            accessibilityElementsHidden = home; web.accessibilityElementsHidden = home
         }
     }
 }
