@@ -30,7 +30,7 @@ final class ScreensTests: XCTestCase {
     }
     /// Moves the page up by about half a screen without a swing, so the pictures of a long page overlap.
     private func down() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.82)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3)), withVelocity: 500, thenHoldForDuration: 0.3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.42)), withVelocity: 500, thenHoldForDuration: 0.3)
     }
     /// Pictures of a long page from where it is now to further down.
     private func long(_ name: String, _ more: Int, wait: UInt32 = 1) { shot(name, wait: max(wait, 2)); for i in 2...(more + 1) { down(); shot(name + "\(i)", wait: wait) } }
@@ -40,13 +40,13 @@ final class ScreensTests: XCTestCase {
 
     func testHome() {
         start(); shot("home", wait: 3)
+        for n in ["feed", "feed2", "feed3", "feed4"] { down(); shot(n, wait: 2) }; app.terminate(); start()
         tap("Add"); shot("menu"); tap("Post"); shot("post", wait: 2); app.typeText("Good week"); tap("Publish"); sleep(3); shot("posted")
         XCTAssertTrue(app.staticTexts["Good week"].waitForExistence(timeout: 5))
         tap("Add"); tap("Manual Activity"); shot("add", wait: 2); tap("Cancel"); sleep(1)
         tap("Search"); long("search", 1); back()
         tap("Notifications"); long("notices", 2); back()
         tap("Claude"); shot("claude"); back()
-        for n in ["feed", "feed2", "feed3"] { down(); shot(n, wait: 3) }
     }
 
     func testGroups() {
@@ -55,13 +55,13 @@ final class ScreensTests: XCTestCase {
 
     func testYou() {
         start(); tap("You"); shot("you", wait: 2)
-        for i in 1...5 { down(); shot("progress\(i)") }
-        tap("Activities"); long("activities", 4, wait: 3); tap("Gallery"); shot("gallery", wait: 4); tap("More"); long("more", 3)
+        for i in 1...8 { down(); shot("progress\(i)") }
+        tap("Activities"); XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3)); long("activities", 6, wait: 2); tap("Gallery"); shot("gallery", wait: 4); tap("More"); long("more", 3)
     }
 
     func testSettings() {
         start(); tap("You"); tap("Settings"); shot("settings", wait: 2)
-        for i in 1...3 { down(); shot("settings\(i)") }
+        for i in 1...5 { down(); shot("settings\(i)") }
         for _ in 0..<5 { app.swipeDown() }
         find("Connect an app or device"); tap("Connect an app or device"); shot("devices"); back()
         for p in ["Your Race Goal", "Training Plans", "Body Measurements", "Training Zones", "Gear", "Weekly Goals", "Statistics", "Trophies", "Restore a Backup"] { find(p); if tap(p) { shot("set-" + p.lowercased().replacingOccurrences(of: " ", with: "-")); back() } }
@@ -93,7 +93,7 @@ final class ScreensTests: XCTestCase {
     /// The graphs scroll smoothly, and the page stays where it is while workouts come in.
     func testActivityPage() {
         start("-busy", "-open", "week3b"); sleep(4)
-        for i in 1...4 { down(); shot("run\(i)") }
+        for i in 1...6 { down(); shot("run\(i)") }
         app.swipeDown(velocity: 300); sleep(1)
         let mark = app.otherElements["Heart Rate"].firstMatch
         XCTAssertTrue(mark.exists); let y = mark.frame.minY

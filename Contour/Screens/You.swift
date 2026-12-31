@@ -24,7 +24,11 @@ struct YouView: View {
                 .foregroundStyle(.white).pad(.bottom, 20).background { ScrollPlace.reader }
             }
             .coordinateSpace(name: "page")
-            .onChange(of: part) { if small { reader.scrollTo("parts", anchor: .top) } }
+            .onChange(of: part) {
+                guard small else { return }
+                // Once at once, and once more when the new part has its real height.
+                Task { for s in [0.0, 0.25] { try? await Task.sleep(for: .seconds(s)); reader.scrollTo("parts", anchor: .top) } }
+            }
             .scrolled { y in let now = y > 44 * U; if now != small { withAnimation(.easeOut(duration: 0.18)) { small = now } } }
             }
             .background(.black).bar(small ? log.shownName : "").stops()

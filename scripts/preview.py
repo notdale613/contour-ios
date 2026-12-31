@@ -11,8 +11,8 @@ from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 have = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png") and not f.startswith(("wide-", "map-scrolled", "map-closed")))
-long = [["you"] + [f"progress{i}" for i in range(1, 6)], ["settings", "settings1", "settings2", "settings3"], ["run", "run1", "run2", "run3", "run4"], ["home", "feed", "feed2", "feed3"]]
-long += [[n] + [f"{n}{i}" for i in range(2, 7)] for n in ("activities", "more", "events", "clubs", "challenges", "search", "notices", "weights")]
+long = [["you"] + [f"progress{i}" for i in range(1, 9)], ["settings"] + [f"settings{i}" for i in range(1, 6)], ["run"] + [f"run{i}" for i in range(1, 7)], ["home", "feed", "feed2", "feed3", "feed4"]]
+long += [[n] + [f"{n}{i}" for i in range(2, 9)] for n in ("activities", "more", "events", "clubs", "challenges", "search", "notices", "weights")]
 long = [[n for n in c if n in have] for c in long if c[0] in have]
 long = [c for c in long if len(c) > 1]
 title = {"home": "Home", "feed": "Home, further down", "menu": "Add menu", "post": "New post", "posted": "After posting", "add": "Add Activity", "search": "Search", "notices": "Notifications", "claude": "Claude Live Link", "events": "Groups, Events", "clubs": "Groups, Clubs",
@@ -63,7 +63,8 @@ def moved(a, b, top, end, sa, sb):
         same = lambda l: [x for x in l if x["name"] == s["name"]]
         if s["y"] > top and len(same(sa)) == 1 and len(same(sb)) == 1 and s["name"] not in tabs: far.append(round(s["y"] - same(sb)[0]["y"]))
     far = [d for d in far if d]
-    if far and max(set(far), key=far.count) < end - top + 2: return max(set(far), key=far.count)
+    # a little more than the pictures overlap leaves a thin empty strip, which is better than an end
+    if far and far.count(max(set(far), key=far.count)) > 1 and max(set(far), key=far.count) < end - top + 110: return max(set(far), key=far.count)
     x, y = (np.asarray(i.convert("L").resize((94, 812)), dtype=np.int16)[top:end] for i in (a, b)); n = len(x)
     best = min((float(np.abs(x[d:] - y[:n - d]).mean() if d else np.abs(x - y).mean()), d) for d in range(0, n - 60))
     return best[1] if best[0] < 4 else None
