@@ -10,5 +10,7 @@ KIND=com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini
 ID="$(xcrun simctl create Contour-check "$KIND" "$RUNTIME")"
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
-TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test -quiet -project Contour.xcodeproj -scheme Contour -configuration Debug \
-  -destination "id=$ID" -derivedDataPath dist/sim CODE_SIGN_IDENTITY=-
+TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test -project Contour.xcodeproj -scheme Contour -configuration Debug \
+  -destination "id=$ID" -derivedDataPath dist/sim CODE_SIGN_IDENTITY=- > "$SHOTS/log.txt" 2>&1 && CODE=0 || CODE=$?
+grep -E "error:|Test Case .*(passed|failed)|measured|\*\* TEST" "$SHOTS/log.txt" | sort -u | cut -c1-400
+exit $CODE

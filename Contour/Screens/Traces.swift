@@ -105,7 +105,7 @@ struct TraceCard: View {
 }
 
 private struct TraceDrawing: View, Equatable {
-    static let side = 44 * U
+    static let side = 52 * U
     let trace: Trace, x: [Double], color: Color, ticks: [String], ends: [String]
     nonisolated static func == (a: Self, b: Self) -> Bool { a.trace == b.trace && a.ends == b.ends && a.ticks == b.ticks }
     var body: some View {

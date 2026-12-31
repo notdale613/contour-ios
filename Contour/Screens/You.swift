@@ -10,18 +10,22 @@ struct YouView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                    header.background { GeometryReader { g in Color.clear.preference(key: Top.self, value: g.frame(in: .named("you")).minY) } }
+                    header
+                    Color.clear.frame(height: 0).id("parts")
                     Section {
                         Group { switch part { case 0: ProgressPart(); case 1: ActivitiesPart(); case 2: GalleryPart(); default: MorePart() } }
-                            .transition(.opacity)
+                            .frame(minHeight: 640 * U, alignment: .top).transition(.opacity)
                     } header: { parts }
                 }
-                .foregroundStyle(.white).pad(.bottom, 20)
+                .foregroundStyle(.white).pad(.bottom, 20).background { ScrollPlace.reader }
             }
-            .coordinateSpace(name: "you")
-            .onPreferenceChange(Top.self) { y in let now = y < -44 * U; if now != small { withAnimation(.easeOut(duration: 0.18)) { small = now } } }
+            .coordinateSpace(name: "page")
+            .onChange(of: part) { if small { reader.scrollTo("parts", anchor: .top) } }
+            .scrolled { y in let now = y > 44 * U; if now != small { withAnimation(.easeOut(duration: 0.18)) { small = now } } }
+            }
             .background(.black).bar(small ? log.shownName : "").stops()
             .sheet(isPresented: $naming) { NameSheet().presentationDetents([.medium]) }
             .fullScreenCover(isPresented: $making) { AddView() }
@@ -33,7 +37,6 @@ struct YouView: View {
             }
         }
     }
-    private struct Top: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() } }
 
     private var header: some View {
         let month = log.sum(Calendar.current.dateInterval(of: .month, for: .now)!.start), year = log.sum(Calendar.current.dateInterval(of: .year, for: .now)!.start)
@@ -244,7 +247,7 @@ struct Bubbles: View {
         let top = max(secs.max() ?? 0, 3600)
         HStack(alignment: .top, spacing: 0) {
             ForEach(0..<7, id: \.self) { i in
-                let w: CGFloat = secs[i] > 0 ? CGFloat(max(14.0, 50.0 * (secs[i] / top).squareRoot())) : 0
+                let w: CGFloat = secs[i] > 0 ? CGFloat(max(12.0, 42.0 * (secs[i] / top).squareRoot())) : 0
                 VStack(spacing: 8 * U) {
                     Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11)).frame(height: 15 * U)
                     ZStack { if w > 0 { Circle().fill(LinearGradient(colors: [Color(hex: 0x6FA74D), Color(hex: 0x35552A)], startPoint: .top, endPoint: .bottom)).size(w); if w > 27 { Text(Units.hours(secs[i])).font(.u(8.6)).foregroundStyle(.black.opacity(0.75)) } } }.frame(height: 52 * U)

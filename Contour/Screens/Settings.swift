@@ -19,11 +19,11 @@ extension SetRow where End == Go { init(_ t: String, _ x: String = "") { title =
 /// A line with an icon and two texts.
 struct IconRow: View {
     let icon: String, title: String, text: String
-    var size: CGFloat = 32, mark: Mark = .go
+    var size: CGFloat = 32, mark: Mark = .go, white = false
     enum Mark { case go, tick, none }
     var body: some View {
         HStack(spacing: 14 * U) {
-            Icon(icon, size == 32 ? 27 : size).size(38)
+            Group { if white { Color.white.mask { Icon(icon, 27) } } else { Icon(icon, size == 32 ? 27 : size) } }.size(38)
             VStack(alignment: .leading, spacing: 4 * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             Spacer(minLength: 6 * U)
             switch mark { case .go: Go(); case .tick: Image(systemName: "checkmark").font(.u(16)).foregroundStyle(Color.hot); case .none: EmptyView() }
@@ -49,7 +49,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 Strip("Training")
                 NavigationLink { RaceView() } label: { race }.background(.black)
-                NavigationLink { RaceView() } label: { IconRow(icon: "e-r5k", title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 36) }
+                NavigationLink { RaceView() } label: { IconRow(icon: raceArt, title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 36) }
                 NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 36) }
                 Strip("Account " + log.settings.name)
                 NavigationLink { DevicesView() } label: { IconRow(icon: "g-dev", title: "Connect an app or device", text: "Your watch’s workouts come in through Apple Health") }
@@ -88,6 +88,7 @@ struct SettingsView: View {
         .foregroundStyle(.white).pad(.horizontal, 6).frame(height: 133 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12 * U, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
         .pad(.horizontal, 16).pad(.bottom, 16)
     }
+    private var raceArt: String { ["5K": "e-r5k", "10K": "e-r10k", "Half Marathon": "e-rhalf"][log.raceName] ?? "e-rfull" }
     private var raceText: String {
         guard log.raceDays != nil else { return "Set a date and a goal time, and count down to it here." }
         let s = log.settings; let now = log.predict(s.raceDist).map { " You are on track for \(Units.clock($0))." } ?? ""
@@ -149,7 +150,7 @@ struct DevicesView: View {
                     Strip("Tools")
                     NavigationLink { ClaudeView() } label: { IconRow(icon: "g-chat", title: "AI Assistants", text: live.connected ? "Claude can read your training" : "Connect Claude for personalized conversations on your activities and training", mark: live.connected ? .tick : .go) }
                     Strip("Services")
-                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : "Connected with Apple Health. Tap to look for new workouts.", mark: log.runs.isEmpty ? .go : .tick) }
+                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : "Connected with Apple Health. Tap to look for new workouts.", mark: log.runs.isEmpty ? .go : .tick, white: true) }
                     Strip("Backup")
                     NavigationLink { BackupView() } label: { IconRow(icon: "s-folder", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud") }
                 }

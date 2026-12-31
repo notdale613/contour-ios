@@ -15,6 +15,8 @@ struct RouteStage<Page: View>: View {
     @State private var playing = false
     @State private var part: Double?
     @State private var pull: CGFloat = 0
+    /// The page has been scrolled over the whole map.
+    @State private var covered = false
     /// Where the page starts, from the top of the screen.
     private let up = 341 * U
 
@@ -23,20 +25,23 @@ struct RouteStage<Page: View>: View {
             let tall = g.size.height, low = tall - (deep ? 40 : 113) * U, shift = open ? low - up + pull : 0
             ZStack(alignment: .topLeading) {
                 RouteMap(path: run.line, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
+                if covered { Color.page }
                 ScrollView {
                     VStack(spacing: 0) {
-                        Color.clear.frame(height: up)
-                            .overlay(alignment: .bottomTrailing) { round(playing ? "g-pause" : "g-play", 60, 26).padding(.trailing, 16 * U).padding(.bottom, 16 * U).onTapGesture { playing.toggle() }.accessibilityElement(children: .ignore).accessibilityLabel(playing ? "Pause" : "Play the route").accessibilityAddTraits(.isButton) }
-                            .contentShape(Rectangle()).onTapGesture { set(true) }
+                        Button { set(true) } label: { Color.clear.frame(height: up).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Open the map")
+                            .overlay(alignment: .bottomTrailing) { Button { playing.toggle() } label: { round(playing ? "g-pause" : "g-play", 60, 26) }.buttonStyle(Quiet()).accessibilityLabel(playing ? "Pause" : "Play the route").padding(16 * U) }
                             .simultaneousGesture(MagnifyGesture().onChanged { _ in if !open { set(true) } })
                         page.frame(maxWidth: .infinity, minHeight: tall - up, alignment: .top).background(Color.page, in: UnevenRoundedRectangle(topLeadingRadius: 14 * U, topTrailingRadius: 14 * U, style: .continuous))
                             // more of the page's colour below its end, for when the finger pulls past it
                             .background(alignment: .bottom) { Color.page.frame(height: 500).offset(y: 480) }
                     }
-                    .background { GeometryReader { p in Color.clear.preference(key: Pulled.self, value: p.frame(in: .named("stage")).minY) } }
+                    .background { ScrollPlace.reader }
                 }
-                .coordinateSpace(name: "stage").scrollIndicators(open ? .hidden : .automatic)
-                .onPreferenceChange(Pulled.self) { y in if y > 64, !open { set(true) } }
+                .coordinateSpace(name: "page").scrollIndicators(open ? .hidden : .automatic)
+                .scrolled { y in
+                    if y < -56, !open { set(true) }
+                    let over = y > up; if over != covered { covered = over }
+                }
                 .offset(y: max(shift, 0)).allowsHitTesting(!open).accessibilityHidden(open)
                 if open { over(tall, low).transition(.opacity) }
             }
@@ -75,8 +80,6 @@ struct RouteStage<Page: View>: View {
     private func round(_ icon: String, _ size: CGFloat, _ inner: CGFloat) -> some View { Icon(icon, inner).size(size).background(Color.page, in: Circle()) }
 }
 
-private struct Pulled: PreferenceKey { static let defaultValue: CGFloat = 0; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() } }
-
 /// Apple's map with the route on it. It stays still behind the page, so scrolling the page never redraws it.
 private struct RouteMap: UIViewRepresentable {
     let path: String, look: String, tilt: Bool
@@ -86,7 +89,8 @@ private struct RouteMap: UIViewRepresentable {
 
     func makeCoordinator() -> Pilot { Pilot() }
     func makeUIView(context: Context) -> MKMapView {
-        let m = MKMapView(), p = context.coordinator
+        let m = Sheet(), p = context.coordinator
+        m.sized = { [weak p] in p?.sized() }
         m.delegate = p; m.overrideUserInterfaceStyle = .dark; m.isRotateEnabled = false; m.isPitchEnabled = true; m.showsCompass = false; m.showsScale = false; m.accessibilityLabel = "Map of the route"
         p.map = m; return m
     }
@@ -109,7 +113,7 @@ private struct RouteMap: UIViewRepresentable {
         weak var map: MKMapView?
         var look = "", told: (Bool, Double?) -> Void = { _, _ in }
         private(set) var running = false
-        private var shown = "", line: [CLLocationCoordinate2D] = [], along: [Double] = [], fitted = (top: CGFloat(-1), bottom: CGFloat(-1), tilt: false)
+        private var shown = "", line: [CLLocationCoordinate2D] = [], along: [Double] = [], fitted = (top: CGFloat(-1), bottom: CGFloat(-1), tilt: false, size: CGSize.zero)
         private var clock: CADisplayLink?, at = 0.0, last = 0.0, dot: Pin?
 
         final class Pin: MKPointAnnotation { var art = UIImage(); var ahead = false }
@@ -135,11 +139,15 @@ private struct RouteMap: UIViewRepresentable {
             return (here, atan2(over * cos(a.latitude * Double.pi / 180), up))
         }
 
+        private var wanted = (top: CGFloat(0), bottom: CGFloat(0), tilt: false)
+        /// The map got its real size.
+        func sized() { fit(wanted.top, wanted.bottom, wanted.tilt) }
         /// Fits the route into the part of the map that is not covered.
         func fit(_ top: CGFloat, _ bottom: CGFloat, _ tilt: Bool) {
-            guard let map, line.count > 1, map.bounds.height > 100 else { if let map { DispatchQueue.main.async { [weak self, weak map] in if let map, map.bounds.height > 100, self?.fitted.top == -1 { self?.fit(top, bottom, tilt) } } }; return }
-            guard fitted.top != top || fitted.bottom != bottom || fitted.tilt != tilt else { return }
-            let first = fitted.top == -1, turned = fitted.tilt != tilt; fitted = (top, bottom, tilt)
+            wanted = (top, bottom, tilt)
+            guard let map, line.count > 1, map.bounds.height > 300 else { return }
+            guard fitted.top != top || fitted.bottom != bottom || fitted.tilt != tilt || fitted.size != map.bounds.size else { return }
+            let first = fitted.size != map.bounds.size, turned = !first && fitted.tilt != tilt; fitted = (top, bottom, tilt, map.bounds.size)
             if turned { let c = map.camera.copy() as! MKMapCamera; c.pitch = tilt ? 60 : 0; map.setCamera(c, animated: true); return }
             let r = MKPolyline(coordinates: line, count: line.count).boundingMapRect
             map.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: top + 16, left: 60, bottom: bottom + 16, right: 60), animated: !first)
@@ -189,6 +197,12 @@ private struct RouteMap: UIViewRepresentable {
             }
         }
     }
+}
+
+private final class Sheet: MKMapView {
+    var sized: () -> Void = {}
+    private var was = CGSize.zero
+    override func layoutSubviews() { super.layoutSubviews(); if bounds.size != was { was = bounds.size; sized() } }
 }
 
 /// The town an activity started in, asked from Apple once for each spot and then remembered.

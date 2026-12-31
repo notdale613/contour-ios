@@ -148,7 +148,7 @@ struct AddView: View {
             .background(Color.page).buttonStyle(Quiet()).scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 Button { save() } label: { Text("Save Activity").font(.u(16, .semibold)).foregroundStyle(.white.opacity(ready ? 1 : 0.4)).wide(.center).frame(height: 47 * U).background(ready ? Color.hot : Color(hex: 0x5C210F), in: Capsule()) }
-                    .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.bottom, 5)
+                    .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.top, 10).pad(.bottom, 5).background(Color.page)
             }
             .bar("Add Activity")
             .onChange(of: picked) { _, now in Task { pictures = await load(now) } }

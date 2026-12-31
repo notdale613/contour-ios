@@ -33,9 +33,34 @@ extension View {
     /// A screen under a navigation bar in the app's own grey.
     func bar(_ title: String, solid: Bool = true) -> some View {
         navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.page, for: .navigationBar)
-            .toolbarBackground(solid ? .visible : .automatic, for: .navigationBar)
+            .modifier(BarColour(on: solid))
     }
+    /// Tells how far a scroll view has moved: above zero going down the page, below zero when pulled past the top.
+    func scrolled(_ f: @escaping (CGFloat) -> Void) -> some View { modifier(Scrolled(told: f)) }
+}
+
+private struct BarColour: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.toolbarBackground(Color.page, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar) } else { content }
+    }
+}
+
+private struct Scrolled: ViewModifier {
+    let told: (CGFloat) -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in told(y) }
+        } else {
+            content.onPreferenceChange(ScrollPlace.self) { told(-$0) }
+        }
+    }
+}
+/// Before iOS 18 the content itself has to report where it is, in a space called "page".
+struct ScrollPlace: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    static var reader: some View { GeometryReader { g in Color.clear.preference(key: ScrollPlace.self, value: g.frame(in: .named("page")).minY) } }
 }
 
 // MARK: Pictures
