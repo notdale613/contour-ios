@@ -1,13 +1,12 @@
-# Carrying on with Contour
+# Where Contour stands
 
-For whoever builds Contour further. Read `AGENTS.md` first, then this. To put a version on TestFlight, see "Sending a new version" in [SETUP.md](SETUP.md).
+The code is finished by the owner's agent, here. The owner's friend only compiles it and puts it on TestFlight, the same way as the first version: same App ID, same Apple account, so it arrives as an update and the workouts stay on the phone.
 
-## Where the code is
+## Which version to compile
 
-- `main`: version 2.0. It compiles as a release build.
-- `look-next`: newer. It holds fixes for 13 bugs a reviewer found, and is being built and tested. It goes into `main` once it compiles. Start from it if it is ahead of `main`: `git log --oneline origin/main..origin/look-next`.
+`main`, once the owner says it is ready. It is always the version to ship. `look-next` is the next one, still being built and tested; it goes into `main` when it is good.
 
-Another agent is still working on `look-next`. Work on a branch of your own (or in your fork), and fetch before you start and before you push. Never force-push `main` or `look-next`.
+If something does not compile, tell the owner the error instead of changing the code, so that both sides keep the same app.
 
 ## What the owner wants
 
