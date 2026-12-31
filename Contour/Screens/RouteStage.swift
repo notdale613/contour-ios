@@ -115,7 +115,9 @@ private struct RouteMap: UIViewRepresentable {
         /// The place and direction at a part (0 to 1) of the way.
         private func spot(_ k: Double) -> (CLLocationCoordinate2D, Double) {
             let want = k * (along.last ?? 0), i = max(1, along.firstIndex { $0 >= want } ?? along.count - 1), len = along[i] - along[i - 1], f = len > 0 ? (want - along[i - 1]) / len : 0, a = line[i - 1], b = line[i]
-            return (CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * f, longitude: a.longitude + (b.longitude - a.longitude) * f), atan2((b.longitude - a.longitude) * cos(a.latitude * .pi / 180), b.latitude - a.latitude))
+            let up: Double = b.latitude - a.latitude, over: Double = b.longitude - a.longitude
+            let here = CLLocationCoordinate2D(latitude: a.latitude + up * f, longitude: a.longitude + over * f)
+            return (here, atan2(over * cos(a.latitude * Double.pi / 180), up))
         }
 
         /// Fits the route into the part of the map that is not covered.

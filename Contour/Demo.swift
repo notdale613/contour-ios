@@ -41,7 +41,7 @@ enum Demo {
         run("fast", Day.text(Day.add(now, -9)), "run", 3.4, 1790, "18:10", ["best": ["400 m": 98, "1 km": 312, "1 mile": 512, "5K": 1641], "elev": 21])
         run("next", Day.text(Day.add(now, -44)), "run", 3.3, 1960, "18:10", ["best": ["400 m": 108, "1 km": 339, "1 mile": 551, "5K": 1822], "elev": 18])
         // this week: a route, weights, a walk and weights again
-        let route = (0...80).map { i -> (Double, Double) in let a = Double(i) / 80 * 2 * .pi; return (51.5073 + 0.0085 * sin(a) + 0.002 * sin(3 * a), -0.1657 + 0.0115 * cos(a) + 0.0016 * cos(2 * a)) }
+        let route = (0...80).map { i -> (Double, Double) in let a = Double(i) / 80 * 2 * .pi; let la: Double = 0.0085 * sin(a) + 0.002 * sin(3 * a), lo: Double = 0.0115 * cos(a) + 0.0016 * cos(2 * a); return (51.5073 + la, -0.1657 + lo) }
         let line = route.map { String(format: "%.5f,%.5f", $0.0, $0.1) }.joined(separator: " ")
         let zones = ["a": 128, "s": (0..<36).map { 40 + 60 * sin(Double($0) / 11) }.map { Int($0) }] as [String: Any]
         if ahead > 2 { run("week1", Day.text(Day.add(now, -3)), "run", 3.4, 2160, "13:56", ["line": line, "elev": 64, "hz": zones, "steps": 5630, "shoe": "s1", "best": ["400 m": 121, "1 km": 371, "1 mile": 603]]) }
@@ -50,7 +50,10 @@ enum Demo {
         run("today", today, "strength", 0, 3127, "00:01", ["hr": 112, "max": 151, "cal": 362, "mus": ["chest", "shoulders", "arms"]])
         for i in 0..<118 { run("o\(i)", Day.text(Day.add(monday, -84 - i % 56)), i % 9 == 0 ? "strength" : "walk", i % 9 == 0 ? 0 : 2.1, 1700, "") }
         let n = 220, t = (0..<n).map { Double($0) * 2160 / Double(n - 1) }
-        let track: [String: Any] = ["t": t, "d": t.map { $0 / 2160 * 3.4 * mi + 40 * sin($0 / 160) + 0 }, "h": t.map { Int(134 + 14 * sin($0 / 310) + min(20, $0 / 90)) }, "e": t.map { 760 + 22 * sin($0 / 420) + 6 * sin($0 / 97) }]
+        let far: [Double] = t.map { (x: Double) -> Double in max(0, x / 2160 * 3.4 * mi + 40 * sin(x / 160)) }
+        let beat: [Int] = t.map { (x: Double) -> Int in Int(134 + 14 * sin(x / 310) + min(20, x / 90)) }
+        let hill: [Double] = t.map { (x: Double) -> Double in 760 + 22 * sin(x / 420) + 6 * sin(x / 97) }
+        let track: [String: Any] = ["t": t, "d": far, "h": beat, "e": hill]
         for id in ["week1", "week3b"] { put("tracks/" + id, track) }
         for (k, c) in [UIColor.systemTeal, .systemIndigo, .systemOrange].enumerated() {
             let p = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 600)).image { g in c.setFill(); g.fill(CGRect(x: 0, y: 0, width: 600, height: 600)); UIColor.white.withAlphaComponent(0.4).setFill(); g.cgContext.fillEllipse(in: CGRect(x: 120 + k * 60, y: 160, width: 260, height: 260)) }

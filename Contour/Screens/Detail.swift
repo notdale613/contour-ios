@@ -91,7 +91,7 @@ struct DetailView: View {
             ForEach(w, id: \.0) { a, v in
                 HStack(spacing: 10 * U) {
                     Text(a.formatted(.dateTime.month(.abbreviated).day())).font(.u(12.4)).frame(width: 52 * U, alignment: .leading)
-                    ZStack(alignment: .leading) { Color.clear; RoundedRectangle(cornerRadius: 3 * U).fill(a == m ? Color(hex: 0xD01F4B) : Color(hex: 0x7A35B8)).frame(width: max(2, 200 * v / top) * U) }.frame(width: 200 * U, height: 16 * U)
+                    ZStack(alignment: .leading) { Color.clear; RoundedRectangle(cornerRadius: 3 * U).fill(a == m ? Color(hex: 0xD01F4B) : Color(hex: 0x7A35B8)).frame(width: pt(max(2.0, 200.0 * v / top))) }.frame(width: 200 * U, height: 16 * U)
                     Text("\(Int(v.rounded()))").font(.u(13.4, .bold)).wide(.trailing)
                 }
                 .frame(height: 36 * U)

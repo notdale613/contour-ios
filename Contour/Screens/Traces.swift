@@ -98,7 +98,7 @@ struct TraceCard: View {
         }
     }
     private func reading(_ x: [Double]) -> String {
-        guard let at, let i = x.indices.min(by: { abs(x[$0] - at) < abs(x[$1] - at) }) else { return "" }
+        guard let at, let i = x.indices.min(by: { abs(x[$0] - Double(at)) < abs(x[$1] - Double(at)) }) else { return "" }
         let place = byTime || trace.far.isEmpty ? Units.clock(Double(at) * seconds) : Units.distance(Double(at) * metres)
         return (trace.y[i].map(full) ?? "–") + "  ·  " + place
     }
@@ -120,14 +120,14 @@ private struct TraceDrawing: View, Equatable {
             }
             if trace.hills.count == x.count {
                 var p = Path(); p.move(to: CGPoint(x: 0, y: h))
-                for i in x.indices { p.addLine(to: CGPoint(x: w * x[i], y: h - h * 0.45 * trace.hills[i])) }
+                for i in x.indices { p.addLine(to: CGPoint(x: w * CGFloat(x[i]), y: h - h * 0.45 * CGFloat(trace.hills[i]))) }
                 p.addLine(to: CGPoint(x: w, y: h)); p.closeSubpath(); c.fill(p, with: .color(.white.opacity(0.1)))
             }
             var line = Path(), area = Path(), first: CGPoint?, last = CGPoint.zero
             func close() { if let a = first { area.addLine(to: CGPoint(x: last.x, y: h)); area.addLine(to: CGPoint(x: a.x, y: h)); area.closeSubpath() }; first = nil }
             for i in x.indices {
                 guard let v = trace.y[i] else { close(); continue }
-                let p = CGPoint(x: w * x[i], y: min(h, max(0, h - h * (v - trace.low) / k)))
+                let part = CGFloat((v - trace.low) / k), y = h - h * part, p = CGPoint(x: w * CGFloat(x[i]), y: min(h, max(0, y)))
                 if first == nil { first = p; line.move(to: p); area.move(to: p) } else { line.addLine(to: p); area.addLine(to: p) }
                 last = p
             }

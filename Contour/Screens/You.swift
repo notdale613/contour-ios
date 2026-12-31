@@ -182,7 +182,7 @@ private struct ProgressPart: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 0) { Text(Date.now.formatted(.dateTime.month(.wide))).font(.u(26, .bold)); Text(Date.now.formatted(.dateTime.year())).font(.u(21.4)).foregroundStyle(Color(hex: 0xC4C4BF)) }
                 Spacer()
-                HStack(alignment: .bottom, spacing: 4 * U) { ForEach(0..<8, id: \.self) { i in Capsule().fill(i == 7 ? Color.hot : Color.hot.opacity(0.3)).frame(width: 4 * U, height: max(4, 50 * secs[i] / top) * U) } }
+                HStack(alignment: .bottom, spacing: 4 * U) { ForEach(0..<8, id: \.self) { i in Capsule().fill(i == 7 ? Color.hot : Color.hot.opacity(0.3)).frame(width: 4 * U, height: pt(max(4.0, 50.0 * secs[i] / top))) } }
                     .pad(.trailing, 10).pad(.bottom, 14).size(112, 82).background { RoundedRectangle(cornerRadius: 8 * U).strokeBorder(.white.opacity(0.07), lineWidth: 1) }
                     .frame(width: 112 * U, alignment: .trailing)
             }
@@ -244,7 +244,7 @@ struct Bubbles: View {
         let top = max(secs.max() ?? 0, 3600)
         HStack(alignment: .top, spacing: 0) {
             ForEach(0..<7, id: \.self) { i in
-                let w = secs[i] > 0 ? max(14, 50 * sqrt(secs[i] / top)) : 0
+                let w: CGFloat = secs[i] > 0 ? CGFloat(max(14.0, 50.0 * (secs[i] / top).squareRoot())) : 0
                 VStack(spacing: 8 * U) {
                     Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11)).frame(height: 15 * U)
                     ZStack { if w > 0 { Circle().fill(LinearGradient(colors: [Color(hex: 0x6FA74D), Color(hex: 0x35552A)], startPoint: .top, endPoint: .bottom)).size(w); if w > 27 { Text(Units.hours(secs[i])).font(.u(8.6)).foregroundStyle(.black.opacity(0.75)) } } }.frame(height: 52 * U)
@@ -325,7 +325,7 @@ struct WeeksChart: View {
     var body: some View {
         GeometryReader { g in
             let w = 269 * U, h = 111 * U, y0 = 2 * U, n = max(values.count - 1, 1)
-            let p = values.enumerated().map { CGPoint(x: w * CGFloat($0.offset) / CGFloat(n), y: y0 + h * (1 - $0.element / top)) }
+            let p: [CGPoint] = values.indices.map { i in place(i, w, h, y0, n) }
             ZStack(alignment: .topLeading) {
                 ForEach(0..<3, id: \.self) { i in
                     Rectangle().fill(Color(hex: 0x2E2E2C)).frame(width: w, height: 0.7).offset(y: y0 + h * CGFloat(i) / 2)
@@ -350,6 +350,10 @@ struct WeeksChart: View {
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("Past 12 weeks").accessibilityValue("\(values[safe: at]?.formatted(.number.precision(.fractionLength(0...1))) ?? "") \(unit)")
         .accessibilityAdjustableAction { at = min(max(at + ($0 == .increment ? 1 : -1), 0), values.count - 1) }
+    }
+    private func place(_ i: Int, _ w: CGFloat, _ h: CGFloat, _ y0: CGFloat, _ n: Int) -> CGPoint {
+        let part = CGFloat(values[i] / top)
+        return CGPoint(x: w * CGFloat(i) / CGFloat(n), y: y0 + h * (1 - part))
     }
     private func near(_ x: CGFloat, _ w: CGFloat, _ n: Int) -> Int { min(max(Int((x / w * CGFloat(n)).rounded()), 0), n) }
 }

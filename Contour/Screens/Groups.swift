@@ -179,7 +179,7 @@ struct ChallengeCard: View {
             VStack(alignment: .leading, spacing: 7 * U) {
                 Text(item.title).font(.u(14.6, .bold)).lineLimit(1)
                 HStack(spacing: 6 * U) { Icon("g-seal", 15); Text(Units.count(item.have, item.unit) + " / " + Units.count(item.want, item.unit)); Spacer(); Text(item.done ? "Done" : item.left < 1 ? "Ends today" : item.left == 1 ? "1 day left" : "\(item.left) days left") }.font(.u(12.2)).foregroundStyle(Color.soft).lineLimit(1).minimumScaleFactor(0.8)
-                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Color(hex: 0x3A3A38)); Capsule().fill(item.done ? Color.good : Color.hot).frame(width: max(4, g.size.width * min(1, item.have / item.want))) } }.frame(height: 3.6 * U).pad(.top, 2)
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Color(hex: 0x3A3A38)); Capsule().fill(item.done ? Color.good : Color.hot).frame(width: max(4, g.size.width * CGFloat(min(1.0, item.have / item.want)))) } }.frame(height: 3.6 * U).pad(.top, 2)
             }
         }
         .foregroundStyle(.white).pad(.horizontal, 14).frame(height: 95 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).accessibilityElement(children: .combine)

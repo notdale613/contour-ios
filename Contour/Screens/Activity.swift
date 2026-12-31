@@ -148,7 +148,7 @@ private struct SplitList: View {
     }
     @ViewBuilder private func row(_ a: String, _ b: String, _ bar: Double?, _ c: String, _ d: String) -> some View {
         Text(a).frame(width: 34 * U, alignment: .leading); Text(b).frame(width: 46 * U, alignment: .leading)
-        ZStack(alignment: .leading) { Color.clear; if let bar { RoundedRectangle(cornerRadius: 2 * U).fill(Color(hex: 0x5B8FD6)).frame(width: max(6, 150 * bar) * U) } }.frame(width: 150 * U, height: 14 * U)
+        ZStack(alignment: .leading) { Color.clear; if let bar { RoundedRectangle(cornerRadius: 2 * U).fill(Color(hex: 0x5B8FD6)).frame(width: pt(max(6.0, 150.0 * bar))) } }.frame(width: 150 * U, height: 14 * U)
         Text(c).frame(maxWidth: .infinity, alignment: .trailing).lineLimit(1); Text(d).frame(width: 30 * U, alignment: .trailing)
     }
 }
@@ -178,7 +178,7 @@ private struct ZoneList: View {
             ForEach(0..<5, id: \.self) { i in
                 HStack(spacing: 8 * U) {
                     Text("Z\(i + 1) \(names[i])").frame(width: 104 * U, alignment: .leading)
-                    ZStack(alignment: .leading) { Color.clear; RoundedRectangle(cornerRadius: 2 * U).fill(Color(hex: colors[i])).frame(width: max(2, 130 * z[i] / all) * U) }.frame(width: 130 * U, height: 14 * U)
+                    ZStack(alignment: .leading) { Color.clear; RoundedRectangle(cornerRadius: 2 * U).fill(Color(hex: colors[i])).frame(width: pt(max(2.0, 130.0 * z[i] / all))) }.frame(width: 130 * U, height: 14 * U)
                     Text(Units.clock(z[i])).wide(.trailing); Text((z[i] / all).formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Color.dim).frame(width: 36 * U, alignment: .trailing)
                 }
                 .font(.u(12.4)).monospacedDigit().accessibilityElement(children: .combine)
@@ -186,7 +186,12 @@ private struct ZoneList: View {
         }
     }
     private var zones: [Double] {
-        run.beats.enumerated().reduce(into: [0, 0, 0, 0, 0]) { a, b in a[min(4, limits.filter { Double(run.beatFrom + b.offset) >= $0 }.count)] += b.element }
+        var out: [Double] = [0, 0, 0, 0, 0]
+        for (i, sec) in run.beats.enumerated() {
+            let beat = Double(run.beatFrom + i)
+            out[min(4, limits.filter { beat >= $0 }.count)] += sec
+        }
+        return out
     }
 }
 

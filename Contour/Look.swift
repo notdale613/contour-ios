@@ -3,6 +3,9 @@ import SwiftUI
 /// Every size in the design is written for a 375 point wide iPhone and grows with the screen.
 let U: CGFloat = MainActor.assumeIsolated { UIScreen.main.bounds.width / 375 }
 
+/// A worked out length in the design's points.
+func pt(_ v: Double) -> CGFloat { CGFloat(v) * U }
+
 extension Color {
     init(hex: UInt32) { self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
     static let hot = Color(hex: 0xEB3A04)

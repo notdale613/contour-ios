@@ -123,7 +123,12 @@ struct SettingsView: View {
 private struct Seal: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path(); let c = CGPoint(x: r.midX, y: r.midY), n = 180, w = min(r.width, r.height) / 2
-        for i in 0...n { let a = Double(i) / Double(n) * 2 * .pi, d = w * (0.965 + 0.035 * cos(a * 24)), q = CGPoint(x: c.x + d * cos(a), y: c.y + d * sin(a)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
+        for i in 0...n {
+            let a: Double = Double(i) / Double(n) * 2.0 * Double.pi
+            let d: Double = Double(w) * (0.965 + 0.035 * cos(a * 24.0))
+            let q = CGPoint(x: c.x + CGFloat(d * cos(a)), y: c.y + CGFloat(d * sin(a)))
+            if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+        }
         p.closeSubpath(); return p
     }
 }
