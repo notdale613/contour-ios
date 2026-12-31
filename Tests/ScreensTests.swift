@@ -28,6 +28,10 @@ final class ScreensTests: XCTestCase {
         let hit = app.buttons.matching(identifier: name).allElementsBoundByIndex.first { $0.isHittable } ?? app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(hit, "No button: " + name); hit?.tap(); return hit != nil
     }
+    /// Moves the page up by about half a screen without a swing, so the pictures of a long page overlap.
+    private func down() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.82)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3)), withVelocity: 500, thenHoldForDuration: 0.3)
+    }
     private func back() { let b = app.navigationBars.buttons.element(boundBy: 0); if b.exists { b.tap() }; sleep(1) }
     /// Scrolls until the button can be tapped.
     private func find(_ name: String) { for _ in 0..<8 where !app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.contains(where: \.isHittable) { app.swipeUp(velocity: .slow) } }
@@ -40,22 +44,22 @@ final class ScreensTests: XCTestCase {
         tap("Search"); shot("search"); back()
         tap("Notifications"); shot("notices"); back()
         tap("Claude"); shot("claude"); back()
-        app.swipeUp(); shot("feed", wait: 4); app.swipeUp(velocity: 600); shot("feed2", wait: 4)
+        for n in ["feed", "feed2", "feed3"] { down(); shot(n, wait: 3) }
     }
 
     func testGroups() {
-        start(); tap("Groups"); shot("events", wait: 2); tap("Clubs"); shot("clubs"); tap("Challenges"); shot("challenges")
+        start(); tap("Groups"); shot("events", wait: 2); down(); shot("events2"); tap("Clubs"); shot("clubs"); tap("Challenges"); shot("challenges")
     }
 
     func testYou() {
         start(); tap("You"); shot("you", wait: 2)
-        for i in 1...4 { app.swipeUp(velocity: 700); shot("progress\(i)") }
-        tap("Activities"); shot("activities", wait: 2); tap("Gallery"); shot("gallery", wait: 4); tap("More"); shot("more"); app.swipeUp(); shot("more2")
+        for i in 1...5 { down(); shot("progress\(i)") }
+        tap("Activities"); shot("activities", wait: 2); tap("Gallery"); shot("gallery", wait: 4); tap("More"); shot("more"); down(); shot("more2")
     }
 
     func testSettings() {
         start(); tap("You"); tap("Settings"); shot("settings", wait: 2)
-        for i in 1...3 { app.swipeUp(velocity: 700); shot("settings\(i)") }
+        for i in 1...3 { down(); shot("settings\(i)") }
         for _ in 0..<5 { app.swipeDown() }
         find("Connect an app or device"); tap("Connect an app or device"); shot("devices"); back()
         for p in ["Your Race Goal", "Training Plans", "Body Measurements", "Training Zones", "Gear", "Weekly Goals", "Statistics", "Trophies", "Restore a Backup"] { find(p); if tap(p) { shot("set-" + p.lowercased().replacingOccurrences(of: " ", with: "-")); back() } }
@@ -78,7 +82,7 @@ final class ScreensTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.965)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))); sleep(2); XCTAssertTrue(app.buttons["3D"].exists)
         tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 4); tap("Pause"); tap("3D"); tap("Show the activity"); sleep(2)
         XCTAssertFalse(app.buttons["3D"].exists)
-        for i in 1...4 { app.swipeUp(velocity: 900); shot("run\(i)") }
+        for i in 1...4 { down(); shot("run\(i)") }
         app.swipeDown(velocity: 300); sleep(1)
         let mark = app.otherElements["Heart Rate"].firstMatch
         XCTAssertTrue(mark.exists); let y = mark.frame.minY
