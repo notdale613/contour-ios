@@ -12,6 +12,16 @@ final class ScreensTests: XCTestCase {
         sleep(wait)
         let s = XCUIScreen.main.screenshot()
         if let folder { try? s.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png")) }
+        // where the buttons are, for the preview that can be tapped through
+        if let folder, let tree = try? app.snapshot() {
+            var list: [[String: Any]] = []
+            func walk(_ e: any XCUIElementSnapshot) {
+                if [.button, .cell, .link, .switch].contains(e.elementType), !e.label.isEmpty { list.append(["name": e.label, "x": e.frame.minX, "y": e.frame.minY, "w": e.frame.width, "h": e.frame.height]) }
+                e.children.forEach(walk)
+            }
+            walk(tree)
+            try? JSONSerialization.data(withJSONObject: list).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".json"))
+        }
         let a = XCTAttachment(screenshot: s); a.name = name; a.lifetime = .keepAlways; add(a)
     }
     @discardableResult private func tap(_ name: String) -> Bool {
