@@ -107,6 +107,8 @@ private struct RouteMap: UIViewRepresentable {
         let m = Sheet(), p = context.coordinator
         m.sized = { [weak p] in p?.sized() }
         m.delegate = p; m.overrideUserInterfaceStyle = .dark; m.isRotateEnabled = false; m.isPitchEnabled = true; m.showsCompass = false; m.showsScale = false; m.accessibilityLabel = "Map of the route"
+        // else the clock's and the home line's room counts as covered, and the route ends up lower than it should
+        m.insetsLayoutMarginsFromSafeArea = false; m.layoutMargins = .zero
         p.map = m; return m
     }
     func updateUIView(_ m: MKMapView, context: Context) {
