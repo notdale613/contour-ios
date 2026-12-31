@@ -20,4 +20,4 @@ jobs:
           export ASC_KEY_FILE="$RUNNER_TEMP/key.p8"
           (umask 077; printf '%s' "$ASC_KEY_P8" > "$ASC_KEY_FILE")
           unset ASC_KEY_P8
-          scripts/build.sh upload
+          scripts/annotate.sh scripts/build.sh upload
