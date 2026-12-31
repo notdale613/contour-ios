@@ -53,7 +53,7 @@ targets:
   ContourTests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Tests]
+    sources: [Tests, Contour/Merge.swift]
     dependencies: [{ target: Contour }]
     settings:
       base:

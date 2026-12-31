@@ -21,7 +21,7 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'P'
           import json, os, re
           said = os.environ["SAID"]
-          parts = [{"part": "one", "tests": "testHome testGroups testMuscles"}, {"part": "two", "tests": "testYou testSettings"},
+          parts = [{"part": "one", "tests": "testBackup testHome testGroups testMuscles"}, {"part": "two", "tests": "testYou testSettings"},
                    {"part": "three", "tests": "testMap testActivityPage testScrolling testMapStays"}, {"part": "wide", "tests": "testWide", "phone": "iPhone-16-Pro-Max"}]
           only = re.search(r"\[only((?: test\w+)+)\]", said)
           if only: parts = [{"part": "only", "tests": only[1].strip()}]

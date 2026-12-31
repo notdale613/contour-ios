@@ -38,6 +38,26 @@ final class ScreensTests: XCTestCase {
     /// Scrolls until the button can be tapped.
     private func find(_ name: String) { for _ in 0..<8 where !app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).allElementsBoundByIndex.contains(where: \.isHittable) { app.swipeUp(velocity: .slow) } }
 
+    /// Putting a backup back onto workouts that Apple Health brought back first. Needs no screen.
+    func testBackup() throws {
+        func o(_ t: String?) throws -> [String: Any] {
+            let text = try XCTUnwrap(t), any = try JSONSerialization.jsonObject(with: Data(text.utf8))
+            return try XCTUnwrap(any as? [String: Any])
+        }
+        let here = #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"line":"1,1 2,2","title":"","hr":150}"#
+        XCTAssertNil(Merge.fill("runs/a", here, here), "nothing is missing")
+        let names = try o(Merge.fill("runs/a", here, #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"title":"Long one","notes":"Windy","shoe":"s1","ph":["p1"],"rpe":7}"#))
+        XCTAssertEqual(names["title"] as? String, "Long one"); XCTAssertEqual(names["ph"] as? [String], ["p1"]); XCTAssertEqual(names["hr"] as? Int, 150)
+        XCTAssertNil(Merge.fill("runs/a", here.replacingOccurrences(of: #""title":"""#, with: #""title":"New""#), #"{"kind":"run","title":"Old"}"#), "a newer title stays")
+        let cut = #"{"day":"2026-12-02","time":"09:30","kind":"walk","mv":91800,"sec":3000,"dist":8000,"line":"1,1","cut":{"a":600,"o":{"sec":3600}}}"#
+        XCTAssertTrue(Merge.trimmed(here, cut)); XCTAssertFalse(Merge.trimmed("", cut)); XCTAssertFalse(Merge.trimmed(cut, cut))
+        let back = try o(Merge.fill("runs/a", here, cut))
+        XCTAssertEqual(back["sec"] as? Int, 3000); XCTAssertEqual(back["dist"] as? Int, 8000); XCTAssertEqual(back["line"] as? String, "1,1"); XCTAssertNotNil(back["cut"])
+        XCTAssertEqual(back["day"] as? String, "2026-12-02"); XCTAssertEqual(back["time"] as? String, "09:30"); XCTAssertEqual(back["kind"] as? String, "walk")
+        let set = try o(Merge.fill("config/main", #"{"unit":"km","shoes":[{"id":"a"}]}"#, #"{"unit":"mi","name":"Me","shoes":[{"id":"a"},{"id":"b"}]}"#))
+        XCTAssertEqual(set["unit"] as? String, "km"); XCTAssertEqual(set["name"] as? String, "Me"); XCTAssertEqual((set["shoes"] as? [Any])?.count, 2)
+    }
+
     func testHome() {
         start(); shot("home", wait: 3)
         for n in ["feed", "feed2", "feed3", "feed4"] { down(); shot(n, wait: 2) }; app.terminate(); start()
