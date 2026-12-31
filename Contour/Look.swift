@@ -60,7 +60,7 @@ private struct Scrolled: ViewModifier {
 struct ScrollPlace: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-    static var reader: some View { GeometryReader { g in Color.clear.preference(key: ScrollPlace.self, value: g.frame(in: .named("page")).minY) } }
+    @MainActor static var reader: some View { GeometryReader { g in Color.clear.preference(key: ScrollPlace.self, value: g.frame(in: .named("page")).minY) } }
 }
 
 // MARK: Pictures
