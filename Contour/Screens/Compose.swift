@@ -1,0 +1,199 @@
+import PhotosUI
+import SwiftUI
+
+/// Writing something for the own feed.
+struct PostView: View {
+    var pickFirst = false
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var log: Log
+    @State private var text = ""
+    @State private var talk = true
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var pictures: [UIImage] = []
+    @State private var picking = false
+    @State private var busy = false
+    @State private var failed = false
+    @FocusState private var typing: Bool
+    private var ready: Bool { !busy && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14 * U) {
+                    TextField("", text: $text, prompt: Text("What’s going on?").foregroundStyle(Color(hex: 0x8A8A86)), axis: .vertical).font(.u(19)).focused($typing).foregroundStyle(.white)
+                    Pictures(pictures: $pictures)
+                }
+                .padding(16 * U)
+            }
+            .background(.black)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: 28 * U) {
+                    Button { talk.toggle() } label: {
+                        HStack(spacing: 17 * U) {
+                            RoundedRectangle(cornerRadius: 3 * U).fill(talk ? Color.hot : .clear).strokeBorder(Color.hot, lineWidth: 1.5).size(22).overlay { if talk { Image(systemName: "checkmark").font(.u(12, .heavy)).foregroundStyle(.black) } }
+                            Text("Allow Comments").font(.u(13)).foregroundStyle(Color(hex: 0xC4C4BF))
+                        }
+                        .frame(height: 44 * U).tappable()
+                    }
+                    .buttonStyle(Quiet()).accessibilityAddTraits(talk ? .isSelected : [])
+                    Spacer()
+                    Button { typing.toggle() } label: { Image(systemName: "text.alignleft").font(.u(24, .bold)).size(32, 44) }.accessibilityLabel("Keyboard")
+                    Button { picking = true } label: { Image(systemName: "photo").font(.u(25)).size(32, 44) }.accessibilityLabel("Add photos")
+                }
+                .foregroundStyle(Color.hot).pad(.leading, 25).pad(.trailing, 16).frame(height: 64 * U).background(Color.page).overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 0.5) }
+            }
+            .bar("")
+            .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 6, matching: .images)
+            .onChange(of: picked) { _, now in Task { pictures = await load(now) } }
+            .onAppear { if pickFirst { picking = true } else { typing = true } }
+            .alert("Could not save. Try again.", isPresented: $failed) {}
+            .interactiveDismissDisabled(ready)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { BarIcon("g-close", 22) }.accessibilityLabel("Close") }
+                ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
+            }
+        }
+    }
+    private func send() {
+        busy = true
+        Task {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: .now), ph = await log.keep(pictures)
+            var o: [String: Any] = ["day": Day.text(.now), "time": String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0), "text": text.trimmingCharacters(in: .whitespacesAndNewlines), "talk": talk]
+            if !ph.isEmpty { o["ph"] = ph }
+            if ph.count == pictures.count, await log.save("posts/n\(Int(Date.now.timeIntervalSince1970 * 1000))", o) { dismiss() } else { busy = false; failed = true }
+        }
+    }
+}
+
+private struct PublishButton: View {
+    let ready: Bool, go: () -> Void
+    var body: some View {
+        if #available(iOS 26.0, *) { Button("Publish", action: go).font(.u(16, .semibold)).buttonStyle(.glassProminent).disabled(!ready) }
+        else { Button("Publish", action: go).font(.u(16, .semibold)).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(!ready) }
+    }
+}
+
+@MainActor
+func load(_ items: [PhotosPickerItem]) async -> [UIImage] {
+    var out: [UIImage] = []
+    for i in items { if let d = try? await i.loadTransferable(type: Data.self), let p = UIImage(data: d) { out.append(p) } }
+    return out
+}
+
+/// Chosen pictures, each with a button to leave it out.
+struct Pictures: View {
+    @Binding var pictures: [UIImage]
+    var body: some View {
+        if !pictures.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8 * U) {
+                    ForEach(Array(pictures.enumerated()), id: \.offset) { i, p in
+                        Image(uiImage: p).resizable().scaledToFill().size(116).clipShape(RoundedRectangle(cornerRadius: 10 * U))
+                            .overlay(alignment: .topTrailing) { Button { pictures.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").font(.u(20)).foregroundStyle(.white, .black.opacity(0.6)).size(38) }.accessibilityLabel("Remove photo") }
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
+/// Typing in an activity that no watch recorded.
+struct AddView: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var log: Log
+    @State private var title = ""
+    @State private var notes = ""
+    @State private var kind = "run"
+    @State private var at = Date.now
+    @State private var sec = 0
+    @State private var dist = ""
+    @State private var climb = ""
+    @State private var beats = ""
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var pictures: [UIImage] = []
+    @State private var setDay = false
+    @State private var setTime = false
+    @State private var busy = false
+    @State private var problem = ""
+    static let kinds = [("run", "Run"), ("walk", "Walk"), ("hike", "Hike"), ("ride", "Ride"), ("swim", "Swim"), ("strength", "Weight Training"), ("soccer", "Soccer"), ("other", "Workout")]
+    private var name: String { Self.kinds.first { $0.0 == kind }?.1 ?? "Workout" }
+    private var far: Bool { !["strength", "soccer", "other"].contains(kind) }
+    private var ready: Bool { sec > 0 && !busy && (!far || number(dist) ?? 0 > 0) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16.5 * U) {
+                    TextField("", text: $title, prompt: hint(part + " " + name)).modifier(Box(height: 54))
+                    TextField("", text: $notes, prompt: hint("How’d it go? Write down more about your activity."), axis: .vertical).lineLimit(3...8).frame(minHeight: 66 * U, alignment: .top).modifier(Box(height: 93))
+                    Menu { Picker("Kind", selection: $kind) { ForEach(Self.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { drop(name) { Icon(Art.kind(kind), 18) } }
+                    PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) {
+                        VStack(spacing: 7 * U) { Image(systemName: "photo").font(.u(21)); Text("Add Photos").font(.u(12.8, .semibold)) }.foregroundStyle(.white)
+                            .wide(.center).frame(height: 116 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 6 * U))
+                    }
+                    Pictures(pictures: $pictures)
+                    Text("Activity Stats").font(.u(19, .bold)).pad(.top, 34)
+                    Button { withAnimation { setDay.toggle() } } label: { drop(Day.when(Day.text(at), at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))))) { Image(systemName: "calendar").font(.u(15)) } }
+                    if setDay { DatePicker("Date and time", selection: $at, in: ...Date.now).datePickerStyle(.graphical).labelsHidden() }
+                    Button { withAnimation { setTime.toggle() } } label: { drop(String(format: "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60), grey: sec == 0) { Image(systemName: "clock").font(.u(15)) } }
+                    if setTime { Clock(sec: $sec) }
+                    if far { TextField("", text: $dist, prompt: hint("Distance (\(Units.short))")).keyboardType(.decimalPad).modifier(Box(height: 54)) }
+                    if far { TextField("", text: $climb, prompt: hint("Elevation gain (\(Units.metric ? "m" : "ft")), optional")).keyboardType(.decimalPad).modifier(Box(height: 54)) }
+                    TextField("", text: $beats, prompt: hint("Average heart rate, optional")).keyboardType(.numberPad).modifier(Box(height: 54))
+                    if !problem.isEmpty { Text(problem).font(.u(13)).foregroundStyle(Color.hot) }
+                }
+                .foregroundStyle(.white).pad(.horizontal, 16).pad(.top, 19).pad(.bottom, 20)
+            }
+            .background(Color.page).buttonStyle(Quiet()).scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                Button { save() } label: { Text("Save Activity").font(.u(16, .semibold)).foregroundStyle(.white.opacity(ready ? 1 : 0.4)).wide(.center).frame(height: 47 * U).background(ready ? Color.hot : Color(hex: 0x5C210F), in: Capsule()) }
+                    .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.bottom, 5)
+            }
+            .bar("Add Activity")
+            .onChange(of: picked) { _, now in Task { pictures = await load(now) } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.foregroundStyle(.white) } }
+        }
+    }
+    private var part: String { let h = Calendar.current.component(.hour, from: at); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening" }
+    private func hint(_ t: String) -> Text { Text(t).foregroundStyle(Color(hex: 0x8A8A86)) }
+    private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".")) }
+    private func drop(_ t: String, grey: Bool = false, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 8 * U) { icon(); Text(t).font(.system(size: 16 * U)); Spacer(); Image(systemName: "chevron.down").font(.u(12, .semibold)).foregroundStyle(.white) }.foregroundStyle(grey ? Color(hex: 0x8A8A86) : .white).modifier(Box(height: 53))
+    }
+    private func save() {
+        let metres = far ? (number(dist) ?? 0) * Units.length : 0, bpm = number(beats)
+        if metres / Double(sec) > (kind == "ride" ? 28 : 10.5) { problem = "That pace is faster than possible. Check the distance and time."; return }
+        if let bpm, bpm < 35 || bpm > 230 { problem = "Check the heart rate."; return }
+        problem = ""; busy = true
+        Task {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: at), day = Day.text(at)
+            var o: [String: Any] = ["day": day, "time": String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0), "kind": kind, "title": title.trimmingCharacters(in: .whitespaces), "from": "Typed in", "sec": sec, "dist": Int(metres.rounded())]
+            if !notes.isEmpty { o["notes"] = String(notes.prefix(2000)) }
+            if let bpm { o["hr"] = Int(bpm) }
+            if let e = number(climb), e > 0 { o["elev"] = Units.metric ? e : (e * 0.3048 * 100).rounded() / 100 }
+            if kind == "run", let s = log.settings.shoes.first(where: { $0.id == log.settings.shoe }), day >= s.since { o["shoe"] = s.id }
+            let ph = await log.keep(pictures); if !ph.isEmpty { o["ph"] = ph }
+            if ph.count == pictures.count, await log.save("runs/m\(Int(Date.now.timeIntervalSince1970 * 1000))", o) { dismiss() } else { busy = false; problem = "Not saved. Your entries are still here." }
+        }
+    }
+}
+
+struct Box: ViewModifier {
+    let height: CGFloat
+    func body(content: Content) -> some View {
+        content.font(.system(size: 16 * U)).padding(.horizontal, 17 * U).padding(.vertical, 13 * U).frame(maxWidth: .infinity, minHeight: height * U, alignment: .leading)
+            .overlay { RoundedRectangle(cornerRadius: 6 * U).strokeBorder(.white.opacity(0.2), lineWidth: 0.9) }.contentShape(Rectangle())
+    }
+}
+
+/// Hours, minutes and seconds on Apple's wheels.
+private struct Clock: View {
+    @Binding var sec: Int
+    var body: some View {
+        HStack(spacing: 0) { wheel("h", 24, sec / 3600) { sec += ($0 - sec / 3600) * 3600 }; wheel("min", 60, sec / 60 % 60) { sec += ($0 - sec / 60 % 60) * 60 }; wheel("s", 60, sec % 60) { sec += $0 - sec % 60 } }.frame(height: 150 * U)
+    }
+    private func wheel(_ u: String, _ n: Int, _ v: Int, _ set: @escaping (Int) -> Void) -> some View {
+        Picker(u, selection: Binding(get: { v }, set: set)) { ForEach(0..<n, id: \.self) { Text("\($0) \(u)").tag($0) } }.pickerStyle(.wheel)
+    }
+}

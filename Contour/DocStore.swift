@@ -11,7 +11,11 @@ actor DocStore {
     /// Big documents, read one at a time instead of at launch.
     private static let heavy: Set<String> = ["tracks", "photos"]
     private let root: URL
+    #if DEBUG
+    static let shared = Demo.on ? DocStore(root: Demo.fill()) : DocStore()
+    #else
     static let shared = DocStore()
+    #endif
     /// Told about every change, with the document's name.
     private var watch: (@Sendable (String) -> Void)?
     func onChange(_ f: @escaping @Sendable (String) -> Void) { watch = f }

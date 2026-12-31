@@ -73,9 +73,17 @@ final class WebHost: NSObject, ObservableObject {
         return (r as? Bool) ?? false
     }
 
+    func remove(_ path: String) async -> Bool {
+        let r = try? await view.callAsyncJavaScript("return await contourHost.remove(p)", arguments: ["p": path], in: nil, contentWorld: .page)
+        return (r as? Bool) ?? false
+    }
+
     // MARK: Apple Health
 
     private func sync() async throws -> String {
+        #if DEBUG
+        if Demo.on { return #"{"found":\#(Demo.count),"locked":false}"# }
+        #endif
         let r = await health.sync(
             workout: { [weak self] json, i, n in await self?.hand("add", json, i, n) ?? false },
             days: { [weak self] json in await self?.hand("days", json, 0, 0) ?? false })

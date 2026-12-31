@@ -109,6 +109,7 @@
     async days(text) { try { await app.days(toDays(JSON.parse(text))); return true; } catch (e) { return false; } },
     // the native screens change a document through here, so both sides stay the same
     async save(p, t) { await db.doc(p).set(JSON.parse(t)); return true; },
+    async remove(p) { await db.doc(p).delete(); return true; },
     async look() { await sync(true); return true; },
     // the app came back to the front
     wake() { if (ready) sync(); }

@@ -1,0 +1,195 @@
+import SwiftUI
+
+/// Every size in the design is written for a 375 point wide iPhone and grows with the screen.
+let U: CGFloat = MainActor.assumeIsolated { UIScreen.main.bounds.width / 375 }
+
+extension Color {
+    init(hex: UInt32) { self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
+    static let hot = Color(hex: 0xEB3A04)
+    static let page = Color(hex: 0x141414)
+    static let raised = Color(hex: 0x1E1E1C)
+    static let field = Color(hex: 0x3B3A38)
+    static let line = Color(hex: 0x434240)
+    static let soft = Color(hex: 0xE4E4DF)
+    static let dim = Color(hex: 0xA9A9A4)
+    static let faint = Color(hex: 0x6D6B66)
+    static let skin = Color(hex: 0x503732)
+    static let good = Color(hex: 0x87E44D)
+}
+
+extension Font {
+    static func u(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size * U, weight: weight) }
+}
+
+extension View {
+    func size(_ w: CGFloat, _ h: CGFloat? = nil) -> some View { frame(width: w * U, height: (h ?? w) * U) }
+    func pad(_ e: Edge.Set, _ n: CGFloat) -> some View { padding(e, n * U) }
+    func wide(_ a: Alignment = .leading) -> some View { frame(maxWidth: .infinity, alignment: a) }
+    /// The whole row answers a tap, not only its words.
+    func tappable() -> some View { contentShape(Rectangle()) }
+    /// A screen under a navigation bar in the app's own grey.
+    func bar(_ title: String, solid: Bool = true) -> some View {
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.page, for: .navigationBar)
+            .toolbarBackground(solid ? .visible : .automatic, for: .navigationBar)
+    }
+}
+
+// MARK: Pictures
+
+/// The icons and badges in web/img.
+@MainActor
+enum Art {
+    private static var kept: [String: UIImage] = [:]
+    static func image(_ name: String) -> UIImage {
+        if let i = kept[name] { return i }
+        let i = Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "web/img").flatMap { try? Data(contentsOf: $0) }.flatMap { UIImage(data: $0) } ?? UIImage()
+        kept[name] = i; return i
+    }
+    /// A tab bar icon at the size the bar draws it.
+    static func tab(_ name: String, _ size: CGFloat = 25.2) -> UIImage {
+        let s = CGSize(width: size, height: size)
+        return UIGraphicsImageRenderer(size: s).image { _ in image(name).draw(in: CGRect(origin: .zero, size: s)) }.withRenderingMode(.alwaysOriginal)
+    }
+    static func face(_ letter: String, on: Bool) -> UIImage {
+        let s = CGSize(width: 24, height: 24)
+        return UIGraphicsImageRenderer(size: s).image { c in
+            UIColor(Color.skin).setFill(); c.cgContext.fillEllipse(in: CGRect(origin: .zero, size: s))
+            let t = NSAttributedString(string: letter, attributes: [.font: UIFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: UIColor.white]), b = t.size()
+            t.draw(at: CGPoint(x: (s.width - b.width) / 2, y: (s.height - b.height) / 2 - 0.5))
+        }.withRenderingMode(.alwaysOriginal)
+    }
+    static func kind(_ k: String) -> String { ["run": "g-run", "walk": "g-walk", "hike": "g-hike", "ride": "g-bike", "swim": "g-swim", "strength": "g-strength"][k] ?? "g-timer" }
+}
+
+struct Icon: View {
+    let name: String, size: CGFloat
+    init(_ name: String, _ size: CGFloat) { self.name = name; self.size = size }
+    var body: some View { Image(uiImage: Art.image(name)).resizable().scaledToFit().size(size).accessibilityHidden(true) }
+}
+
+struct Face: View {
+    let size: CGFloat
+    @EnvironmentObject private var log: Log
+    var body: some View {
+        Text(log.letter).font(.u(size * 0.54, .medium)).foregroundStyle(.white).offset(y: -size * 0.02 * U)
+            .size(size).background(Color.skin, in: Circle()).accessibilityHidden(true)
+    }
+}
+
+struct Go: View { var body: some View { Icon("g-go", 15) } }
+
+// MARK: Bar buttons. On iOS 26 the bar itself makes them round glass.
+
+struct BarIcon: View {
+    let name: String
+    var size: CGFloat = 25.2
+    init(_ name: String, _ size: CGFloat = 25.2) { self.name = name; self.size = size }
+    var body: some View {
+        if #available(iOS 26.0, *) { Icon(name, size) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
+    }
+}
+
+/// Keeps two bar buttons apart, so each one is its own circle.
+struct Gap: ToolbarContent {
+    let place: ToolbarItemPlacement
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: place) }
+    }
+}
+
+// MARK: Buttons
+
+struct Pill: ButtonStyle {
+    enum Look { case fill, outline, hot, grey }
+    var look = Look.outline, height: CGFloat = 34, size: CGFloat = 12.8, wide = true
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.font(.u(size, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(look == .hot ? Color.hot : .white)
+            .padding(.horizontal, 14 * U)
+            .frame(maxWidth: wide ? .infinity : nil).frame(height: height * U)
+            .background { switch look { case .fill: Capsule().fill(Color.hot); case .grey: Capsule().fill(Color.field); default: Color.clear } }
+            .overlay { switch look { case .outline: Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.9); case .hot: Capsule().strokeBorder(Color.hot.opacity(0.6), lineWidth: 0.9); default: EmptyView() } }
+            .contentShape(Capsule()).opacity(c.isPressed ? 0.6 : 1)
+    }
+}
+
+/// Dims a row while it is held, without changing its looks.
+struct Quiet: ButtonStyle {
+    func makeBody(configuration c: Configuration) -> some View { c.label.contentShape(Rectangle()).opacity(c.isPressed ? 0.55 : 1) }
+}
+
+// MARK: Building blocks
+
+/// A full width band with the thin black gap under it.
+struct Band<Content: View>: View {
+    var gap: CGFloat = 3
+    @ViewBuilder let content: Content
+    var body: some View { VStack(alignment: .leading, spacing: 0) { content }.wide().background(Color.page).pad(.bottom, gap) }
+}
+
+struct Tile<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }.padding(16 * U).wide()
+            .background(Color.page, in: RoundedRectangle(cornerRadius: 14 * U, style: .continuous))
+    }
+}
+
+struct Heading: View {
+    let text: String
+    init(_ t: String) { text = t }
+    var body: some View { Text(text).font(.u(12.4, .bold)).foregroundStyle(.white) }
+}
+
+/// The black strip with a small capital title, as in Settings.
+struct Strip: View {
+    let title: String
+    var note = ""
+    init(_ t: String, _ note: String = "") { title = t; self.note = note }
+    var body: some View {
+        HStack { Text(title.uppercased()).font(.u(11, .bold)); Spacer(); Text(note).font(.u(11)).foregroundStyle(Color.dim) }
+            .pad(.horizontal, 16).frame(height: 44 * U).wide().background(.black).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A small name over a big number.
+struct Num: View {
+    let name: String, value: String
+    var align = HorizontalAlignment.leading
+    var body: some View {
+        VStack(alignment: align, spacing: 0) {
+            Text(name).font(.u(11)).frame(height: 15 * U)
+            Text(value).font(.u(16.9, .bold)).lineLimit(1).frame(height: 24 * U)
+        }
+        .foregroundStyle(.white).accessibilityElement(children: .combine)
+    }
+}
+
+struct Tabs: View {
+    let names: [String]
+    @Binding var pick: Int
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(names.indices, id: \.self) { i in
+                Button { withAnimation(.snappy(duration: 0.28)) { pick = i } } label: {
+                    Text(names[i]).font(.u(15.6, .semibold)).foregroundStyle(pick == i ? .white : Color(hex: 0xC2C2BD))
+                        .wide(.center).frame(height: 55 * U)
+                        .overlay(alignment: .bottom) { if pick == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }
+                }
+                .buttonStyle(Quiet()).accessibilityAddTraits(pick == i ? .isSelected : [])
+            }
+        }
+        .pad(.horizontal, 24).background(Color.page).overlay(alignment: .bottom) { Rectangle().fill(Color.line).frame(height: 0.5).offset(y: 0.5) }
+    }
+}
+
+struct Empty: View {
+    let art: String, title: String, text: String
+    var body: some View {
+        VStack(spacing: 8 * U) {
+            Icon(art, 96); Text(title).font(.u(16.8, .bold)); Text(text).font(.u(13)).foregroundStyle(Color.dim).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(.white).padding(30 * U).wide(.center)
+    }
+}

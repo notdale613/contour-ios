@@ -1,115 +1,348 @@
 import SwiftUI
 
+/// Places the home bar can go.
+enum Stop: Hashable { case run(String), search, notices, claude, settings, progress(String), post(Post) }
+
+extension View {
+    func stops() -> some View {
+        navigationDestination(for: Run.self) { ActivityView(id: $0.id) }
+            .navigationDestination(for: Stop.self) { s in
+                switch s {
+                case .run(let id): ActivityView(id: id)
+                case .search: SearchView()
+                case .notices: NoticesView()
+                case .claude: ClaudeView()
+                case .settings: SettingsView()
+                case .progress(let what): DetailView(what: what)
+                case .post(let p): TalkView(id: p.id, title: "Comments")
+                }
+            }
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject private var log: Log
     @ObservedObject private var host = WebHost.shared
+    @AppStorage("feedOrder") private var order = "new"
     @State private var shown = 15
+    @State private var making: Making?
+    enum Making: String, Identifiable { case post, photos, manual; var id: String { rawValue } }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 14) {
-                    WeekCard()
-                    if log.runs.isEmpty { empty } else {
-                        ForEach(log.runs.prefix(shown)) { r in
-                            FeedCard(run: r).onAppear { if r.id == log.runs.prefix(shown).last?.id, shown < log.runs.count { shown += 15 } }
-                        }
+                LazyVStack(spacing: 0) {
+                    if log.runs.isEmpty { empty } else { Streak() }
+                    ForEach(feed.prefix(shown)) { i in
+                        Group { switch i { case .run(let r): FeedCard(run: r); case .post(let p): PostCard(post: p) } }
+                            .onAppear { if i.id == feed.prefix(shown).last?.id, shown < feed.count { shown += 15 } }
                     }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 20)
+                .pad(.bottom, 20)
             }
-            .background(Color.black)
-            .navigationTitle("Home")
-            .navigationDestination(for: Run.self) { ActivityView(id: $0.id) }
+            .background(.black)
+            .bar("")
+            .stops()
             .refreshable { host.lookNow(); try? await Task.sleep(for: .seconds(1)) }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { NavigationLink { WebPage(hash: "add", title: "Add activity") } label: { Label("Add activity", systemImage: "plus") } }
-                ToolbarItem(placement: .topBarTrailing) { NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape.fill") } }
+            .fullScreenCover(item: $making) { m in
+                switch m { case .post: PostView(); case .photos: PostView(pickFirst: true); case .manual: AddView() }
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Button { making = .post } label: { Label("Post", systemImage: "text.below.photo") }
+                        Button { making = .photos } label: { Label("Photos", systemImage: "photo") }
+                        Button { making = .manual } label: { Label("Manual Activity", systemImage: "waveform.path.ecg.rectangle") }
+                    } label: { BarIcon("g-plus", 30) }.accessibilityLabel("Add")
+                }
+                Gap(place: .topBarLeading)
+                ToolbarItem(placement: .topBarLeading) { NavigationLink(value: Stop.search) { BarIcon("g-search", 27.4) }.accessibilityLabel("Search") }
+                ToolbarItem(placement: .principal) { NavigationLink(value: Stop.progress("race")) { RacePill() }.buttonStyle(.plain) }
+                ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: Stop.claude) { BarIcon("g-chat") }.accessibilityLabel("Claude") }
+                Gap(place: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: Stop.notices) { BarIcon("g-bell") }.accessibilityLabel("Notifications") }
+            }
+        }
+    }
+
+    enum Item: Identifiable {
+        case run(Run), post(Post)
+        var id: String { switch self { case .run(let r): r.id; case .post(let p): "post-" + p.id } }
+        var at: String { switch self { case .run(let r): r.day + r.time; case .post(let p): p.day + p.time } }
+    }
+    private var feed: [Item] {
+        let all = log.runs.map(Item.run) + log.posts.map(Item.post)
+        switch order {
+        case "old": return all.sorted { $0.at < $1.at }
+        case "long": return all.sorted { a, b in func s(_ i: Item) -> Double { if case .run(let r) = i { r.sec } else { 0 } }; return s(a) > s(b) }
+        default: return log.posts.isEmpty ? all : all.sorted { $0.at > $1.at }
         }
     }
 
     private var empty: some View {
-        ContentUnavailableView {
-            Label("No activities yet", systemImage: "figure.run")
-        } description: {
-            Text(host.healthStatus.isEmpty ? "Workouts from Apple Health appear here by themselves." : host.healthStatus)
-        } actions: { Button("Check Apple Health") { host.lookNow() }.modifier(MainButton()) }
-        .padding(.top, 60)
-    }
-}
-
-private struct WeekCard: View {
-    @EnvironmentObject private var log: Log
-    var body: some View {
-        let s = log.sum(Day.monday(.now)), last = log.sum(Day.add(Day.monday(.now), -7), Day.monday(.now))
-        Card {
-            HStack {
-                Text("This week").font(.headline)
-                Spacer()
-                if days > 0 { Text("\(days) days to race day").font(.subheadline.weight(.semibold)).foregroundStyle(Color.contour) }
-            }
-            HStack {
-                Stat(name: "Distance", value: Units.distance(s.dist), big: true)
-                Stat(name: "Time", value: Units.hours(s.sec), big: true)
-                Stat(name: "Runs", value: "\(s.n)", big: true)
-            }
-            Text("Last week: \(Units.distance(last.dist)) in \(last.n) \(last.n == 1 ? "run" : "runs")").font(.footnote).foregroundStyle(.secondary)
+        Band {
+            Empty(art: "e-watch", title: "No activities yet", text: host.healthStatus.isEmpty ? "Workouts from Apple Health appear here by themselves." : host.healthStatus)
+            Button("Check Apple Health") { host.lookNow() }.buttonStyle(Pill(look: .fill, height: 44, size: 14.6)).padding(16 * U)
         }
     }
-    private var days: Int {
-        guard !log.settings.race.isEmpty else { return 0 }
-        return Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: Day.date(log.settings.race)).day ?? 0
+}
+
+/// The black pill in the middle of the bar: days until the race, or this week so far.
+private struct RacePill: View {
+    @EnvironmentObject private var log: Log
+    var body: some View {
+        HStack(spacing: 6 * U) {
+            Icon("g-flag-on", 16)
+            Text(log.raceDays.map { $0 == 0 ? "Race day" : $0 == 1 ? "1 day" : "\($0) days" } ?? Units.far(log.sum(Day.monday(.now)).dist)).font(.u(12.6, .bold)).foregroundStyle(.white)
+        }
+        .frame(width: 97 * U, height: 36 * U).background(.black, in: Capsule()).overlay { Capsule().strokeBorder(.white.opacity(0.13), lineWidth: 0.7) }
     }
 }
 
-private struct FeedCard: View {
+// MARK: The streak card and its pages
+
+private struct Streak: View {
+    @EnvironmentObject private var log: Log
+    @State private var page: Int? = 0
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    week.containerRelativeFrame(.horizontal).id(0)
+                    totals("Your weekly snapshot", Day.monday(.now), .distantFuture).containerRelativeFrame(.horizontal).id(1)
+                    totals("This month", Calendar.current.dateInterval(of: .month, for: .now)!.start, .distantFuture).containerRelativeFrame(.horizontal).id(2)
+                    totals("This year", Calendar.current.dateInterval(of: .year, for: .now)!.start, .distantFuture).containerRelativeFrame(.horizontal).id(3)
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging).scrollPosition(id: $page).scrollIndicators(.hidden).frame(height: 142 * U)
+            HStack(spacing: 7.6 * U) { ForEach(0..<4, id: \.self) { i in Circle().fill(i == (page ?? 0) ? .white : Color(hex: 0x4A4A4A)).size(5.7) } }
+                .frame(height: 20 * U).accessibilityHidden(true)
+        }
+        .background(Color.page).pad(.bottom, 3)
+    }
+
+    private var week: some View {
+        let monday = Day.monday(.now), today = Day.text(.now)
+        return ZStack(alignment: .topLeading) {
+            HStack {
+                Text("Your streak").font(.u(12.7, .semibold)); Spacer()
+                ShareLink(item: "\(log.streak) week streak in Contour") {
+                    HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(11.6, .semibold)) }
+                        .frame(width: 73 * U, height: 31 * U).overlay { Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.9) }.contentShape(Capsule())
+                }
+            }
+            .pad(.leading, 26).pad(.trailing, 24).pad(.top, 9)
+            NavigationLink(value: Stop.progress("streak")) {
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: 0) {
+                        Icon("g-flame", 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
+                        Text(log.streak == 1 ? "Week" : "Weeks").font(.u(11, .semibold)).foregroundStyle(Color.hot).frame(height: 14 * U)
+                    }
+                    .frame(width: 60 * U).offset(x: 26 * U, y: 61 * U)
+                    ForEach(0..<7, id: \.self) { i in
+                        let d = Day.add(monday, i), done = log.runs.filter { $0.day == Day.text(d) }
+                        VStack(spacing: 13.5 * U) {
+                            Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11.6)).foregroundStyle(Color(hex: 0xC4C4BF)).frame(height: 15 * U)
+                            if let r = done.last {
+                                Circle().fill(.white).size(26).overlay { Icon(Art.kind(r.kind), 18).colorInvert() }
+                                    .overlay(alignment: .topTrailing) { if done.count > 1 { Circle().fill(.white).size(8).background { Circle().fill(Color.page).size(11) }.offset(x: 1.5 * U, y: -3 * U) } }
+                            } else {
+                                Text("\(Calendar.current.component(.day, from: d))").font(.u(11.6)).foregroundStyle(Day.text(d) == today ? .white : Color.faint).size(26)
+                            }
+                        }
+                        .frame(width: 38.7 * U).offset(x: (92.2 + 38.7 * CGFloat(i)) * U, y: 67 * U)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).tappable()
+            }
+            .buttonStyle(.plain).accessibilityLabel("\(log.streak) week streak").zIndex(-1)
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func totals(_ title: String, _ a: Date, _ b: Date) -> some View {
+        let s = log.sum(a, b)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack { Text(title).font(.u(16.8, .bold)); Spacer(); NavigationLink("See more", value: Stop.progress("weeks")).font(.u(12.6, .semibold)).foregroundStyle(Color.hot) }.frame(height: 44 * U)
+            HStack(spacing: 24.6 * U) { Num(name: "Runs", value: "\(s.n)"); Num(name: "Time", value: Units.hours(s.sec)); Num(name: "Distance", value: Units.distance(s.dist)) }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.top, 8)
+    }
+}
+
+// MARK: Feed
+
+/// Face, name and when, at the top of every card.
+struct Who: View {
+    let line: String, icon: String?
+    @EnvironmentObject private var log: Log
+    var body: some View {
+        HStack(spacing: 12 * U) {
+            Face(size: 48)
+            VStack(alignment: .leading, spacing: 1 * U) {
+                Text(log.shownName).font(.u(12.7, .bold)).frame(height: 19 * U)
+                HStack(spacing: 3 * U) { if let icon { Icon(icon, 18) }; Text(line).font(.u(11)).lineLimit(2) }.frame(minHeight: 18 * U)
+            }
+            .offset(y: -4 * U)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+/// Like, note and share.
+struct Social: View {
     let run: Run
     @EnvironmentObject private var log: Log
+    @State private var talking = false
     var body: some View {
-        Card {
-            NavigationLink(value: run) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 10) {
-                        Image(systemName: run.symbol).font(.headline).foregroundStyle(Color.contour)
-                        Text(run.when).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Text(run.name).font(.title3.weight(.bold)).multilineTextAlignment(.leading)
-                    StatRow(run: run)
-                    if !run.muscles.isEmpty { Text(run.muscles.joined(separator: ", ").capitalized).font(.subheadline).foregroundStyle(.secondary) }
-                    if !run.line.isEmpty { RoutePicture(run: run) }
-                }
-                .contentShape(Rectangle())
+        HStack(spacing: 0) {
+            Button { Task { _ = await log.edit(run.id, ["fav": run.fav ? NSNull() : 1]) } } label: { Icon(run.fav ? "g-like-on" : "g-like-off", 25).offset(y: -1.5 * U).wide(.center).frame(height: 44 * U).tappable() }
+                .sensoryFeedback(.selection, trigger: run.fav).accessibilityLabel(run.fav ? "Unlike" : "Like")
+            Button { talking = true } label: {
+                Icon("g-note", 25).overlay(alignment: .topTrailing) { if let n = log.talk[run.id]?.count, n > 0 { Text("\(n)").font(.u(9, .bold)).padding(3 * U).background(Color.hot, in: Circle()).offset(x: 7 * U, y: -5 * U) } }
+                    .wide(.center).frame(height: 44 * U).tappable()
             }
-            .buttonStyle(.plain)
-            HStack {
-                Button { Task { _ = await log.edit(run.id, ["fav": run.fav ? NSNull() : 1]) } } label: { Label("Like", systemImage: run.fav ? "hand.thumbsup.fill" : "hand.thumbsup").labelStyle(.iconOnly) }
-                    .foregroundStyle(run.fav ? Color.contour : .secondary).sensoryFeedback(.selection, trigger: run.fav)
-                Spacer()
-                ShareLink(item: summary) { Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly) }.foregroundStyle(.secondary)
-            }
-            .font(.title3).buttonStyle(.borderless)
+            .accessibilityLabel("Comments")
+            ShareLink(item: ([run.name, Day.when(run.day, run.time)] + mainStats(run).map { $0.0 + ": " + $0.1 }).joined(separator: "\n")) { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
         }
+        .buttonStyle(Quiet()).foregroundStyle(.white)
+        .sheet(isPresented: $talking) { NavigationStack { TalkView(id: run.id, title: "Comments", sheet: true) }.presentationDetents([.medium, .large]) }
     }
-    private var summary: String { ([run.name, run.when] + mainStats(run).map { $0.0 + ": " + $0.1 }).joined(separator: "\n") }
 }
 
-/// Every activity, newest first, with a search bar.
-struct ActivityList: View {
-    @EnvironmentObject private var log: Log
-    @Binding var search: String
-    @Binding var kind: String
-
+struct Private: View {
+    var size: CGFloat = 18
     var body: some View {
-        let list = found
-        if list.isEmpty {
-            if search.isEmpty { ContentUnavailableView("No activities", systemImage: "figure.run") } else { ContentUnavailableView.search(text: search) }
+        HStack(alignment: .center, spacing: 12 * U) {
+            Icon("g-lock", size).frame(width: 16 * U)
+            Text("Only you can view this activity. It stays on this iPhone and is never posted anywhere.").font(.u(10.8)).lineSpacing(1.2 * U).foregroundStyle(Color(hex: 0xBDBDB8)).fixedSize(horizontal: false, vertical: true)
         }
-        ForEach(list) { r in NavigationLink(value: r) { RunRow(run: r) } }
     }
-    private var found: [Run] {
-        log.runs.filter { r in
-            (kind.isEmpty || r.kind == kind) && (search.isEmpty || (r.name + " " + r.notes + " " + r.when + " " + r.kind).localizedCaseInsensitiveContains(search))
+}
+
+struct FeedCard: View {
+    let run: Run
+    @AppStorage("showBody") private var showBody = true
+    @AppStorage("highlight") private var highlight = "map"
+    var body: some View {
+        Band {
+            NavigationLink(value: run) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind)).pad(.top, 24)
+                    Text(run.name).font(.u(19.6, .bold)).multilineTextAlignment(.leading).pad(.top, 25)
+                    HStack(spacing: 24.6 * U) { ForEach(mainStats(run), id: \.0) { Num(name: $0.0, value: $0.1) } }.pad(.top, 16)
+                    if !run.notes.isEmpty { Text(run.notes).font(.u(13)).foregroundStyle(Color.soft).lineLimit(3).multilineTextAlignment(.leading).pad(.top, 10) }
+                    if highlight == "photo" { Shots(ids: run.photos); art } else { art; Shots(ids: run.photos) }
+                    Private().pad(.top, 13)
+                }
+                .foregroundStyle(.white).pad(.horizontal, 16).tappable()
+            }
+            .buttonStyle(.plain)
+            Social(run: run).pad(.top, 14).pad(.bottom, 14)
         }
+    }
+    @ViewBuilder private var art: some View {
+        if !run.line.isEmpty { RoutePicture(run: run).pad(.horizontal, -16).pad(.top, 18) }
+        else if run.kind == "strength", showBody, !run.muscles.isEmpty {
+            Figure(muscles: run.muscles).size(174.8, 238).wide(.center).pad(.vertical, 6).background(LinearGradient(colors: [Color(hex: 0x0F0F0F), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom)).pad(.horizontal, -16).pad(.top, 18)
+        }
+    }
+}
+
+/// Pictures of an activity or a post, side by side.
+struct Shots: View {
+    let ids: [String]
+    var body: some View {
+        if !ids.isEmpty {
+            ScrollView(.horizontal) { HStack(spacing: 6 * U) { ForEach(ids, id: \.self) { Shot(id: $0).size(ids.count == 1 ? 343 : 230, 230).clipShape(RoundedRectangle(cornerRadius: 10 * U, style: .continuous)) } } }
+                .scrollIndicators(.hidden).pad(.top, 14)
+        }
+    }
+}
+
+struct Shot: View {
+    let id: String
+    @State private var image: UIImage?
+    private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 30; return c }()
+    var body: some View {
+        Color.raised.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped()
+            .task(id: id) {
+                if let have = Self.cache.object(forKey: id as NSString) { image = have; return }
+                guard let t = try? await DocStore.shared.get("photos/" + id), let made = await Task.detached(operation: { Self.read(t) }).value else { return }
+                Self.cache.setObject(made, forKey: id as NSString); image = made
+            }
+            .accessibilityLabel("Photo")
+    }
+    private nonisolated static func read(_ t: String) -> UIImage? {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any], let s = o["d"] as? String, let c = s.firstIndex(of: ",") else { return nil }
+        return Data(base64Encoded: String(s[s.index(after: c)...])).flatMap { UIImage(data: $0) }?.preparingForDisplay()
+    }
+}
+
+private struct PostCard: View {
+    let post: Post
+    @EnvironmentObject private var log: Log
+    @State private var asking = false
+    var body: some View {
+        Band {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    Who(line: Day.when(post.day, post.time), icon: nil)
+                    Menu { Button("Delete", systemImage: "trash", role: .destructive) { asking = true } } label: { Icon("g-dots", 24).size(44) }.accessibilityLabel("Post options").offset(x: 10 * U, y: -10 * U)
+                }
+                .pad(.top, 24)
+                if !post.text.isEmpty { Text(post.text).font(.u(14.6)).pad(.top, 16) }
+                Shots(ids: post.photos)
+                HStack(spacing: 0) {
+                    if post.talk { NavigationLink(value: Stop.post(post)) { Icon("g-note", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Comments") }
+                    ShareLink(item: post.text) { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
+                }
+                .buttonStyle(Quiet()).pad(.vertical, 14)
+            }
+            .foregroundStyle(.white).pad(.horizontal, 16)
+        }
+        .confirmationDialog("Delete this post?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { for p in post.photos { _ = await WebHost.shared.remove("photos/" + p) }; _ = await WebHost.shared.remove("talk/" + post.id); _ = await WebHost.shared.remove("posts/" + post.id) } }
+        }
+    }
+}
+
+// MARK: Comments: the owner's own remarks under an activity or a post
+
+struct TalkView: View {
+    let id: String, title: String
+    var sheet = false
+    @EnvironmentObject private var log: Log
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var failed = false
+    var body: some View {
+        let list = log.talk[id] ?? []
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18 * U) {
+                if list.isEmpty { Empty(art: "e-find", title: "No comments yet", text: "Write down how it went. Only you can see this.") }
+                ForEach(list) { r in
+                    HStack(alignment: .top, spacing: 12 * U) {
+                        Face(size: 36)
+                        VStack(alignment: .leading, spacing: 3 * U) { Text(log.shownName).font(.u(12.7, .bold)); Text(r.text).font(.u(14.6)); Text(r.at.formatted(date: .abbreviated, time: .shortened)).font(.u(11)).foregroundStyle(Color.dim) }
+                    }
+                }
+            }
+            .wide().padding(16 * U)
+        }
+        .background(Color.page).foregroundStyle(.white).bar(title)
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 10 * U) {
+                TextField("Add a comment", text: $text, axis: .vertical).lineLimit(1...4).font(.system(size: 16)).padding(.horizontal, 16 * U).padding(.vertical, 11 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 22 * U))
+                Button("Send") { let t = text.trimmingCharacters(in: .whitespacesAndNewlines); Task { if await log.remark(id, t) { text = "" } else { failed = true } } }
+                    .font(.u(14.6, .semibold)).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(12 * U).background(Color.page)
+        }
+        .alert("Could not save. Try again.", isPresented: $failed) {}
+        .toolbar { if sheet { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } } }
     }
 }
