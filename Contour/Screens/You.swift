@@ -13,22 +13,17 @@ struct YouView: View {
         NavigationStack(path: $path) {
             ScrollViewReader { reader in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                // Not lazy on purpose: a lazy page guesses its height, and changing the part while scrolled down could end past its end.
+                VStack(alignment: .leading, spacing: 0) {
                     header
-                    Color.clear.frame(height: 0).id("parts")
-                    Section {
-                        Group { switch part { case 0: ProgressPart(); case 1: ActivitiesPart(look: $look); case 2: GalleryPart(); default: MorePart() } }
-                            .frame(minHeight: 640 * U, alignment: .top).transition(.opacity)
-                    } header: { parts }
+                    parts.id("parts").zIndex(1).visualEffect { v, g in v.offset(y: max(0, -g.frame(in: .named("page")).minY)) }
+                    Group { switch part { case 0: ProgressPart(); case 1: ActivitiesPart(look: $look); case 2: GalleryPart(); default: MorePart() } }
+                        .frame(minHeight: max(640 * U, UIScreen.main.bounds.height - 200), alignment: .top)
                 }
                 .foregroundStyle(.white).pad(.bottom, 20).background { if #unavailable(iOS 18.0) { ScrollPlace.reader } }
             }
             .coordinateSpace(name: "page")
-            .onChange(of: part) {
-                guard small else { return }
-                // Once at once, and once more when the new part has its real height.
-                Task { for s in [0.0, 0.25] { try? await Task.sleep(for: .seconds(s)); reader.scrollTo("parts", anchor: .top) } }
-            }
+            .onChange(of: part) { if small { reader.scrollTo("parts", anchor: .top) } }
             .scrolled { y in let now = y > 44 * U; if now != small { withAnimation(.easeOut(duration: 0.18)) { small = now } } }
             }
             .background(.black).bar(small ? log.shownName : "").stops()
@@ -66,7 +61,7 @@ struct YouView: View {
     private var parts: some View {
         HStack(spacing: 0) {
             ForEach(Array([("Progress", "g-progress"), ("Activities", "g-waves"), ("Gallery", "g-grid"), ("More", "g-list")].enumerated()), id: \.offset) { i, x in
-                Button { withAnimation(.easeOut(duration: 0.2)) { part = i } } label: {
+                Button { part = i } label: {
                     VStack(spacing: 1.6 * U) { Icon(x.1, 26).opacity(part == i ? 1 : 0.76); Text(x.0).font(.u(10.5, .bold)).foregroundStyle(part == i ? .white : Color(hex: 0xC2C2BD)).frame(height: 14 * U) }
                         .pad(.top, 9.8).frame(width: 81.8 * U, height: 55.4 * U, alignment: .top).overlay(alignment: .bottom) { if part == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }.tappable()
                 }

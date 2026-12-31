@@ -48,7 +48,7 @@ struct RouteStage<Page: View>: View {
                     if y < -56, hand.down, !open { set(true) }
                     let over = y > up; if over != covered { covered = over; if over { playing = false } }
                 }
-                .held { hand.down = $0 }
+                .held { hand.down = $0; if $0, hand.y < -56, !open { set(true) } }
                 // the page slides down from its start, also when it was scrolled a little
                 .onChange(of: open) { _, on in if on, hand.y > 0 { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { reader.scrollTo("start", anchor: .top) } } }
                 .offset(y: max(shift, 0)).allowsHitTesting(!open).accessibilityHidden(open)

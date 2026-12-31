@@ -42,4 +42,6 @@ try
 # a simulator that was not ready yet has tested nothing
 if [ "$CODE" != 0 ] && grep -q "failed to initialize for UI testing" "$SHOTS/log.txt"; then say "once more, the simulator was not ready"; try; fi
 code "$SHOTS/log.txt"; say "tapped"
+# what the app said when it stopped by itself
+find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" -exec cp {} "$SHOTS/" \; 2>/dev/null || true
 exit $CODE
