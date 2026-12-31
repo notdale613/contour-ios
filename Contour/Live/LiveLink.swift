@@ -102,10 +102,9 @@ final class LiveLink: ObservableObject {
         guard !sending, let address, let phone = Vault.get("phone") else { return }
         sending = true
         // iOS gives a little extra time after the app is left. When that is over the rest waits for the next visit.
-        var extra = UIBackgroundTaskIdentifier.invalid, over = false
-        let end = { if extra != .invalid { UIApplication.shared.endBackgroundTask(extra); extra = .invalid } }
-        extra = UIApplication.shared.beginBackgroundTask { over = true; end() }
-        defer { sending = false; end(); if over, !pending.isEmpty { again() } }
+        over = false
+        extra = UIApplication.shared.beginBackgroundTask { [weak self] in self?.over = true; self?.rest() }
+        defer { sending = false; rest(); if over, !pending.isEmpty { again() } }
         while !pending.isEmpty, self.address != nil, !over {
             // Activities first, so Claude sees the list before the second by second detail.
             let order = pending.keys.sorted { ($0.hasPrefix("tracks/") ? 1 : 0, $0) < ($1.hasPrefix("tracks/") ? 1 : 0, $1) }
@@ -129,6 +128,8 @@ final class LiveLink: ObservableObject {
         }
     }
 
+    private var extra = UIBackgroundTaskIdentifier.invalid, over = false
+    private func rest() { if extra != .invalid { UIApplication.shared.endBackgroundTask(extra); extra = .invalid } }
     private func again() { tries += 1; let s = min(300, 5 * pow(2, Double(min(tries, 6)))); timer = Task { try? await Task.sleep(for: .seconds(s)); if !Task.isCancelled { await flush() } } }
     private func sent() { tries = 0; problem = nil; lastSent = .now; keep.set(Date.now, forKey: "live.sent") }
 
