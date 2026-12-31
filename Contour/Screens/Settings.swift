@@ -26,7 +26,7 @@ struct IconRow: View {
         HStack(alignment: big ? .top : .center, spacing: big ? 5 * U : size == 32 ? 17.8 * U : 14 * U) {
             Group { if icon == "g-heart-on" { Tinted(icon, 31, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
                 .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
-            VStack(alignment: .leading, spacing: 4 * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+            VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
                 .frame(maxWidth: big ? 216 * U : nil, alignment: .leading)
             Spacer(minLength: 0)
             Group {
@@ -38,7 +38,7 @@ struct IconRow: View {
             }
             .frame(maxHeight: big ? .infinity : nil)
         }
-        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, big ? 16 : 14).frame(minHeight: 70 * U).fixedSize(horizontal: false, vertical: true).tappable()
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 16).frame(minHeight: 72 * U).fixedSize(horizontal: false, vertical: true).tappable()
     }
 }
 private struct Tick: Shape {
@@ -91,6 +91,9 @@ struct SettingsView: View {
                 // a moulded coin: a raised rim, and the middle pressed in
                 Seal().fill(LinearGradient(colors: [Color(hex: 0xFF6A3A), Color(hex: 0xC92E08)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: .black.opacity(0.35), radius: 1.5 * U, x: -U, y: -1.5 * U)))
                 Seal().fill(LinearGradient(colors: [Color(hex: 0xE8481A), Color(hex: 0xC22A06)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: Color(hex: 0x5E1200).opacity(0.75), radius: 6 * U, x: -2 * U, y: -3 * U)).shadow(.inner(color: Color(hex: 0x7A1A02).opacity(0.7), radius: 1.5 * U, x: U, y: 1.5 * U))).padding(4.5 * U)
+                // the light on the lacquer
+                Seal().fill(RadialGradient(colors: [Color(hex: 0xFFC2A0).opacity(0.55), .clear], center: UnitPoint(x: 0.27, y: 0.2), startRadius: 0, endRadius: 40 * U)).padding(5 * U)
+                Seal().stroke(LinearGradient(colors: [Color(hex: 0xFFB08C).opacity(0.75), .clear, Color(hex: 0xFF7A48).opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1 * U).padding(1.2 * U)
                 VStack(spacing: -3 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 30 : 36, .heavy)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
             }
             .shadow(color: .black.opacity(0.35), radius: 1, y: 1).size(117)
@@ -116,7 +119,7 @@ struct SettingsView: View {
         choice("Units of Measurement", "", log.settings.metric ? "km" : "mi", [("mi", "Imperial"), ("km", "Metric")]) { v in Task { if !(await log.configure(["unit": v])) { failed = true } } }
         choice("Temperature", "", temp.isEmpty ? (log.settings.metric ? "c" : "f") : temp, [("f", "Fahrenheit"), ("c", "Celsius")]) { temp = $0 }
         choice("Default Highlight Image", "Highlight the map or a photo to represent your activities in the feed.", highlight, [("map", "Map"), ("photo", "Photo")]) { highlight = $0 }
-        Toggle(isOn: $showBody) { Text("Show Muscle Map").font(.u(14.6)).foregroundStyle(.white) }.tint(.hot).pad(.horizontal, 16).frame(height: 48 * U)
+        Toggle(isOn: $showBody) { Text("Show Muscle Map").font(.u(14.6)).foregroundStyle(.white) }.tint(.hot).pad(.trailing, 2).pad(.horizontal, 16).frame(height: 48 * U)
         choice("Default Maps", "", picture, [("standard", "Standard"), ("satellite", "Satellite")]) { picture = $0 }
         choice("Feed Ordering", "Change how activities are ordered in your feed", order, [("new", "Latest"), ("old", "Oldest"), ("long", "Longest")]) { order = $0 }
         NavigationLink { ZonesView() } label: { SetRow("Training Zones", "Customize your training zones") }
@@ -129,7 +132,7 @@ struct SettingsView: View {
         NavigationLink { ClaudeView() } label: { SetRow("Claude Live Link") }
         NavigationLink { BackupView() } label: { SetRow("Restore a Backup") }
     }
-    private func value(_ t: String) -> some View { Text(t).font(.u(12.6)).foregroundStyle(Color.faint) }
+    private func value(_ t: String) -> some View { Text(t).font(.u(12.6)).foregroundStyle(Color(hex: 0x929292)) }
     private func choice(_ title: String, _ text: String, _ now: String, _ all: [(String, String)], _ set: @escaping (String) -> Void) -> some View {
         Menu { Picker(title, selection: Binding(get: { now }, set: set)) { ForEach(all, id: \.0) { Text($0.1).tag($0.0) } } } label: { SetRow(title: title, text: text) { value(all.first { $0.0 == now }?.1 ?? "") } }
     }
@@ -141,7 +144,7 @@ private struct Seal: Shape {
         var p = Path(); let c = CGPoint(x: r.midX, y: r.midY), n = 180, w = min(r.width, r.height) / 2
         for i in 0...n {
             let a: Double = Double(i) / Double(n) * 2.0 * Double.pi
-            let d: Double = Double(w) * (0.965 + 0.035 * cos(a * 24.0))
+            let d: Double = Double(w) * (0.975 + 0.025 * cos(a * 24.0))
             let q = CGPoint(x: c.x + CGFloat(d * cos(a)), y: c.y + CGFloat(d * sin(a)))
             if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
         }
@@ -158,7 +161,7 @@ struct DevicesView: View {
         let recent = Day.text(Day.add(.now, -90)), names = Set(log.runs.filter { $0.day > recent && !$0.from.isEmpty && $0.from != "Typed in" }.map(\.from)).sorted()
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Strip("Manage devices").pad(.top, 6)
+                Strip("Manage devices")
                 Group {
                     Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device", text: "Let your watch’s own app save its workouts to Apple Health. Contour picks them up from there.", big: true) }
                     ForEach(names, id: \.self) { IconRow(icon: "g-dev", title: $0, text: "Workouts come in by themselves", mark: .tick, big: true) }

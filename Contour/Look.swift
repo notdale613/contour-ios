@@ -13,7 +13,7 @@ extension Color {
     static let raised = Color(hex: 0x1E1E1C)
     static let field = Color(hex: 0x3B3A38)
     static let line = Color(hex: 0x434240)
-    static let soft = Color(hex: 0xE4E4DF)
+    static let soft = Color.white
     static let dim = Color(hex: 0xA9A9A4)
     static let faint = Color(hex: 0x6D6B66)
     static let skin = Color(hex: 0x503732)
@@ -136,7 +136,7 @@ struct Face: View {
 struct Go: View {
     var body: some View {
         Path { p in p.move(to: CGPoint(x: 3.6 * U, y: 1.9 * U)); p.addLine(to: CGPoint(x: 9.1 * U, y: 7.5 * U)); p.addLine(to: CGPoint(x: 3.6 * U, y: 13.1 * U)) }
-            .stroke(Color.soft, style: StrokeStyle(lineWidth: 1.35 * U, lineCap: .round, lineJoin: .round)).size(15).accessibilityHidden(true)
+            .stroke(Color(hex: 0xCFCFCE), style: StrokeStyle(lineWidth: 1.2 * U, lineCap: .round, lineJoin: .round)).size(15).accessibilityHidden(true)
     }
 }
 

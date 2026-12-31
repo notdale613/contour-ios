@@ -74,8 +74,9 @@ struct RoutePicture: View {
             shot.image.draw(at: .zero)
             let p = UIBezierPath()
             for (i, c) in path.enumerated() { let q = shot.point(for: c); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
-            p.lineWidth = 4; p.lineCapStyle = .round; p.lineJoinStyle = .round
-            UIColor(Color.contour).setStroke(); p.stroke()
+            p.lineCapStyle = .round; p.lineJoinStyle = .round
+            p.lineWidth = 4; UIColor(white: 0.08, alpha: 0.85).setStroke(); p.stroke()
+            p.lineWidth = 2.4; UIColor(red: 0.84, green: 0.25, blue: 0.03, alpha: 1).setStroke(); p.stroke()
         }
         Self.cache.setObject(made, forKey: key); image = made
     }

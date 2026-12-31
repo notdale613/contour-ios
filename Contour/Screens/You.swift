@@ -148,7 +148,7 @@ private struct ProgressPart: View {
                     VStack(alignment: .leading, spacing: 2 * U) { Text(i == 0 ? "\(n ?? "") PR" : "2nd-fastest \(n ?? "")").font(.u(14.6)); Text(Day.nice(e.run.day)).font(.u(10.8)).foregroundStyle(Color.soft) }
                     Spacer(); Text((e.exact ? "" : "about ") + Units.clock(e.sec)).font(.u(14.6)).monospacedDigit()
                 }
-                .pad(.trailing, 24).pad(.top, i == 0 ? 17 : 23)
+                .pad(.trailing, 24).pad(.top, i == 0 ? 20.5 : 23)
             }
         }
         .overlay(alignment: .bottomTrailing) { Go().padding(12 * U) }
@@ -205,14 +205,14 @@ private struct ProgressPart: View {
         let from = Day.text(Day.add(.now, -30)), recent = log.runs.filter { $0.day > from }, names = Dictionary(grouping: recent) { $0.from.isEmpty ? "Typed in" : $0.from }.mapValues { $0.map(\.day).max() ?? "" }.sorted { $0.value > $1.value }.prefix(4)
         return Tile {
             Heading("Data Sources")
-            Text("Active sources from the last 30 days").font(.u(12.4)).foregroundStyle(Color.soft).pad(.top, 12).pad(.bottom, 14)
+            Text("Active sources from the last 30 days").font(.u(12.4)).foregroundStyle(Color.soft).pad(.top, 12).pad(.bottom, 18)
             ForEach(Array(names), id: \.key) { n in
                 let d = Calendar.current.dateComponents([.day], from: Day.date(n.value), to: Calendar.current.startOfDay(for: .now)).day ?? 0
                 Source(icon: n.key == "Typed in" ? "g-pen" : "g-dev", title: n.key, text: d < 1 ? "Last used today" : d < 2 ? "Last used yesterday" : "Last used \(d) days ago", go: false)
             }
             NavigationLink { DevicesView() } label: { Source(icon: "g-link", title: "Connect Apple Health", text: "Workouts come in by themselves") }.buttonStyle(Quiet())
             NavigationLink(value: Stop.claude) { Source(icon: "g-blocks", title: "Connect to Claude", text: "Chat about your own activities and training") }.buttonStyle(Quiet())
-            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.wide(.trailing).pad(.trailing, 8.9)
+            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.wide(.trailing).pad(.trailing, 8.9).pad(.top, 4)
         }
     }
 }
@@ -242,7 +242,7 @@ struct Source: View {
             Icon(icon, 25).size(32).offset(x: 3.8 * U); VStack(alignment: .leading, spacing: 3 * U) { Text(title).font(.u(12.6)); Text(text).font(.u(11)).foregroundStyle(Color.soft).multilineTextAlignment(.leading) }
             Spacer(minLength: 4); if go { Go().pad(.trailing, 7) }
         }
-        .frame(minHeight: 65 * U).tappable()
+        .pad(.vertical, 17).frame(minHeight: 65 * U).tappable()
     }
 }
 
@@ -252,12 +252,12 @@ struct PredictionRow: View {
     var body: some View {
         if let s = log.predict(m) {
             let was = log.predict(m, before: Day.add(.now, -30)), d = was.map { Int(($0 - s).rounded()) } ?? 0
-            HStack(spacing: 12 * U) {
-                Icon(art, 40)
-                VStack(alignment: .leading, spacing: 0) { Text(Units.clock(s)).font(.u(17, .semibold)).frame(height: 22 * U); Text(Units.pace(s, m)).font(.u(12.3)).foregroundStyle(Color.soft).frame(height: 17 * U) }
+            HStack(spacing: 9 * U) {
+                Icon(art, 43)
+                VStack(alignment: .leading, spacing: 0) { Text(Units.clock(s)).font(.u(17, .bold)).frame(height: 22 * U); Text(Units.pace(s, m)).font(.u(12.3)).foregroundStyle(Color.soft).frame(height: 19 * U).pad(.top, 1.4) }
                 Spacer()
                 if d != 0 {
-                    HStack(spacing: 4 * U) { Image(systemName: d > 0 ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill").font(.u(8)); Text(Units.clock(Double(abs(d)))).font(.u(11.4, .bold)).foregroundStyle(.white) }
+                    HStack(spacing: 4 * U) { Wedge().rotation(.degrees(d > 0 ? 0 : 180)).size(9.4, 6.5); Text(Units.clock(Double(abs(d)))).font(.u(11.4, .bold)).foregroundStyle(.white) }
                         .foregroundStyle(d > 0 ? Color.good : .orange).pad(.horizontal, 5).frame(height: 19 * U).background((d > 0 ? Color(hex: 0x2C5313) : Color(hex: 0x5C3A10)), in: RoundedRectangle(cornerRadius: 2 * U))
                         .accessibilityLabel("\(Units.clock(Double(abs(d)))) \(d > 0 ? "faster" : "slower") than 30 days ago")
                 }
@@ -265,6 +265,11 @@ struct PredictionRow: View {
             .pad(.trailing, 24)
         }
     }
+}
+
+/// A flat triangle that points down.
+private struct Wedge: Shape {
+    func path(in r: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: r.minX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)); p.closeSubpath(); return p }
 }
 
 struct Bubbles: View {

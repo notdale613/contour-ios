@@ -115,8 +115,8 @@ extension Units {
 
 extension Day {
     static func span(_ a: Date) -> String {
-        let b = add(a, 6), same = Calendar.current.isDate(a, equalTo: b, toGranularity: .year), f = Date.FormatStyle.dateTime.month(.abbreviated).day()
-        return a.formatted(f) + " – " + (same ? b.formatted(f) : b.formatted(f.year()))
+        let b = add(a, 6), f = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        return a.formatted(f) + " – " + b.formatted(f.year())
     }
     static func nice(_ s: String) -> String { date(s).formatted(.dateTime.month(.abbreviated).day().year()) }
     /// Today at 1:38 PM, Yesterday at 8:20 AM, December 28, 2026 at 1:56 PM
@@ -124,6 +124,6 @@ extension Day {
         let d = date(day), c = Calendar.current, word = c.isDateInToday(d) ? "Today" : c.isDateInYesterday(d) ? "Yesterday" : d.formatted(.dateTime.month(short ? .abbreviated : .wide).day().year())
         let p = time.split(separator: ":").compactMap { Int($0) }
         guard p.count >= 2, let t = c.date(bySettingHour: p[0], minute: p[1], second: 0, of: d) else { return word }
-        return word + " at " + t.formatted(date: .omitted, time: .shortened)
+        return word + " at " + t.formatted(date: .omitted, time: .shortened).replacingOccurrences(of: "\u{202F}", with: "\u{00A0}")
     }
 }

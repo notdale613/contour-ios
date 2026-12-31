@@ -35,7 +35,7 @@ struct ActivityView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     let on = log.saved(run)
                     Button { Task { if !(await log.bookmark(run, track)) { failed = true } } } label: {
-                        if map { HStack(spacing: 7 * U) { Icon(on ? "g-mark-on" : "g-mark-off", 25.2); Text(on ? "Saved" : "Save Route").font(.u(12.8, .semibold)).foregroundStyle(.white) }.padding(.horizontal, 6 * U) } else { BarIcon(on ? "g-mark-on" : "g-mark-off") }
+                        if map { HStack(spacing: 3 * U) { Icon(on ? "g-mark-on" : "g-mark-off", 25.2); Text(on ? "Saved" : "Save Route").font(.u(12.5, .bold)).foregroundStyle(.white) }.padding(.horizontal, 6 * U) } else { BarIcon(on ? "g-mark-on" : "g-mark-off") }
                     }
                     .accessibilityLabel(on ? "Remove from saved" : run.line.isEmpty ? "Bookmark" : "Save Route")
                 }
@@ -46,7 +46,7 @@ struct ActivityView: View {
                         if run.kind == "strength" { Button("Change Muscles", systemImage: "figure.strengthtraining.traditional") { choosing = true } }
                         Button("Trim, Photos, Shoes and Date", systemImage: "slider.horizontal.3") { more = true }
                         Button("Delete", systemImage: "trash", role: .destructive) { dropping = true }
-                    } label: { BarIcon("g-dots") }.accessibilityLabel("More")
+                    } label: { BarIcon("g-dots", 31) }.accessibilityLabel("More")
                 }
             }
         }

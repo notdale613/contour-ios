@@ -40,7 +40,7 @@ struct GroupsView: View {
         if local.isEmpty { none("No local events coming up.") } else {
             ScrollView(.horizontal) { HStack(spacing: 9 * U) { ForEach(local) { e in Button { chosen = e } label: { LocalCard(event: e) }.buttonStyle(Quiet()) } }.pad(.horizontal, 16).scrollTargetLayout() }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned)
         }
-        head("Races", "race").pad(.top, 16)
+        head("Races", "race").offset(y: 1.3 * U).pad(.top, 16)
         if races.isEmpty { none("No races coming up.") } else {
             ScrollView(.horizontal) { HStack(spacing: 12 * U) { ForEach(races) { e in Button { chosen = e } label: { RaceCard(event: e) }.buttonStyle(Quiet()) } }.pad(.horizontal, 16).scrollTargetLayout() }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned)
         }
@@ -139,7 +139,7 @@ struct PlacePicture: View {
         let name = Data(place.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_").prefix(120)
         return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("place-\(name).jpg")
     }
-    private static func find(_ place: String) async -> UIImage? {
+    static func find(_ place: String) async -> UIImage? {
         guard !place.isEmpty else { return nil }
         if let p = kept[place] { return p }
         if let f = file(place), let d = try? Data(contentsOf: f), let p = UIImage(data: d) { kept[place] = p; return p }
@@ -195,8 +195,8 @@ struct LocalCard: View {
     let event: Event
     var body: some View {
         HStack(spacing: 16 * U) {
-            Calendar1(day: event.day)
-            VStack(alignment: .leading, spacing: 10 * U) {
+            Calendar1(day: event.day).offset(y: -1.8 * U)
+            VStack(alignment: .leading, spacing: 11 * U) {
                 Text(event.name).font(.u(16, .bold)).lineLimit(1)
                 HStack(spacing: 4 * U) { Icon("g-run", 16); Text((["Running", event.place].filter { !$0.isEmpty }).joined(separator: " · ")).font(.u(12.4)).lineLimit(1) }
                 Text([event.by, event.weekly ? "Every week" : ahead(event.day)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.u(12.4)).lineLimit(1)

@@ -33,7 +33,7 @@ struct SearchView: View {
         HStack(spacing: 0) {
             ForEach(Array([("Recent", "g-timer"), ("Longest", "g-path"), ("Saved", "g-mark-off")].enumerated()), id: \.offset) { i, x in
                 Button { sort = i } label: {
-                    VStack(spacing: 5 * U) { Icon(x.1, 25); Text(x.0).font(.u(10.5, .bold)) }.opacity(sort == i ? 1 : 0.76).wide(.center).frame(height: 60 * U)
+                    VStack(spacing: 5 * U) { Icon(x.1, 25); Text(x.0).font(.u(10.5, .bold)) }.offset(y: -1.7 * U).opacity(sort == i ? 1 : 0.76).wide(.center).frame(height: 60 * U)
                         .overlay(alignment: .bottom) { if sort == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }
                 }
                 .buttonStyle(Quiet()).accessibilityAddTraits(sort == i ? .isSelected : [])

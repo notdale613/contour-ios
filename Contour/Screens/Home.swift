@@ -108,7 +108,7 @@ private struct RacePill: View {
             Icon("g-flag-on", 16)
             Text(log.raceDays.map { $0 == 0 ? "Race day" : $0 == 1 ? "1 day" : "\($0) days" } ?? Units.far(log.sum(Day.monday(.now)).dist)).font(.u(12.6, .bold)).foregroundStyle(.white)
         }
-        .frame(width: 97 * U, height: 36 * U).background(.black, in: Capsule()).overlay { Capsule().strokeBorder(.white.opacity(0.13), lineWidth: 0.7) }
+        .frame(width: 97 * U, height: 36 * U).background(.black, in: Capsule()).overlay { Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1) }
     }
 }
 
@@ -129,7 +129,7 @@ private struct Streak: View {
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging).scrollPosition(id: $page).scrollIndicators(.hidden).frame(height: 142 * U)
-            HStack(spacing: 7.6 * U) { ForEach(0..<4, id: \.self) { i in Circle().fill(i == (page ?? 0) ? .white : Color(hex: 0x4A4A4A)).size(5.7) } }
+            HStack(spacing: 7.6 * U) { ForEach(0..<4, id: \.self) { i in Circle().fill(i == (page ?? 0) ? .white : Color(hex: 0x3D3D3D)).size(5.7) } }
                 .frame(height: 20 * U).offset(y: -3 * U).accessibilityHidden(true)
         }
         .background(Color.page).pad(.bottom, 3)
@@ -139,7 +139,7 @@ private struct Streak: View {
         let monday = Day.monday(.now), today = Day.text(.now)
         return ZStack(alignment: .topLeading) {
             HStack {
-                Text("Your streak").font(.u(12.7, .semibold)); Spacer()
+                Text("Your streak").font(.u(12.4, .bold)); Spacer()
                 ShareLink(item: "\(log.streak) week streak in Contour") {
                     HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(10.9, .bold)) }
                         .frame(width: 73 * U, height: 31 * U).overlay { Capsule().strokeBorder(.white.opacity(0.42), lineWidth: 0.9) }.contentShape(Capsule())
@@ -149,7 +149,7 @@ private struct Streak: View {
             NavigationLink(value: Stop.progress("streak")) {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
-                        Tinted("g-flame", 43, .hot).size(43, 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
+                        Tinted("g-flame", 41, .hot).size(43, 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
                         Text(log.streak == 1 ? "Week" : "Weeks").font(.u(11, .semibold)).foregroundStyle(Color.hot).frame(height: 14 * U).pad(.top, 2)
                     }
                     .frame(width: 60 * U).offset(x: 26 * U, y: 62.5 * U)
@@ -255,7 +255,7 @@ struct FeedCard: View {
         Band {
             NavigationLink(value: Stop.run(run.id)) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind), place: spot).pad(.top, 24)
+                    Who(line: Day.when(run.day, run.time, short: true) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind), place: spot).pad(.top, 24)
                     Text(run.name).font(.u(19.6, .bold)).multilineTextAlignment(.leading).pad(.top, 25)
                     HStack(spacing: 24.6 * U) { ForEach(mainStats(run), id: \.0) { Num(name: $0.0, value: $0.1) } }.pad(.top, 19)
                     if !run.notes.isEmpty { Text(run.notes).font(.u(13)).foregroundStyle(Color.soft).lineLimit(3).multilineTextAlignment(.leading).pad(.top, 10) }

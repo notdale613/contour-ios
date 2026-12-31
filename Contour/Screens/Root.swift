@@ -14,8 +14,14 @@ struct RootView: View {
     enum Tab: Hashable { case home, maps, record, groups, you }
 
     init() {
-        UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 9.8, weight: .bold)], for: .normal)
-        UITabBarItem.appearance().titlePositionAdjustment = UIOffset(horizontal: 0, vertical: -1.7)
+        let look = UITabBarAppearance(); look.configureWithDefaultBackground()
+        for item in [look.stackedLayoutAppearance, look.inlineLayoutAppearance, look.compactInlineLayoutAppearance] {
+            for (state, color) in [(item.normal, UIColor.white), (item.selected, UIColor(Color.hot))] {
+                state.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 9.8, weight: .bold), .foregroundColor: color]
+                state.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: -2.5)
+            }
+        }
+        UITabBar.appearance().standardAppearance = look; UITabBar.appearance().scrollEdgeAppearance = look
     }
 
     var body: some View {
@@ -26,6 +32,12 @@ struct RootView: View {
         }
         .environmentObject(log)
         .background(Color.black.ignoresSafeArea())
+        // the pictures of the next races are there before the page is opened
+        .task(id: log.loaded) {
+            guard log.loaded else { return }
+            try? await Task.sleep(for: .seconds(4))
+            for e in Event.coming("race", log).prefix(3) where !Task.isCancelled { _ = await PlacePicture.find(e.place) }
+        }
     }
 
     private var tabs: some View {

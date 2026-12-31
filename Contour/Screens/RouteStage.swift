@@ -77,7 +77,7 @@ struct RouteStage<Page: View>: View {
             VStack(spacing: 9 * U) {
                 Menu {
                     Picker("Map", selection: $look) { Text("Standard").tag("standard"); Text("Satellite").tag("satellite") }
-                } label: { round("g-layers", 40, 24) }.accessibilityLabel("Map type")
+                } label: { round("g-layers", 40, 28.7) }.accessibilityLabel("Map type")
                 Button { tilt.toggle() } label: { Text("3D").font(.u(16, .medium)).foregroundStyle(tilt ? Color.hot : .white).size(40).background(Color.page, in: Circle()) }.accessibilityAddTraits(tilt ? .isSelected : [])
             }
             .offset(x: 319 * U, y: 111 * U)
