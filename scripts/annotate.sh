@@ -5,6 +5,6 @@ LOG="$(mktemp)"
 "$@" 2>&1 | tee "$LOG"
 CODE=$?
 if [ "$CODE" != 0 ]; then
-  { grep -E "error:|\*\* .* FAILED|closed by itself" "$LOG" | sort -u | head -8; tail -2 "$LOG"; } | while IFS= read -r line; do echo "::error::${line//$PWD\//}"; done
+  ALL="$({ grep -E "error:|\*\* .* FAILED|closed by itself" "$LOG" | sort -u | head -40; tail -2 "$LOG"; })"; ALL="${ALL//$PWD\//}"; ALL="${ALL//%/%25}"; echo "::error::${ALL//$'\n'/%0A}"
 fi
 exit "$CODE"

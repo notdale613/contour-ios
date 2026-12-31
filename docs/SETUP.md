@@ -93,6 +93,10 @@ They get an email, install Apple's **TestFlight** app, install Contour, open it 
 - **Every TestFlight build stops working after 90 days.** Set a reminder to pull the newest code and run the TestFlight workflow again about every 80 days. The tester taps Update. Their workouts stay on the phone.
 - Keep the key for that, or revoke it and make a new one each time.
 
+## Sending a new version
+
+Get the newest code into the fork (`gh repo sync $R`), then start the TestFlight workflow again. Testers in the internal group get it by themselves.
+
 ## If something goes wrong
 
 | You see | Do this |
@@ -101,6 +105,7 @@ They get an email, install Apple's **TestFlight** app, install Contour, open it 
 | `Cloud signing permission error` | The key is not an Admin key. Make a new one |
 | A message about an agreement | The Account Holder has to accept it on developer.apple.com or in App Store Connect, Business |
 | `no Apple Health permission` | Run `node scripts/asc.mjs appid`, then build again |
+| The profile does not include `healthkit.background-delivery` | On developer.apple.com, Identifiers, open the App ID, turn HealthKit off and on, save, then build again. If it still fails, remove that one line from `project.yml`: workouts then reach Claude when Contour is opened, not while it is closed |
 | The name is taken | Pick another name for the app page. Nothing in the code changes |
 | The build does not appear | Wait 15 minutes, then read the email Apple sends to the account owner |
 | "The job was not acquired by Runner" | GitHub has no free Macs of that kind. Use `gh workflow run testflight.yml --repo $R -f mac=macos-15-intel` |
@@ -112,4 +117,5 @@ They get an email, install Apple's **TestFlight** app, install Contour, open it 
 - `web/` and `web/native.js` are tested with invented workouts (`node test/native.js`).
 - The app compiles, and starts in an iPhone simulator without closing (**Check** workflow, December 31, 2026). Nobody has used it by hand yet.
 - `scripts/asc.mjs` and the upload have never run against a real Apple account.
-- Reading real workouts has not been tried on an iPhone.
+- The live link (`server/`) is tested on a computer with a real MCP client. It has not run on Cloudflare or with a real iPhone.
+- Background delivery from Apple Health has not been tried.

@@ -19,7 +19,7 @@ struct MapsView: View {
             .mapControls { MapCompass(); MapScaleView() }
             .navigationTitle("Maps").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { NavigationLink { WebPage(hash: "maps", title: "Routes", keep: true) } label: { Label("Routes", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill") } }
+                ToolbarItem(placement: .topBarLeading) { NavigationLink { WebPage(hash: "maps", title: "Routes") } label: { Label("Routes", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill") } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Map options", systemImage: "slider.horizontal.3") {
                         Picker("Show", selection: $kind) { Text("Everything").tag(""); Text("Runs").tag("run"); Text("Walks").tag("walk"); Text("Hikes").tag("hike"); Text("Rides").tag("ride") }

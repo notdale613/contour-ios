@@ -62,6 +62,9 @@ final class WebHost: NSObject, ObservableObject {
         view.evaluateJavaScript("document.documentElement.classList.toggle('bare', \(bare)); location.hash = '\(hash.filter { $0.isLetter || $0.isNumber || "-_".contains($0) })'; scrollTo(0, 0)", completionHandler: nil)
     }
 
+    /// A page reached from inside another one needs its own title row, for its back button.
+    func showTitle(_ on: Bool) { view.evaluateJavaScript("document.documentElement.classList.toggle('bare', \(!on))", completionHandler: nil) }
+
     func lookNow() { view.evaluateJavaScript("window.contourHost && void contourHost.look()", completionHandler: nil) }
 
     /// Changes a document through the page, so both sides stay the same.

@@ -28,7 +28,7 @@ struct RootView: View {
             HomeView().tabItem { Label("Home", systemImage: "house.fill") }.tag(Tab.home)
             MapsView().tabItem { Label("Maps", systemImage: "map.fill") }.tag(Tab.maps)
             RecordTab { tab = .home }.tabItem { Label("Record", systemImage: "record.circle.fill") }.tag(Tab.record)
-            NavigationStack { WebPage(hash: "groups", title: "Groups") }.tabItem { Label("Groups", systemImage: "person.3.fill") }.tag(Tab.groups)
+            NavigationStack { WebPage(hash: "groups", title: "Groups", root: true) }.tabItem { Label("Groups", systemImage: "person.3.fill") }.tag(Tab.groups)
             YouView().tabItem { Label("You", systemImage: "person.crop.circle.fill") }.tag(Tab.you)
         }
         .modifier(ShrinkingBar())
@@ -75,8 +75,8 @@ struct WebSlot: UIViewRepresentable {
 
 struct WebPage: View {
     let hash: String, title: String
-    /// The page has the same name as a native screen, so its own address must not close it.
-    var keep = false
+    /// The page fills a tab, so there is nothing to go back to.
+    var root = false
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var host = WebHost.shared
     @State private var open = false
@@ -91,7 +91,10 @@ struct WebPage: View {
             .onAppear { host.open(hash, bare: true); open = true }
             .onDisappear { open = false }
             // The page went back to a screen that is native here.
-            .onChange(of: host.at) { _, now in if open, now != hash, own.contains(now), !keep { dismiss() } }
+            .onChange(of: host.at) { _, now in
+                guard open else { return }
+                if now != hash, own.contains(now) { if root { host.open(hash, bare: true) } else { dismiss() } } else { host.showTitle(now != hash) }
+            }
     }
 }
 

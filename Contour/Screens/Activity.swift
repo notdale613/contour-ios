@@ -237,7 +237,7 @@ private struct ZoneCard: View {
 }
 private extension Int { func clamped(_ top: Int) -> Int { Swift.min(self, top) } }
 
-let bestOrder = ["400 m", "Half mile", "1 km", "1 mile", "2 mile", "5 km", "10 km", "15 km", "10 mile", "20 km", "Half marathon", "30 km", "Marathon", "50 km"]
+let bestOrder = ["400 m", "Half mile", "1 km", "1 mile", "2 mile", "5K", "10K", "15K", "10 mile", "20K", "Half marathon", "Marathon"]
 func bestSort(_ a: String, _ b: String) -> Bool { (bestOrder.firstIndex(of: a) ?? 99, a) < (bestOrder.firstIndex(of: b) ?? 99, b) }
 
 private struct BestCard: View {
