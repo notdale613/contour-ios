@@ -49,6 +49,7 @@ struct SearchView: View {
         HStack { Text("\(list.count) \(list.count == 1 ? "ACTIVITY" : "ACTIVITIES")").font(.u(11, .bold)); Spacer(); if short, list.count > 4 { Button("See All") { withAnimation { all = true } }.buttonStyle(Pill(look: .hot, height: 28, size: 11.4, wide: false)) } }
             .pad(.horizontal, 16).frame(height: 56 * U)
         if list.isEmpty { Empty(art: "e-find", title: "Nothing found", text: sort == 2 && text.isEmpty ? "Activities you like or bookmark show up here." : "Try another word.") }
+        Color.clear.frame(height: 0).pad(.top, -9)
         ForEach(short ? Array(list.prefix(4)) : list) { r in
             NavigationLink(value: Stop.run(r.id)) {
                 HStack(spacing: 12 * U) {
@@ -65,7 +66,7 @@ struct SearchView: View {
             Text("Bring in anything that is missing").font(.u(14.6))
             Button { WebHost.shared.lookNow() } label: { HStack(spacing: 8 * U) { Icon("g-share", 17); Text("Check Apple Health") } }.buttonStyle(Pill(look: .fill, height: 34))
         }
-        .pad(.horizontal, 16).pad(.vertical, 14)
+        .pad(.horizontal, 16).pad(.top, 4).pad(.bottom, 14)
     }
 
     @ViewBuilder private var clubs: some View {

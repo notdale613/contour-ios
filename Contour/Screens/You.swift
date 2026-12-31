@@ -46,7 +46,7 @@ struct YouView: View {
                 VStack(alignment: .leading, spacing: 0) { Text(log.shownName).font(.u(19.6, .bold)).frame(height: 26 * U); Text("\(log.runs.count.formatted()) activit\(log.runs.count == 1 ? "y" : "ies")").font(.u(14.6)).frame(height: 27 * U) }
             }
             .pad(.top, 4)
-            HStack(spacing: 8 * U) { Icon("g-flame", 16); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
+            HStack(spacing: 8 * U) { Color.hot.mask { Icon("g-flame", 16) }.size(16); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
             HStack(spacing: 8 * U) { Text(Units.far(month.dist) + " this month"); Text("•").font(.u(9)); Text(Units.far(year.dist) + " this year") }.font(.u(14.6)).frame(height: 20 * U).pad(.top, 14.5)
             HStack(spacing: 12 * U) {
                 Button("Edit profile") { naming = true }.buttonStyle(Pill())
@@ -265,7 +265,7 @@ struct StreakTile: View {
         Tile {
             HStack(spacing: 6 * U) { Heading("Streak"); Spacer(); Text("This month").font(.u(11)).foregroundStyle(Color.dim); Go() }
             HStack(alignment: .top) {
-                VStack(spacing: 0) { Icon("g-flame", 66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 8)
+                VStack(spacing: 0) { Color.hot.mask { Icon("g-flame", 66) }.size(66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 8)
                 Spacer()
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(10 * U), spacing: 8 * U), count: 7), spacing: 8 * U) {
                     ForEach(0..<(lead + n), id: \.self) { i in Circle().fill(i < lead ? .clear : days.contains(Day.text(Day.add(first, i - lead))) ? .white : Color(hex: 0x242422)).size(10) }
@@ -311,8 +311,8 @@ private struct WeeksCard: View {
                 Text(at == 11 ? "This week" : Day.span(s.start)).font(.u(16.8, .bold)).frame(height: 21 * U).pad(.top, 21.4)
                 HStack(spacing: 24.6 * U) { if far { Num(name: "Distance", value: Units.distance(s.dist)) }; Num(name: "Time", value: Units.hours(s.sec)); if far { Num(name: "Elev Gain", value: Units.climb(s.climb)) } else { Num(name: "Activities", value: "\(s.n)") } }.pad(.top, 12.4)
                 Text("Past 12 weeks").font(.u(11)).frame(height: 15 * U).pad(.top, 18)
-                WeeksChart(values: w.map { far ? $0.dist / Units.length : $0.sec / 3600 }, starts: w.map(\.start), unit: far ? Units.short : "h", at: $at).frame(height: 140 * U).pad(.top, 9)
-                NavigationLink(value: Stop.progress("weeks")) { Text("See more of your progress") }.buttonStyle(Pill()).overlay { Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.9) }.pad(.top, 8.3)
+                WeeksChart(values: w.map { far ? $0.dist / Units.length : $0.sec / 3600 }, starts: w.map(\.start), unit: far ? Units.short : "h", at: $at).frame(height: 140 * U).pad(.top, 13.4)
+                NavigationLink(value: Stop.progress("weeks")) { Text("See more of your progress") }.buttonStyle(Pill()).overlay { Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.9) }.pad(.top, 3.9)
             }
             .pad(.horizontal, 16)
         }
@@ -335,7 +335,7 @@ struct WeeksChart: View {
                     Text("\((top * Double(2 - i) / 2).formatted(.number.precision(.fractionLength(0...1)))) \(unit)").font(.u(11)).frame(height: 14 * U).offset(x: 285 * U, y: y0 + h * CGFloat(i) / 2 - 7 * U)
                 }
                 Path { q in guard let a = p.first, let b = p.last else { return }; q.move(to: CGPoint(x: a.x, y: y0 + h)); p.forEach { q.addLine(to: $0) }; q.addLine(to: CGPoint(x: b.x, y: y0 + h)) }
-                    .fill(LinearGradient(colors: [Color.hot.opacity(0.42), Color.hot.opacity(0.12)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [Color.hot.opacity(0.42), Color.hot.opacity(0.03)], startPoint: .top, endPoint: .bottom))
                 Path { q in q.addLines(p) }.stroke(Color.hot, style: StrokeStyle(lineWidth: 2.2 * U, lineJoin: .round))
                 if p.indices.contains(at) {
                     Rectangle().fill(.white).frame(width: 2 * U, height: h).offset(x: p[at].x - U, y: y0)

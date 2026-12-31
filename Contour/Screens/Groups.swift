@@ -43,7 +43,7 @@ struct GroupsView: View {
         Button("Add an Event or Race") { form = .event(nil) }.buttonStyle(Pill(look: .outline, height: 44, size: 14)).padding(16 * U)
     }
     private func head(_ t: String, _ type: String) -> some View {
-        HStack { Text(t).font(.u(19, .bold)); Spacer(); NavigationLink(value: Stop.progress("events-" + type)) { HStack(spacing: 5 * U) { Text("View all").font(.u(11.8)); Go() }.frame(height: 44 * U).tappable() }.buttonStyle(Quiet()).foregroundStyle(Color.soft) }
+        HStack { Text(t).font(.u(19, .bold)); Spacer(); NavigationLink(value: Stop.progress("events-" + type)) { HStack(spacing: 5 * U) { Text("View all").font(.u(11.3)).foregroundStyle(Color(hex: 0xC8C8C3)); Go() }.frame(height: 44 * U).tappable() }.buttonStyle(Quiet()).foregroundStyle(Color.soft) }
             .pad(.horizontal, 16).frame(height: 63 * U)
     }
     private func none(_ t: String) -> some View { Text(t).font(.u(13)).foregroundStyle(Color.dim).pad(.horizontal, 16).pad(.vertical, 12) }
@@ -142,12 +142,12 @@ struct LocalCard: View {
     var body: some View {
         HStack(spacing: 16 * U) {
             Calendar1(day: event.day)
-            VStack(alignment: .leading, spacing: 8 * U) {
+            VStack(alignment: .leading, spacing: 10 * U) {
                 Text(event.name).font(.u(16, .bold)).lineLimit(1)
                 HStack(spacing: 4 * U) { Icon("g-run", 16); Text((["Running", event.place].filter { !$0.isEmpty }).joined(separator: " · ")).font(.u(12.4)).lineLimit(1) }
                 Text([event.by, event.weekly ? "Every week" : ahead(event.day)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.u(12.4)).lineLimit(1)
             }
-            Spacer(minLength: 0)
+            .wide()
         }
         .foregroundStyle(.white).pad(.horizontal, 16).size(318, 106).background(Color.raised, in: RoundedRectangle(cornerRadius: 14 * U, style: .continuous))
     }
@@ -158,13 +158,13 @@ struct RaceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Topo().size(343, 210).overlay(alignment: .topTrailing) { Text(Day.nice(event.day)).font(.u(11, .bold)).pad(.horizontal, 8).frame(height: 23 * U).background(Color(hex: 0x3A3A38), in: RoundedRectangle(cornerRadius: 3 * U)).padding(12 * U) }
-            VStack(alignment: .leading, spacing: 5 * U) {
+            VStack(alignment: .leading, spacing: 6.2 * U) {
                 Text(event.name).font(.u(14.6, .bold)).lineLimit(1).pad(.bottom, 1)
                 if !event.place.isEmpty { row("g-pin", event.place) }
                 if !event.by.isEmpty { row("g-run", event.by) } else if event.dist > 0 { row("g-run", Units.far(event.dist)) }
                 row("g-flag-on", ahead(event.day))
             }
-            .padding(16 * U)
+            .pad(.horizontal, 16).pad(.top, 12.5).pad(.bottom, 13)
         }
         .foregroundStyle(.white).frame(width: 343 * U, alignment: .leading).background(Color.raised).clipShape(RoundedRectangle(cornerRadius: 14 * U, style: .continuous))
     }

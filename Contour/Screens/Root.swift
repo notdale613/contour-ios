@@ -13,6 +13,8 @@ struct RootView: View {
     @StateObject private var log = Log.shared
     enum Tab: Hashable { case home, maps, record, groups, you }
 
+    init() { UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 10, weight: .semibold)], for: .normal) }
+
     var body: some View {
         ZStack {
             // The shared page stays alive back here, because it files the workouts.

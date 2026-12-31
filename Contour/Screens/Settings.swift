@@ -25,10 +25,10 @@ struct IconRow: View {
         HStack(spacing: 14 * U) {
             Group { if white { Color.white.mask { Icon(icon, 27) } } else { Icon(icon, size == 32 ? 27 : size) } }.size(38)
             VStack(alignment: .leading, spacing: 4 * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
-            Spacer(minLength: 6 * U)
+            Spacer(minLength: 0)
             switch mark { case .go: Go(); case .tick: Image(systemName: "checkmark").font(.u(16)).foregroundStyle(Color.hot); case .none: EmptyView() }
         }
-        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 12).frame(minHeight: 70 * U).tappable()
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 14).frame(minHeight: 70 * U).tappable()
     }
 }
 
@@ -47,7 +47,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Strip("Training")
+                Strip("Training", height: 60)
                 NavigationLink { RaceView() } label: { race }.background(.black)
                 NavigationLink { RaceView() } label: { IconRow(icon: raceArt, title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 36) }
                 NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 36) }
@@ -76,17 +76,17 @@ struct SettingsView: View {
         HStack(spacing: 12 * U) {
             ZStack {
                 Seal().fill(LinearGradient(colors: [Color(hex: 0xFF5A1F), Color(hex: 0xB02303)], startPoint: .topLeading, endPoint: .bottomTrailing)); Seal().stroke(.white.opacity(0.25), lineWidth: 1).padding(6 * U)
-                VStack(spacing: -3 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 32 : 40, .heavy)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
+                VStack(spacing: -3 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 30 : 36, .heavy)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
             }
-            .size(116)
+            .size(106)
             VStack(alignment: .leading, spacing: 7 * U) {
                 Text(log.raceDays == nil ? "Pick your next race" : "Get ready for your \(log.raceName)").font(.u(15.6, .bold)).multilineTextAlignment(.leading)
                 Text(raceText).font(.u(12.6)).lineSpacing(2 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white).pad(.horizontal, 6).frame(height: 133 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12 * U, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
-        .pad(.horizontal, 16).pad(.bottom, 16)
+        .foregroundStyle(.white).pad(.horizontal, 6).frame(height: 118 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12 * U, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
+        .pad(.horizontal, 16).pad(.bottom, 14)
     }
     private var raceArt: String { ["5K": "e-r5k", "10K": "e-r10k", "Half Marathon": "e-rhalf"][log.raceName] ?? "e-rfull" }
     private var raceText: String {

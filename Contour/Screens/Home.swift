@@ -121,7 +121,7 @@ private struct Streak: View {
             }
             .scrollTargetBehavior(.paging).scrollPosition(id: $page).scrollIndicators(.hidden).frame(height: 142 * U)
             HStack(spacing: 7.6 * U) { ForEach(0..<4, id: \.self) { i in Circle().fill(i == (page ?? 0) ? .white : Color(hex: 0x4A4A4A)).size(5.7) } }
-                .frame(height: 20 * U).accessibilityHidden(true)
+                .frame(height: 20 * U).offset(y: -3 * U).accessibilityHidden(true)
         }
         .background(Color.page).pad(.bottom, 3)
     }
@@ -132,7 +132,7 @@ private struct Streak: View {
             HStack {
                 Text("Your streak").font(.u(12.7, .semibold)); Spacer()
                 ShareLink(item: "\(log.streak) week streak in Contour") {
-                    HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(11.6, .semibold)) }
+                    HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(11.2, .semibold)) }
                         .frame(width: 73 * U, height: 31 * U).overlay { Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.9) }.contentShape(Capsule())
                 }
             }
@@ -140,17 +140,17 @@ private struct Streak: View {
             NavigationLink(value: Stop.progress("streak")) {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
-                        Icon("g-flame", 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
-                        Text(log.streak == 1 ? "Week" : "Weeks").font(.u(11, .semibold)).foregroundStyle(Color.hot).frame(height: 14 * U)
+                        Color.hot.mask { Icon("g-flame", 43) }.size(43, 45).overlay { Text("\(log.streak)").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x150A05)).offset(y: 7.5 * U) }
+                        Text(log.streak == 1 ? "Week" : "Weeks").font(.u(11, .semibold)).foregroundStyle(Color.hot).frame(height: 14 * U).pad(.top, 2)
                     }
-                    .frame(width: 60 * U).offset(x: 26 * U, y: 61 * U)
+                    .frame(width: 60 * U).offset(x: 26 * U, y: 62.5 * U)
                     ForEach(0..<7, id: \.self) { i in
                         let d = Day.add(monday, i), done = log.runs.filter { $0.day == Day.text(d) }
                         VStack(spacing: 13.5 * U) {
                             Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11.6)).foregroundStyle(Color(hex: 0xC4C4BF)).frame(height: 15 * U)
                             if let r = done.last {
                                 Circle().fill(.white).size(26).overlay { Icon(Art.kind(r.kind), 18).colorInvert() }
-                                    .overlay(alignment: .topTrailing) { if done.count > 1 { Circle().fill(.white).size(8).background { Circle().fill(Color.page).size(11) }.offset(x: 1.5 * U, y: -3 * U) } }
+                                    .overlay(alignment: .topTrailing) { if done.count > 1 { Circle().fill(.white).size(8).background { Circle().fill(Color.page).size(11) }.offset(x: 4 * U, y: 0) } }
                             } else {
                                 Text("\(Calendar.current.component(.day, from: d))").font(.u(11.6)).foregroundStyle(Day.text(d) == today ? .white : Color.faint).size(26)
                             }
@@ -241,7 +241,7 @@ struct FeedCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Who(line: Day.when(run.day, run.time) + (run.from.isEmpty ? "" : " · " + run.from), icon: Art.kind(run.kind), place: places.name(run)).pad(.top, 24)
                     Text(run.name).font(.u(19.6, .bold)).multilineTextAlignment(.leading).pad(.top, 25)
-                    HStack(spacing: 24.6 * U) { ForEach(mainStats(run), id: \.0) { Num(name: $0.0, value: $0.1) } }.pad(.top, 16)
+                    HStack(spacing: 24.6 * U) { ForEach(mainStats(run), id: \.0) { Num(name: $0.0, value: $0.1) } }.pad(.top, 19)
                     if !run.notes.isEmpty { Text(run.notes).font(.u(13)).foregroundStyle(Color.soft).lineLimit(3).multilineTextAlignment(.leading).pad(.top, 10) }
                     if highlight == "photo" { Shots(ids: run.photos); art } else { art; Shots(ids: run.photos) }
                     Private().pad(.top, 13)

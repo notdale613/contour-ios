@@ -20,11 +20,17 @@ extension Color {
     static let good = Color(hex: 0x87E44D)
 }
 
-extension Font {
-    static func u(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size * U, weight: weight) }
+/// A letter size of the design. Small letters stand a little closer together than the system sets them.
+struct Letters {
+    let size: CGFloat, weight: Font.Weight
+    static func u(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Letters { Letters(size: size, weight: weight) }
+    var font: Font { .system(size: size * U, weight: weight) }
+    var tight: CGFloat { (size < 13 ? -0.32 : size < 15 ? -0.23 : size < 16 ? -0.08 : 0) * U }
 }
+extension Text { func font(_ l: Letters) -> Text { font(l.font).kerning(l.tight) } }
 
 extension View {
+    func font(_ l: Letters) -> some View { font(l.font).kerning(l.tight) }
     func size(_ w: CGFloat, _ h: CGFloat? = nil) -> some View { frame(width: w * U, height: (h ?? w) * U) }
     func pad(_ e: Edge.Set, _ n: CGFloat) -> some View { padding(e, n * U) }
     func wide(_ a: Alignment = .leading) -> some View { frame(maxWidth: .infinity, alignment: a) }
@@ -105,7 +111,13 @@ struct Face: View {
     }
 }
 
-struct Go: View { var body: some View { Icon("g-go", 15) } }
+/// The thin arrow at the end of a row.
+struct Go: View {
+    var body: some View {
+        Path { p in p.move(to: CGPoint(x: 3.4 * U, y: 1.2 * U)); p.addLine(to: CGPoint(x: 9.4 * U, y: 7.5 * U)); p.addLine(to: CGPoint(x: 3.4 * U, y: 13.8 * U)) }
+            .stroke(Color.soft, style: StrokeStyle(lineWidth: 1.35 * U, lineCap: .round, lineJoin: .round)).size(15).accessibilityHidden(true)
+    }
+}
 
 // MARK: Bar buttons. On iOS 26 the bar itself makes them round glass.
 
@@ -173,11 +185,11 @@ struct Heading: View {
 /// The black strip with a small capital title, as in Settings.
 struct Strip: View {
     let title: String
-    var note = ""
-    init(_ t: String, _ note: String = "") { title = t; self.note = note }
+    var note = "", height: CGFloat = 44
+    init(_ t: String, _ note: String = "", height: CGFloat = 44) { title = t; self.note = note; self.height = height }
     var body: some View {
         HStack { Text(title.uppercased()).font(.u(11, .bold)); Spacer(); Text(note).font(.u(11)).foregroundStyle(Color.dim) }
-            .pad(.horizontal, 16).frame(height: 44 * U).wide().background(.black).accessibilityAddTraits(.isHeader)
+            .pad(.horizontal, 16).frame(height: height * U).wide().background(.black).accessibilityAddTraits(.isHeader)
     }
 }
 
