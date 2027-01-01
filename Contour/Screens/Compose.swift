@@ -51,7 +51,7 @@ struct PostView: View {
             .onAppear { if pickFirst { picking = true } else { typing = true } }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .alert("Some photos could not be read.", isPresented: $unread) {}
-            .confirmationDialog("Discard this post?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
+            .alert("Discard this post?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
             .onDisappear { if !picking { Kept.items = [:] } }
             .interactiveDismissDisabled(ready)
             .toolbar {
@@ -178,7 +178,7 @@ struct AddView: View {
             .task(id: picked) { await fetch() }
             .onDisappear { Kept.items = [:] }
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white) } }
-            .confirmationDialog("Discard this activity?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
+            .alert("Discard this activity?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
         }
     }
     private var part: String { let h = Calendar.current.component(.hour, from: at); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening" }
