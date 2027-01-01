@@ -49,6 +49,13 @@ wait $X && CODE=0 || CODE=$?; kill $GUARD 2>/dev/null || true
 try
 # a simulator that was not ready yet has tested nothing
 if [ "$CODE" != 0 ] && { grep -q "failed to initialize for UI testing" "$SHOTS/log.txt" || ! grep -q "Test Case .* started" "$SHOTS/log.txt"; }; then say "once more, the simulator was not ready"; try; fi
+# The Mac itself stood still: an app that is stuck stops by itself after a minute and a half and leaves a report. What was not done yet is done once more.
+if [ "$CODE" != 0 ] && grep -q "stopped: nothing happened\|BUILD INTERRUPTED" "$SHOTS/log.txt" && ! ls ~/Library/Logs/DiagnosticReports/Contour*.ips > /dev/null 2>&1 && ! grep -q "error: -\[" "$SHOTS/log.txt"; then
+  REST=(); for O in ${ONLY[@]+"${ONLY[@]}"}; do grep -q "ScreensTests ${O##*/}\]' passed" "$SHOTS/log.txt" || REST+=("$O"); done
+  say "once more, the Mac stood still: ${REST[*]-}"; cp "$SHOTS/log.txt" "$SHOTS/still-log.txt"
+  xcrun simctl shutdown "$ID" || true; xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" || true; xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
+  ONLY=(${REST[@]+"${REST[@]}"}); try
+fi
 # what the app said when it stopped by itself
 if grep -q "Lost connection to the application" "$SHOTS/log.txt"; then for i in 1 2 3 4 5 6 7 8; do [ -n "$(find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" 2>/dev/null)" ] && break; sleep 10; done; fi
 find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" -exec cp {} "$SHOTS/" \; 2>/dev/null || true

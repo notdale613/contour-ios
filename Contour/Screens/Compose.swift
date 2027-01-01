@@ -185,7 +185,7 @@ struct AddView: View {
             .background(Color.page).buttonStyle(Quiet()).scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom) {
                 Button { save() } label: { Text("Save Activity").font(.u(16, .semibold)).foregroundStyle(.white.opacity(ready ? 1 : 0.4)).wide(.center).frame(height: 47 * U).background(ready ? Color.hot : Color(hex: 0x5C210F), in: Capsule()) }
-                    .overlay(alignment: .top) { if !ready, !busy, !fetching { Text(sec == 0 ? far ? "Add the time and the distance to save it" : "Add the time to save it" : "Add the distance to save it").font(.u(11)).foregroundStyle(Color.soft).offset(y: -18 * U) } }
+                    .overlay(alignment: .top) { if !ready, !busy, !fetching, sec > 0 || !dist.isEmpty || !title.isEmpty || !notes.isEmpty { Text(sec == 0 ? far ? "Add the time and the distance to save it" : "Add the time to save it" : "Add the distance to save it").font(.u(11)).foregroundStyle(Color.soft).offset(y: -18 * U) } }
                     .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.top, 10).pad(.bottom, 5).background(Color.page)
             }
             .bar("Add Activity").disabled(busy)

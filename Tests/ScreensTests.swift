@@ -192,8 +192,7 @@ final class ScreensTests: XCTestCase {
             back()
         }
         start(); tap("You"); tap("Settings"); sleep(2)
-        find("Your Race Goal"); tap("Your Race Goal"); sleep(1); let on = app.switches.firstMatch
-        if on.value as? String == "0" { on.switches.firstMatch.exists ? on.switches.firstMatch.tap() : on.tap(); sleep(1) }
+        find("Your Race Goal"); tap("Your Race Goal"); sleep(1); XCTAssertEqual(app.switches["I have a race"].value as? String, "1"); XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 8)); shot("keeps-race0")
         app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "3 h"); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "42 min"); tap("Save"); sleep(3)
         find("Your Race Goal"); tap("Your Race Goal"); sleep(2); XCTAssertEqual(app.pickerWheels.element(boundBy: 1).value as? String, "42 min"); shot("keeps-race"); back()
         stays("Body Measurements", [0: "191", 2: "151"]); stays("Training Zones", [0: "112"])
