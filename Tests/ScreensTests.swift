@@ -129,8 +129,8 @@ final class ScreensTests: XCTestCase {
         for _ in 0..<2 { app.swipeDown(velocity: 6000) }
         sleep(2); XCTAssertFalse(app.buttons["3D"].exists, "The map opened by itself")
         for _ in 0..<3 { app.swipeDown() }; if app.buttons["3D"].exists { tap("Show the activity"); sleep(1) }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.52)), withVelocity: 300, thenHoldForDuration: 0.3)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.18)).tap(); XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map-scrolled", wait: 3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.62)), withVelocity: 150, thenHoldForDuration: 0.6)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.15)).tap(); XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map-scrolled", wait: 3)
         tap("3D"); sleep(2); tap("Show the activity"); shot("map-closed", wait: 3)
     }
 

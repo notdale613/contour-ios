@@ -7,7 +7,7 @@ X="$(command -v xcodegen || true)"
 if [ -z "$X" ]; then
   D="$PWD/dist/tools"; X="$D/xcodegen/bin/xcodegen"
   if [ ! -x "$X" ]; then
-    mkdir -p "$D"; curl --http1.1 --retry 5 --retry-all-errors -fsSL --retry 3 -o "$D/x.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$V/xcodegen.zip"
+    mkdir -p "$D"; curl --http1.1 --retry 5 --retry-all-errors -fsSL -o "$D/x.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$V/xcodegen.zip"
     echo "$SUM  $D/x.zip" | shasum -a 256 -c - && unzip -qo "$D/x.zip" -d "$D"
   fi
 fi
