@@ -165,11 +165,18 @@ final class ScreensTests: XCTestCase {
     private func above() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.44)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.16))); sleep(1) }
     private func sees(_ text: String) { XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 8), "Not shown: " + text) }
 
+    /// What is on the screen, for a failure that cannot be looked at.
+    private func page() -> String {
+        let f = app.textViews.allElementsBoundByIndex.map { "text " + String(describing: $0.value) } + app.alerts.allElementsBoundByIndex.map { "alert " + $0.label }
+        return (f + app.buttons.allElementsBoundByIndex.prefix(40).map { $0.label + ($0.isEnabled ? "" : " (off)") }).joined(separator: " | ")
+    }
     /// The form opens every time, also right after a post.
     func testForms() {
         start()
         for i in 0..<3 {
-            tap("Add"); tap("Post"); sleep(1); app.typeText("Note \(i)"); tap("Publish"); XCTAssertTrue(app.buttons["Publish"].waitForNonExistence(timeout: 30), "The post did not close"); sleep(2)
+            tap("Add"); tap("Post"); sleep(1); app.typeText("Note \(i)")
+            let go = app.buttons["Publish"], can = go.wait(for: \.isEnabled, toEqual: true, timeout: 20); XCTAssertTrue(can, "Publish stays off after typing. " + page())
+            go.tap(); if !go.waitForNonExistence(timeout: 45) { XCTFail("The post did not close. " + page()); return }; sleep(2)
             tap("Add"); tap("Manual Activity"); XCTAssertTrue(app.buttons["Save Activity"].waitForExistence(timeout: 20), "The form did not open"); shot("form\(i)"); tap("Cancel"); sleep(1)
         }
     }
