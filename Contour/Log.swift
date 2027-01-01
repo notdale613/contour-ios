@@ -414,22 +414,7 @@ enum Units {
     static var length: Double { metric ? 1000 : 1609.344 }
     static var short: String { metric ? "km" : "mi" }
     static func distance(_ m: Double, _ digits: Int = 2) -> String { (m / length).formatted(.number.precision(.fractionLength(digits))) + " " + short }
-    /// A plan keeps the words it was made with, so its distances and paces are turned into the unit in use now. The same as inU in web/index.html.
-    static func words(_ text: String) -> String {
-        let f = 1.609344, km = metric
-        func pace(_ t: Substring) -> String {
-            let q = t.split(separator: ":").compactMap { Double($0) }; guard q.count == 2 else { return String(t) }
-            let s: Double = (q[0] * 60 + q[1]) * (km ? 1 / f : f); return clock((s / 5).rounded() * 5)
-        }
-        func far(_ t: Substring) -> Double { max(0.5, ((Double(t) ?? 0) * (km ? f : 1 / f) * 2).rounded() / 2) }
-        func said(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
-        let paces = try? Regex(#"(\d+:\d\d)(?: to (\d+:\d\d))? a "# + (km ? "mile" : "km"), as: (Substring, Substring, Substring?).self)
-        let lengths = try? Regex(km ? #"(\d+(?:\.\d+)?) miles?\b"# : #"(\d+(?:\.\d+)?) km\b"#, as: (Substring, Substring).self)
-        guard let paces, let lengths else { return text }
-        var t = text.replacing(paces) { m in pace(m.output.1) + (m.output.2.map { " to " + pace($0) } ?? "") + (km ? " a km" : " a mile") }
-        for (mile, metre) in [("x half mile", "x 800 m"), ("x quarter mile", "x 400 m")] { t = km ? t.replacingOccurrences(of: mile, with: metre) : t.replacingOccurrences(of: metre + "\\b", with: mile, options: .regularExpression) }
-        return t.replacing(lengths) { m in let v = far(m.output.1); return said(v) + (km ? " km" : v == 1 ? " mile" : " miles") }
-    }
+    static func words(_ text: String) -> String { PlanWords.turned(text, metric: metric) }
     static func climb(_ m: Double) -> String { Int((metric ? m : m / 0.3048).rounded()).formatted() + (metric ? " m" : " ft") }
     static func clock(_ s: Double) -> String { let n = Int(s.rounded()), h = n / 3600, m = n % 3600 / 60; return h > 0 ? String(format: "%d:%02d:%02d", h, m, n % 60) : String(format: "%d:%02d", m, n % 60) }
     static func hours(_ s: Double) -> String { let m = Int((s / 60).rounded()); return m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m" }

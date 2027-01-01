@@ -106,3 +106,22 @@ enum Merge {
         }.keys.sorted()
     }
 }
+
+enum PlanWords {
+    /// A plan keeps the words it was made with, so its distances and paces are turned into the unit in use now. The same as inU in web/index.html.
+    static func turned(_ text: String, metric km: Bool) -> String {
+        let f = 1.609344
+        func pace(_ t: Substring) -> String {
+            let q = t.split(separator: ":").compactMap { Double($0) }; guard q.count == 2 else { return String(t) }
+            let s: Double = (q[0] * 60 + q[1]) * (km ? 1 / f : f); let n = Int((s / 5).rounded() * 5); return String(format: "%d:%02d", n / 60, n % 60)
+        }
+        func far(_ t: Substring) -> Double { max(0.5, ((Double(t) ?? 0) * (km ? f : 1 / f) * 2).rounded() / 2) }
+        func said(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
+        let paces = try? Regex(#"(\d+:\d\d)(?: to (\d+:\d\d))? a "# + (km ? "mile" : "km"), as: (Substring, Substring, Substring?).self)
+        let lengths = try? Regex(km ? #"(\d+(?:\.\d+)?) miles?\b"# : #"(\d+(?:\.\d+)?) km\b"#, as: (Substring, Substring).self)
+        guard let paces, let lengths else { return text }
+        var t = text.replacing(paces) { m in pace(m.output.1) + (m.output.2.map { " to " + pace($0) } ?? "") + (km ? " a km" : " a mile") }
+        for (mile, metre) in [("x half mile", "x 800 m"), ("x quarter mile", "x 400 m")] { t = km ? t.replacingOccurrences(of: mile, with: metre) : t.replacingOccurrences(of: metre + "\\b", with: mile, options: .regularExpression) }
+        return t.replacing(lengths) { m in let v = far(m.output.1); return said(v) + (km ? " km" : v == 1 ? " mile" : " miles") }
+    }
+}

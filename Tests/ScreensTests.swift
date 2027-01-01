@@ -49,9 +49,8 @@ final class ScreensTests: XCTestCase {
         let file = try XCTUnwrap(BackupFile(Data((#"{"contour":2,"phone":"me", "docs": {"runs/a":"# + enc(tricky) + #","photos/p":"# + enc("x") + "}}").utf8)))
         XCTAssertEqual(file.phone, "me"); XCTAssertEqual(file.names, ["photos/p", "runs/a"]); XCTAssertEqual(file["runs/a"], tricky); XCTAssertNil(file["no"])
         XCTAssertNotNil(BackupFile(Data(#"{"docs":{},"contour":2}"#.utf8))); XCTAssertNil(BackupFile(Data(#"{"contour":2}"#.utf8))); XCTAssertNil(BackupFile(Data(#"{"docs":{"a":"b"#.utf8))); XCTAssertNil(BackupFile(Data("hello".utf8)))
-        let unit = Units.metric; defer { Units.metric = unit }
-        Units.metric = true; XCTAssertEqual(Units.words("3 x half mile at 12:30 to 14:15 a mile, then 2 miles"), "3 x 800 m at 7:45 to 8:50 a km, then 3 km"); XCTAssertEqual(Units.words("Easy 5 km"), "Easy 5 km")
-        Units.metric = false; XCTAssertEqual(Units.words("4 x 400 m at 7:45 a km, then 1.5 km"), "4 x quarter mile at 12:30 a mile, then 1 mile")
+        XCTAssertEqual(PlanWords.turned("3 x half mile at 12:30 to 14:15 a mile, then 2 miles", metric: true), "3 x 800 m at 7:45 to 8:50 a km, then 3 km"); XCTAssertEqual(PlanWords.turned("Easy 5 km", metric: true), "Easy 5 km")
+        XCTAssertEqual(PlanWords.turned("4 x 400 m at 7:45 a km, then 1.5 km", metric: false), "4 x quarter mile at 12:30 a mile, then 1 mile")
         let here = #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"line":"1,1 2,2","title":"","hr":150}"#
         XCTAssertNil(Merge.fill("runs/a", here, here), "nothing is missing")
         let names = try o(Merge.fill("runs/a", here, #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"title":"Long one","notes":"Windy","shoe":"s1","ph":["p1"],"rpe":7}"#))
