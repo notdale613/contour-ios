@@ -121,7 +121,7 @@ private struct ProgressPart: View {
         .pad(.horizontal, 16).pad(.top, 9)
         .background(alignment: .top) {
             // the warm light behind the cards
-            RadialGradient(colors: [Color.hot.opacity(0.85), Color.hot.opacity(0.35), .clear], center: .leading, startRadius: 0, endRadius: 130 * U).frame(width: 130 * U, height: 620 * U).offset(x: -122 * U, y: 640 * U)
+            RadialGradient(colors: [Color.hot.opacity(0.54), Color.hot.opacity(0.26), .clear], center: .leading, startRadius: 0, endRadius: 130 * U).frame(width: 130 * U, height: 420 * U).scaleEffect(y: 1.5).offset(x: -122 * U, y: 690 * U)
         }
         .clipped()
     }

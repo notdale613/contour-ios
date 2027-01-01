@@ -80,7 +80,7 @@ struct ActivityView: View {
                 Text(r.name).font(.u(22.4, .bold)).pad(.top, 25.5)
                 if !r.notes.isEmpty { Text(r.notes).font(.u(14.6)).foregroundStyle(Color.soft).pad(.top, 10) }
                 Grid(horizontalSpacing: 0, verticalSpacing: 17 * U) {
-                    let n = numbers(r)
+                    let n = Array(numbers(r).prefix(6))
                     ForEach(Array(stride(from: 0, to: n.count, by: 2)), id: \.self) { i in GridRow { cell(n[i]); if i + 1 < n.count { cell(n[i + 1]) } else { Color.clear.frame(height: 1) } } }
                 }
                 .pad(.top, 26)
@@ -91,6 +91,11 @@ struct ActivityView: View {
             }
             .pad(.horizontal, 16)
             Social(run: r).pad(.vertical, 12)
+            let rest = Array(numbers(r).dropFirst(6))
+            if !rest.isEmpty {
+                rule
+                Grid(horizontalSpacing: 0, verticalSpacing: 17 * U) { ForEach(Array(stride(from: 0, to: rest.count, by: 2)), id: \.self) { i in GridRow { cell(rest[i]); if i + 1 < rest.count { cell(rest[i + 1]) } else { Color.clear.frame(height: 1) } } } }.pad(.horizontal, 16).pad(.vertical, 18)
+            }
             if let traces { more(r, traces) }
             if let laps = track?.laps, laps.count > 1 { rule; LapList(run: r, laps: laps, stamp: log.stamp) }
             if !r.beats.isEmpty { rule; ZoneList(run: r, limits: log.settings.zones) }

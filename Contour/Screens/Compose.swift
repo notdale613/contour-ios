@@ -170,7 +170,7 @@ struct AddView: View {
                             .wide(.center).frame(height: 116 * U).background(Color.field, in: RoundedRectangle(cornerRadius: 8 * U))
                     }
                     Pictures(pictures: $pictures, picked: $picked, loading: fetching)
-                    Text("Activity Stats").font(.u(19.9, .bold)).pad(.top, 34)
+                    Text("Activity Stats").font(.u(19.9, .bold)).pad(.top, 31)
                     Button { withAnimation { setDay.toggle() } } label: { drop(Day.when(Day.text(at), clock)) { Icon("g-cal", 17) } }
                     if setDay { DatePicker("Date and time", selection: $at, in: ...Date.now).datePickerStyle(.graphical).labelsHidden() }
                     Button { withAnimation { setTime.toggle() } } label: { drop(String(format: "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60), grey: sec == 0) { Icon("g-clock", 17).opacity(sec == 0 ? 0.57 : 1) } }

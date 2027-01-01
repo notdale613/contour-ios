@@ -36,7 +36,7 @@ struct GroupsView: View {
 
     @ViewBuilder private var events: some View {
         let local = Event.coming("local", log), races = Event.coming("race", log)
-        head("Local Events", "local").offset(y: -1.6 * U)
+        head("Local Club Events", "local").offset(y: -1.6 * U)
         if local.isEmpty { none("No local events coming up.") } else {
             ScrollView(.horizontal) { HStack(spacing: 9 * U) { ForEach(local) { e in Button { chosen = e } label: { LocalCard(event: e) }.buttonStyle(Quiet()) } }.pad(.horizontal, 16).scrollTargetLayout() }.scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned)
         }
@@ -81,10 +81,10 @@ struct GroupsView: View {
                 Banner()
                 HStack(spacing: 16 * U) {
                     Icon("g-run", 30).size(48).background(Color.hot.gradient, in: RoundedRectangle(cornerRadius: 3 * U))
-                    VStack(alignment: .leading, spacing: 5 * U) { Text("Your Running Club").font(.u(16, .bold)); HStack(spacing: 4 * U) { Icon("g-pin", 16); Text("Where you meet").font(.u(12.4)) }; Text("No clubs yet").font(.u(12.4)) }
+                    VStack(alignment: .leading, spacing: 6.5 * U) { Text("Your Running Club").font(.u(16, .bold)); HStack(spacing: 4 * U) { Icon("g-pin", 16); Text("Where you meet").font(.u(12.4)) }; Text("No clubs yet").font(.u(12.4)) }
                     Spacer(minLength: 0)
                 }
-                .pad(.horizontal, 16).pad(.top, 27).pad(.bottom, 18)
+                .pad(.horizontal, 16).pad(.top, 26).pad(.bottom, 19)
                 Button("Add Your Club") { form = .club(nil) }.buttonStyle(Pill(look: .fill)).pad(.horizontal, 16).pad(.bottom, 18)
             }
         }
@@ -130,7 +130,7 @@ struct PlacePicture: View {
     let place: String
     @State private var picture: UIImage?
     var body: some View {
-        Topo().overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill().transition(.opacity) } }.clipped().accessibilityHidden(true)
+        Topo().overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill().saturation(0.65).overlay { Color.black.opacity(0.3) }.transition(.opacity) } }.clipped().accessibilityHidden(true)
             .task(id: place) { let p = await Self.find(place); withAnimation { picture = p } }
     }
 

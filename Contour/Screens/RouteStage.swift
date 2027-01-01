@@ -66,7 +66,7 @@ struct RouteStage<Page: View>: View {
             if open {
                 // as wide as the button above it: its icon, its word and the room around them
                 let word = (log.saved(run) ? "Saved" : "Save Route") as NSString, wide = word.size(withAttributes: [.font: UIFont.systemFont(ofSize: 12.5 * U, weight: .bold)]).width + 47.2 * U + 19
-                Capsule().fill(Color(hex: 0x1B202B).opacity(0.9)).frame(width: wide, height: 44).position(x: w - 72 - wide / 2, y: top + 22)
+                Capsule().fill(Color(hex: 0x141922)).frame(width: wide, height: 44).position(x: w - 72 - wide / 2, y: top + 22)
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -157,18 +157,22 @@ private struct RouteMap: UIViewRepresentable {
         }
         /// How many points the track on the map has, how many the short line has, and the track from before it was cut.
         /// A slate tint over the streets and under the route, so the map is as calm as in the design.
-        private var sheet: MKPolygon?
+        private var sheets: [MKPolygon] = []
         func veil(_ on: Bool) {
             guard let map else { return }
-            if let sheet { map.removeOverlay(sheet) }; sheet = nil
+            map.removeOverlays(sheets); sheets = []
             guard on else { return }
-            let w = MKMapRect.world, p = MKPolygon(points: [MKMapPoint(x: w.minX, y: w.minY), MKMapPoint(x: w.maxX, y: w.minY), MKMapPoint(x: w.maxX, y: w.maxY), MKMapPoint(x: w.minX, y: w.maxY)], count: 4)
-            sheet = p; map.insertOverlay(p, at: 0, level: .aboveRoads)
+            // calmer colours first, then a little light, so the streets stay clear
+            let w = MKMapRect.world
+            for (i, name) in ["calm", "light"].enumerated() {
+                let p = MKPolygon(points: [MKMapPoint(x: w.minX, y: w.minY), MKMapPoint(x: w.maxX, y: w.minY), MKMapPoint(x: w.maxX, y: w.maxY), MKMapPoint(x: w.minX, y: w.maxY)], count: 4)
+                p.title = name; sheets.append(p); map.insertOverlay(p, at: i, level: .aboveRoads)
+            }
         }
         private var detail = 0, short = 0, stale = 0
         private func draw() {
             guard let map else { return }
-            map.removeOverlays(map.overlays.filter { $0 !== sheet }); map.removeAnnotations(map.annotations)
+            map.removeOverlays(map.overlays.filter { o in !sheets.contains { $0 === o } }); map.removeAnnotations(map.annotations)
             guard line.count > 1 else { dot = nil; return }
             along = [0]; for i in 1..<line.count { along.append(along[i - 1] + MKMapPoint(line[i - 1]).distance(to: MKMapPoint(line[i]))) }
             let edge = MKPolyline(coordinates: line, count: line.count), top = MKPolyline(coordinates: line, count: line.count)
@@ -255,7 +259,7 @@ private struct RouteMap: UIViewRepresentable {
         private var reported = -1.0
 
         func mapView(_ m: MKMapView, rendererFor o: any MKOverlay) -> MKOverlayRenderer {
-            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = UIColor(red: 0.25, green: 0.245, blue: 0.295, alpha: 0.5); return r }
+            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); if p.title == "calm" { r.fillColor = UIColor(white: 0.5, alpha: 0.35); r.blendMode = .saturation } else { r.fillColor = UIColor(red: 0.067, green: 0.039, blue: 0.055, alpha: 1); r.blendMode = .plusLighter }; return r }
             guard let l = o as? MKPolyline else { return MKOverlayRenderer(overlay: o) }
             let r = MKPolylineRenderer(polyline: l), edge = l.title == "edge"
             r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1); r.lineWidth = edge ? 7.5 : 5; r.lineCap = .round; r.lineJoin = .round
