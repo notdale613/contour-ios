@@ -94,7 +94,7 @@ struct SettingsView: View {
                 // the light on the lacquer
                 Seal().fill(RadialGradient(colors: [Color(hex: 0xFFC2A0).opacity(0.55), .clear], center: UnitPoint(x: 0.27, y: 0.2), startRadius: 0, endRadius: 40 * U)).padding(5 * U)
                 Seal().stroke(LinearGradient(colors: [Color(hex: 0xFFB08C).opacity(0.75), .clear, Color(hex: 0xFF7A48).opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1 * U).padding(1.2 * U)
-                VStack(spacing: -7 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 36 : 47, .heavy)).foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFE3D6)], startPoint: .top, endPoint: .bottom)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
+                VStack(spacing: -7 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)).foregroundStyle(Color(hex: 0xFFD5C1)); Text("\(d)").font(.u(d > 99 ? 36 : 47, .heavy)).foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFE3D6)], startPoint: .top, endPoint: .bottom)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)).foregroundStyle(Color(hex: 0xFFD5C1)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
             }
             .shadow(color: .black.opacity(0.35), radius: 1, y: 1).size(117)
             VStack(alignment: .leading, spacing: 7 * U) {

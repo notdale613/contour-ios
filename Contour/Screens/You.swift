@@ -104,12 +104,12 @@ private struct ProgressPart: View {
             VStack(alignment: .leading, spacing: 0) {
                 Icon("g-progress", 17).size(32).background(Color(hex: 0x1B1B1A), in: Circle())
                 Text("See what your training says.").font(.u(21.4, .bold)).pad(.top, 25)
-                Text("Your own numbers, worked out from every activity you saved.").font(.u(15.2)).lineSpacing(3 * U).foregroundStyle(Color.soft).pad(.top, 13)
+                Text("Your own numbers, worked out from every activity you saved.").font(.u(15.2)).lineSpacing(3 * U).foregroundStyle(Color.soft).pad(.top, 15)
             }
             .pad(.vertical, 10)
             link("race") { predictions }
             link("best") { best }
-            HStack(spacing: 18 * U) { NavigationLink { GoalsView() } label: { goal }.buttonStyle(Quiet()); link("effort") { effort } }
+            HStack(spacing: 18 * U) { NavigationLink { GoalsView() } label: { goal }.buttonStyle(Quiet()); link("effort") { effort } }.pad(.horizontal, 3)
             link("log") { week }
             NavigationLink { StatsView() } label: { Text("See all statistics") }.buttonStyle(Pill(look: .fill, height: 48.5, size: 15.4)).pad(.top, 42).pad(.bottom, 14)
             link("month") { month }
@@ -182,8 +182,8 @@ private struct ProgressPart: View {
         let m = Day.monday(.now), all = log.week(m), secs = (0..<7).map { i in all.filter { $0.day == Day.text(Day.add(m, i)) }.reduce(0) { $0 + $1.sec } }
         return Tile {
             Heading("Training Log", 11.7)
-            HStack { Text(Day.span(m)); Spacer(); Text(Units.hours(secs.reduce(0, +))) }.font(.u(10.4)).pad(.top, 15)
-            Bubbles(secs: secs).pad(.top, 20).pad(.bottom, -3.5)
+            HStack { Text(Day.span(m)); Spacer(); Text(Units.hours(secs.reduce(0, +))) }.font(.u(10.4)).pad(.top, 18)
+            Bubbles(secs: secs).pad(.top, 24.8).pad(.bottom, -4.3)
         }
         .overlay(alignment: .bottomTrailing) { Go().padding(12 * U) }
     }
@@ -215,7 +215,7 @@ private struct ProgressPart: View {
             }
             NavigationLink { DevicesView() } label: { Source(icon: "g-link", title: "Connect Apple Health", text: "Workouts come in by themselves") }.buttonStyle(Quiet())
             NavigationLink(value: Stop.claude) { Source(icon: "g-blocks", title: "Connect to Claude", text: "Chat about your own activities and training") }.buttonStyle(Quiet())
-            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.padding(.vertical, -9 * U).wide(.trailing).pad(.trailing, 8.9).pad(.top, 4)
+            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.padding(.vertical, -9 * U).wide(.trailing).pad(.trailing, 8.9).pad(.top, 11)
         }
     }
 }
@@ -282,7 +282,7 @@ struct Bubbles: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(0..<7, id: \.self) { i in
                 let w: CGFloat = secs[i] > 0 ? CGFloat(max(12.0, 50.0 * (secs[i] / top).squareRoot())) : 0
-                VStack(spacing: 8 * U) {
+                VStack(spacing: 7 * U) {
                     Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11)).frame(height: 15 * U)
                     ZStack { if w > 0 { Circle().fill(LinearGradient(colors: [Color(hex: 0x6FA74D), Color(hex: 0x35552A)], startPoint: .top, endPoint: .bottom)).size(w); if w > 27 { Text(Units.hours(secs[i])).font(.u(8.6)).foregroundStyle(.black.opacity(0.75)) } } }.frame(height: 52 * U)
                 }
@@ -459,8 +459,8 @@ struct MorePart: View {
             Band {
                 head("Trophy Case", t.count)
                 if t.isEmpty { none("Your first trophy comes with your first activity.") } else {
-                    NavigationLink(value: Stop.progress("trophies")) { HStack(alignment: .top, spacing: 0) { ForEach(t.prefix(4)) { TrophyView(item: $0).wide(.center) } }.pad(.horizontal, 20).pad(.top, 8).tappable() }
-                    NavigationLink(value: Stop.progress("trophies")) { HStack { Text("All trophies").font(.u(14.6)); Spacer(); Go() }.pad(.horizontal, 16).frame(height: 62 * U).tappable() }.pad(.top, 10)
+                    NavigationLink(value: Stop.progress("trophies")) { HStack(alignment: .top, spacing: 0) { ForEach(t.prefix(4)) { TrophyView(item: $0).wide(.center) } }.pad(.horizontal, 20).pad(.top, 5.5).tappable() }
+                    NavigationLink(value: Stop.progress("trophies")) { HStack { Text("All trophies").font(.u(14.6)); Spacer(); Go() }.pad(.horizontal, 16).frame(height: 62 * U).tappable() }.pad(.top, 18.5)
                 }
             }
             Band { NavigationLink { HealthView() } label: { row("g-heart-off", "Health", "Heart, sleep and fitness") } }

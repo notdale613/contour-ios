@@ -129,7 +129,7 @@ final class LiveLink: ObservableObject {
                     problem = code == 401 ? "The mailbox no longer accepts this iPhone. Turn the link off and connect it again." : "The mailbox answered with a problem (\(code)). Contour tries again."
                     return again()
                 }
-            } catch { problem = "Waiting for the internet."; return again() }
+            } catch { guard self.address == address else { return }; problem = "Waiting for the internet."; return again() }
             for (p, n) in took where pending[p] == n { pending[p] = nil }
             store(); sent()
             if large { left = true }

@@ -63,7 +63,7 @@ struct RouteStage<Page: View>: View {
     private func shade(_ w: CGFloat) -> some View {
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 50
         let e = Edge26.room(w) + 22
-        return ForEach(open ? [e, w - e] : [e, w - e - 56, w - e], id: \.self) { x in Circle().fill(open ? Color(hex: 0x0C1119) : Color.page.opacity(0.82)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.overlay {
+        return ForEach(open ? [e, w - e] : [e, w - e - 56, w - e], id: \.self) { x in Circle().fill(Color(hex: 0x0C1119)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.overlay {
             if open {
                 // as wide as the button above it: its icon, its word and the room around them
                 let word = (log.saved(run) ? "Saved" : "Save Route") as NSString, wide = word.size(withAttributes: [.font: UIFont.systemFont(ofSize: 12.5 * U, weight: .bold)]).width + 47.2 * U + 17
@@ -163,10 +163,20 @@ private struct RouteMap: UIViewRepresentable {
             guard let map else { return }
             map.removeOverlays(sheets); sheets = []
             guard on else { return }
+            // should the map never say that it is there, it is shown all the same
+            if !ready { Task { [weak self] in try? await Task.sleep(for: .seconds(8)); self?.clear() } }
             // a calmer colour; other ways of mixing turn this map black
             let w = MKMapRect.world
             let p = MKPolygon(points: [MKMapPoint(x: w.minX, y: w.minY), MKMapPoint(x: w.maxX, y: w.minY), MKMapPoint(x: w.maxX, y: w.maxY), MKMapPoint(x: w.minX, y: w.maxY)], count: 4)
             sheets = [p]; map.insertOverlay(p, at: 0, level: .aboveRoads)
+        }
+        /// Until the streets are there the map is plain slate under the route, instead of Apple's empty grid.
+        private var ready = false
+        private var tint: UIColor { ready ? UIColor(red: 0.513, green: 0.381, blue: 0.38, alpha: 0.22) : UIColor(red: 0.18, green: 0.247, blue: 0.31, alpha: 0.92) }
+        private func clear() {
+            guard !ready else { return }
+            ready = true
+            for p in sheets { if let r = map?.renderer(for: p) as? MKPolygonRenderer { r.fillColor = tint; r.setNeedsDisplay() } }
         }
         /// Behind the page the line is thinner and has no arrow.
         private var big = false
@@ -206,7 +216,8 @@ private struct RouteMap: UIViewRepresentable {
             // Apple's map takes a moment to settle into a new size, and until then it can end up much too far out.
             Task { for s in [0.05, 0.3, 1.0] { try? await Task.sleep(for: .seconds(s)); settle() } }
         }
-        func mapViewDidFinishLoadingMap(_ m: MKMapView) { settle() }
+        func mapViewDidFinishLoadingMap(_ m: MKMapView) { clear(); settle() }
+        func mapViewDidFinishRenderingMap(_ m: MKMapView, fullyRendered: Bool) { if fullyRendered { clear() } }
         /// Whether the owner has moved or zoomed the map since it was last fitted.
         private var touched = false
         func mapView(_ m: MKMapView, regionWillChangeAnimated animated: Bool) {
@@ -267,7 +278,7 @@ private struct RouteMap: UIViewRepresentable {
         private var reported = -1.0
 
         func mapView(_ m: MKMapView, rendererFor o: any MKOverlay) -> MKOverlayRenderer {
-            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = UIColor(red: 0.513, green: 0.381, blue: 0.38, alpha: 0.22); return r }
+            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = tint; return r }
             guard let l = o as? MKPolyline else { return MKOverlayRenderer(overlay: o) }
             let r = MKPolylineRenderer(polyline: l), edge = l.title == "edge"
             r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1); r.lineWidth = width(edge); r.lineCap = .round; r.lineJoin = .round

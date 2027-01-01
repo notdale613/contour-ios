@@ -46,7 +46,7 @@ const phone = () => {
       return JSON.stringify({ found: W.length, locked: false });
     }
   };
-  window.webkit = { messageHandlers: { contour: { postMessage: async m => { await new Promise(r => setTimeout(r)); return op[m.op](m); } } } };
+  window.webkit = { messageHandlers: { contour: { postMessage: async m => { await new Promise(r => setTimeout(r, fake.slow || 0)); return op[m.op](m); } } } };
 };
 
 (async () => {
@@ -111,7 +111,13 @@ const phone = () => {
   ok('also after a file', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
   await p.evaluate(() => contourHost.save('talk/old', '{"list":[{"text":"hi","at":1}]}')); await p.evaluate(() => contourHost.talk('old', 'new')); s = await disk();
   ok('comments move along', s['talk/new'] && s['talk/new'].list[0].text === 'hi' && !s['talk/old'], s['talk/new']);
+  // a phone that is slow to answer must not forget what was deleted, nor leave parts of it behind
+  await p.evaluate(async id => { for (const x of ['photos/p1', 'photos/p2', 'tracks/' + id + '-full']) fake.S[x] = '{}'; await contourHost.edit('runs/' + id, '{"ph":["p1","p2"],"cut":1}'); }, rid); await p.waitForTimeout(300);
+  await p.evaluate(() => { fake.slow = 35; });
   ok('deleting', await p.evaluate(id => contourHost.drop(id), rid)); s = await disk();
+  await p.evaluate(() => { fake.slow = 0; }); const dead = s['config/gone'].ids[rid];
+  ok('the time and kind of it are remembered', dead && dead.ts && dead.kind && dead.sec, dead);
+  ok('nothing of it is left', !Object.keys(s).some(k => k.includes(rid) || k === 'photos/p1' || k === 'photos/p2'), Object.keys(s).filter(k => k.includes(rid) || k.startsWith('photos/')));
   ok('it is gone, and stays gone', !s['runs/' + rid] && !s['tracks/' + rid] && s['config/gone'].ids[rid]);
   await p.evaluate(() => contourHost.look()); await p.waitForTimeout(800); s = await disk(); ok('also after another look', !s['runs/' + rid] && Object.keys(s).filter(k => k.startsWith('runs/')).length === 17);
   await p.evaluate(() => navigator.clipboard.writeText('hello')); ok('copying', await p.evaluate(() => fake.clip) === 'hello');

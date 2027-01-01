@@ -79,7 +79,7 @@ struct GroupsView: View {
         if log.settings.clubs.isEmpty { 
             Band {
                 Banner()
-                HStack(spacing: 16 * U) {
+                HStack(spacing: 14.5 * U) {
                     Icon("g-run", 30).size(48).background(Color.hot.gradient, in: RoundedRectangle(cornerRadius: 3 * U))
                     VStack(alignment: .leading, spacing: 6.5 * U) { Text("Your Running Club").font(.u(16, .bold)); HStack(spacing: 4 * U) { Icon("g-pin", 16); Text("Where you meet").font(.u(12.4)) }; Text("No clubs yet").font(.u(12.4)) }
                     Spacer(minLength: 0)
@@ -130,7 +130,7 @@ struct PlacePicture: View {
     let place: String
     @State private var picture: UIImage?
     var body: some View {
-        Topo().overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill().saturation(0.65).overlay { Color.black.opacity(0.3) }.transition(.opacity) } }.clipped().accessibilityHidden(true)
+        Topo().overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill().saturation(0.85).contrast(1.2).overlay { Color.black.opacity(0.36) }.transition(.opacity) } }.clipped().accessibilityHidden(true)
             .task(id: place) { let p = await Self.find(place); withAnimation { picture = p } }
     }
 
@@ -164,7 +164,7 @@ struct PlacePicture: View {
 struct ClubRow: View {
     let club: Club
     var body: some View {
-        HStack(spacing: 16 * U) {
+        HStack(spacing: 14.5 * U) {
             Text(club.name.prefix(1).uppercased()).font(.u(24, .bold)).size(48).background(Color.hot.gradient, in: RoundedRectangle(cornerRadius: 3 * U))
             VStack(alignment: .leading, spacing: 4 * U) { Text(club.name).font(.u(16, .bold)); if !club.place.isEmpty { HStack(spacing: 4 * U) { Icon("g-pin", 16); Text(club.place).font(.u(12.4)) } } }
             Spacer(minLength: 0)

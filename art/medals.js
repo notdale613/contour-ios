@@ -14,12 +14,11 @@ const month = (top, unit, a, b, ink) => {
   <text x="126" y="${126 + s * .36}" ${FONT} font-size="${s}" letter-spacing="-3" fill="${a}">${top}</text>
   <text x="126" y="188" ${FONT} font-size="17" letter-spacing="1" fill="${ink}">${unit}</text></svg>`; };
 const HEX = 'M126 14 L222 68 Q225 70 225 74 L225 178 Q225 182 222 184 L130 237 Q126 239 122 237 L30 184 Q27 182 27 178 L27 74 Q27 70 30 68 L122 15 Q126 13 126 14Z';
-const hex = (n, [a, b], word) => { const s = n.length > 3 ? 50 : n.length > 2 ? 62 : 70;
+const hex = (n, [a, b]) => { const s = n.length > 3 ? 50 : n.length > 2 ? 62 : 70;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="252" height="252"><defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5A1F"/><stop offset=".55" stop-color="#F2440C"/><stop offset="1" stop-color="#B5320B"/></linearGradient><radialGradient id="d" cx=".5" cy=".28" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#D5D8DA"/></linearGradient></defs>
   <path d="${HEX}" fill="url(#o)"/><path d="${HEX}" fill="url(#d)" transform="translate(126 126) scale(.84) translate(-126 -126)"/>
   ${tint('g-flame', '#F2440C', 112, 42, 28)}
-  <text x="126" y="${128 + s * .36}" ${FONT} font-size="${s}" letter-spacing="-1.5" fill="url(#w)">${n}</text>
-  ${word ? `<text x="126" y="186" ${FONT} font-size="17" letter-spacing="1" fill="#D5D8DA">${word}</text>` : ''}</svg>`; };
+  <text transform="translate(126 0) scale(.9 1) translate(-126 0)" x="126" y="${128 + s * .36}" ${FONT} font-size="${s}" letter-spacing="-1.5" fill="url(#w)">${n}</text></svg>`; };
 // 35.3 wide and 39.7 high in a square of 45
 const SHIELD = 'M34 21 H212 Q226 21 226 35 V176 Q226 184 219 188 L132 237 Q123 242 114 237 L27 188 Q20 184 20 176 V35 Q20 21 34 21Z';
 const shield = ([a, b], mark) => `<svg xmlns="http://www.w3.org/2000/svg" width="252" height="252"><defs><linearGradient id="o" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
@@ -33,9 +32,9 @@ const OUT = {
   'e-c10k': month('10K', 'FEET UP', '#6C9BFF', '#3E6FE0', '#0F1E4A'), 'e-c3k': month('3K', 'METERS UP', '#6C9BFF', '#3E6FE0', '#0F1E4A'), 'e-c12': month('12', 'DAYS', '#A6DB4E', '#7DBB25', '#1E3408'),
   'g-shield-race': shield(['#F2501C', '#8E2A0C'], tint('g-flag-on', '#F2501C', 70, 66, 110)), 'g-shield-plan': shield(['#4BD3B8', '#1C7A68'], tint('g-path', '#4BD3B8', 68, 66, 112))
 };
-for (const [n, c] of [[1, dark], [10, dark], [25, navy], [50, green], [75, navy], [100, green], [150, green], [200, navy], [250, wine], [300, dark], [400, navy], [500, green], [750, wine], [1000, dark]]) OUT['e-t' + n] = hex('' + n, c, n === 1 ? 'FIRST' : '');
-for (const [n, c] of [[100, green], [250, navy], [500, wine], [1000, dark]]) OUT['e-s' + n] = hex('' + n, c, 'TOTAL');
-for (const [k, n, c] of [['5k', '5K', wine], ['10k', '10K', navy], ['15k', '15K', green], ['half', 'HALF', dark], ['full', 'FULL', dark]]) OUT['e-t' + k] = hex(n, c, 'FIRST');
+for (const [n, c] of [[1, dark], [10, dark], [25, navy], [50, green], [75, navy], [100, green], [150, green], [200, navy], [250, wine], [300, dark], [400, navy], [500, green], [750, wine], [1000, dark]]) OUT['e-t' + n] = hex('' + n, c);
+for (const [n, c] of [[100, green], [250, navy], [500, wine], [1000, dark]]) OUT['e-s' + n] = hex('' + n, c);
+for (const [k, n, c] of [['5k', '5K', wine], ['10k', '10K', navy], ['15k', '15K', green], ['half', 'HALF', dark], ['full', 'FULL', dark]]) OUT['e-t' + k] = hex(n, c);
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 252, height: 252 } }), dir = process.argv[2] || IMG;
   for (const [n, s] of Object.entries(OUT)) {

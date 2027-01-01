@@ -243,10 +243,18 @@ final class Log: ObservableObject {
     func configure(_ change: [String: Any]) async -> Bool { await inTurn { await self.configureNow(change) } }
     /// Changes one of the lists in the settings, read at its turn, so two quick changes never undo one another.
     func rewrite(_ key: String, _ more: [String: Any] = [:], _ f: @escaping ([[String: Any]]) -> [[String: Any]]) async -> Bool {
-        await inTurn { await self.configureNow(more.merging([key: f(await stored(key))]) { $1 }) }
+        await inTurn {
+            guard let o = await self.main() else { return false }
+            return await self.configureNow(more.merging([key: f(o[key] as? [[String: Any]] ?? [])]) { $1 })
+        }
+    }
+    /// The settings as they are stored. Nothing when they cannot be read: taken for empty, the next change would wipe them.
+    private func main() async -> [String: Any]? {
+        guard let t = try? await DocStore.shared.get("config/main") else { return nil }
+        return t.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any]
     }
     private func configureNow(_ change: [String: Any]) async -> Bool {
-        var o = ((try? await DocStore.shared.get("config/main")).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]) ?? [:]
+        guard var o = await main() else { return false }
         for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
         return await save("config/main", o)
     }
