@@ -98,7 +98,7 @@ struct Track: Decodable, Sendable {
 struct HealthDay: Identifiable, Equatable, Sendable { let id: String; var sleep, rhr, hrv, vo2: Double?; var date: Date { Day.date(id) } }
 struct Planned: Identifiable, Equatable, Sendable { let id, day, title, note: String; let dist: Double; let auto: Bool; var date: Date { Day.date(day) }
     /// The title in the unit in use now. One the owner wrote stays as it is.
-    var name: String { auto || !note.isEmpty ? Units.words(title) : title }
+    @MainActor var name: String { auto || !note.isEmpty ? Units.words(title) : title }
 }
 struct Shoe: Identifiable, Equatable, Sendable { let id, name, since: String; let start: Double; let gone: Bool }
 struct Club: Identifiable, Equatable, Sendable { let id, name, place, link: String }
