@@ -44,4 +44,9 @@ if [ "$CODE" != 0 ] && grep -q "failed to initialize for UI testing" "$SHOTS/log
 code "$SHOTS/log.txt"; say "tapped"
 # what the app said when it stopped by itself
 find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" -exec cp {} "$SHOTS/" \; 2>/dev/null || true
+# what the test was doing when it failed, and what the app was busy with
+if [ "$CODE" != 0 ]; then
+  grep -B 30 -E "error: -\[" "$SHOTS/log.txt" | cut -c1-200 | head -90 || true
+  for F in "$SHOTS"/busy-*.txt; do [ -f "$F" ] || continue; echo "== $(basename "$F")"; grep -m1 -A 70 "Call graph" "$F" | cut -c1-230 || true; grep -A 12 "Sort by top" "$F" | cut -c1-160 || true; done
+fi
 exit $CODE
