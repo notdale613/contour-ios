@@ -76,15 +76,17 @@ struct YouView: View {
 struct NameSheet: View {
     @EnvironmentObject private var log: Log
     let dismiss: () -> Void
+    @State private var leaving = false
     @State private var name = ""
     @State private var failed = false
     var body: some View {
         NavigationStack {
             Form { TextField("Your name", text: $name).textContentType(.name) }
                 .navigationTitle("Edit Profile").navigationBarTitleDisplayMode(.inline).once { name = log.settings.name }.interactiveDismissDisabled(name != log.settings.name)
+                .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
                 .alert("Could not save. Try again.", isPresented: $failed) {}
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if name != log.settings.name { leaving = true } else { dismiss() } } }
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { if await log.configure(["name": String(name.trimmingCharacters(in: .whitespaces).prefix(40))]) { dismiss() } else { failed = true } } } }
                 }
         }
@@ -109,7 +111,7 @@ private struct ProgressPart: View {
             link("best") { best }
             HStack(spacing: 18 * U) { NavigationLink { GoalsView() } label: { goal }.buttonStyle(Quiet()); link("effort") { effort } }
             link("log") { week }
-            NavigationLink { StatsView() } label: { Text("See all statistics") }.buttonStyle(Pill(look: .fill, height: 47, size: 15.4)).pad(.top, 42).pad(.bottom, 14)
+            NavigationLink { StatsView() } label: { Text("See all statistics") }.buttonStyle(Pill(look: .fill, height: 48.5, size: 15.4)).pad(.top, 42).pad(.bottom, 14)
             link("month") { month }
             sources.pad(.top, -6)
             HStack {
@@ -146,8 +148,9 @@ private struct ProgressPart: View {
                 HStack(spacing: 12 * U) {
                     Icon(i == 0 ? "g-medal-gold" : "g-medal-silver", 40)
                     VStack(alignment: .leading, spacing: 2 * U) { Text(i == 0 ? "\(n ?? "") PR" : "2nd-fastest \(n ?? "")").font(.u(14.6)); Text(Day.nice(e.run.day)).font(.u(10.8)).foregroundStyle(Color.soft) }
-                    Spacer(); Text((e.exact ? "" : "about ") + Units.clock(e.sec)).font(.u(14.6)).monospacedDigit()
+                    Spacer(); Text((e.exact ? "" : "~") + Units.clock(e.sec)).font(.u(14.6)).monospacedDigit()
                 }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(i == 0 ? "\(n ?? "") PR" : "2nd-fastest \(n ?? "")"), \(Day.nice(e.run.day)), \(e.exact ? "" : "about ")\(Units.clock(e.sec))")
                 .pad(.trailing, 24).pad(.top, i == 0 ? 20.5 : 23)
             }
         }
@@ -179,8 +182,8 @@ private struct ProgressPart: View {
         let m = Day.monday(.now), all = log.week(m), secs = (0..<7).map { i in all.filter { $0.day == Day.text(Day.add(m, i)) }.reduce(0) { $0 + $1.sec } }
         return Tile {
             Heading("Training Log", 11.7)
-            HStack { Text(Day.span(m)); Spacer(); Text(Units.hours(secs.reduce(0, +))) }.font(.u(10.4)).pad(.top, 16)
-            Bubbles(secs: secs).pad(.top, 23).pad(.bottom, -3.5)
+            HStack { Text(Day.span(m)); Spacer(); Text(Units.hours(secs.reduce(0, +))) }.font(.u(10.4)).pad(.top, 15)
+            Bubbles(secs: secs).pad(.top, 20).pad(.bottom, -3.5)
         }
         .overlay(alignment: .bottomTrailing) { Go().padding(12 * U) }
     }
@@ -409,7 +412,7 @@ struct ActivitiesPart: View {
         let list = log.runs.filter { r in (kind.isEmpty || r.kind == kind) && (text.isEmpty || r.words.localizedCaseInsensitiveContains(text)) }
         LazyVStack(spacing: 0) {
             HStack(spacing: 8 * U) {
-                Icon("g-search", 18).opacity(0.6)
+                Icon("g-search", 18).opacity(0.5)
                 TextField("", text: $look.text, prompt: Text("Search and filter your activities").foregroundStyle(Color(hex: 0xB4B4B0))).font(.system(size: 16 * U)).autocorrectionDisabled()
                 Menu { Picker("Kind", selection: $look.kind) { Text("Everything").tag(""); ForEach(AddView.kinds, id: \.0) { Text($0.1).tag($0.0) } } } label: { Image(systemName: kind.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill").foregroundStyle(kind.isEmpty ? .white : Color.hot).size(38) }.accessibilityLabel("Filter")
             }
@@ -480,5 +483,5 @@ struct TrophyView: View {
 struct Badge: View {
     let art: String
     init(_ art: String) { self.art = art }
-    var body: some View { Icon(art, art.hasPrefix("e-c") ? 75 : 64).size(64) }
+    var body: some View { Icon(art, art.hasPrefix("e-c") ? 77.5 : 62.2).size(64) }
 }

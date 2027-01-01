@@ -170,14 +170,14 @@ private struct Streak: View {
                     }
                     .frame(width: 60 * U).offset(x: 26 * U, y: 62.5 * U)
                     ForEach(0..<7, id: \.self) { i in
-                        let d = Day.add(monday, i), done = log.runs.filter { $0.day == Day.text(d) }
+                        let d = Day.add(monday, i), t = Day.text(d), done = log.runs.filter { $0.day == t }
                         VStack(spacing: 13.5 * U) {
                             Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11.6)).foregroundStyle(Color(hex: 0xC4C4BF)).frame(height: 15 * U)
                             if let r = done.last {
                                 Circle().fill(.white).size(26).overlay { Icon(Art.kind(r.kind), 18).colorInvert() }
                                     .overlay(alignment: .topTrailing) { if done.count > 1 { Circle().fill(.white).size(8).background { Circle().fill(Color.page).size(11) }.offset(x: 4 * U, y: 0) } }
                             } else {
-                                Text("\(Calendar.current.component(.day, from: d))").font(.u(11.6)).foregroundStyle(Day.text(d) == today ? .white : Color.faint).size(26)
+                                Text("\(Calendar.current.component(.day, from: d))").font(.u(11.6)).foregroundStyle(t == today ? .white : Color.faint).size(26)
                             }
                         }
                         .frame(width: 38.7 * U).offset(x: (92.2 + 38.7 * CGFloat(i)) * U, y: 67 * U)
@@ -281,7 +281,7 @@ struct FeedCard: View {
                 .foregroundStyle(.white).pad(.horizontal, 16).tappable()
             }
             .buttonStyle(.plain).onAppear { places.want(run) }
-            Social(run: run).pad(.top, 14).pad(.bottom, 14)
+            Social(run: run).pad(.horizontal, run.line.isEmpty ? 0 : 7).pad(.top, 14).pad(.bottom, 14)
         }
     }
     @ViewBuilder private var art: some View {
@@ -377,7 +377,7 @@ private struct PostCard: View {
                 if !post.text.isEmpty { Text(post.text).font(.u(14.6)).pad(.top, 16) }
                 Shots(ids: post.photos, opens: true)
                 HStack(spacing: 0) {
-                    if post.talk { NavigationLink(value: Stop.post(post)) { Icon("g-note", 25).overlay(alignment: .topTrailing) { if let n = log.talk[post.id]?.count, n > 0 { Text("\(n)").font(.u(9, .bold)).padding(3 * U).background(Color.hot, in: Circle()).offset(x: 7 * U, y: -5 * U) } }.wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Comments") }
+                    if post.talk { NavigationLink(value: Stop.post(post)) { Icon("g-note", 25).overlay(alignment: .topTrailing) { if let n = log.talk[post.id]?.count, n > 0 { Text("\(n)").font(.u(9, .bold)).padding(3 * U).background(Color.hot, in: Circle()).offset(x: 7 * U, y: -5 * U) } }.wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Comments on the post") }
                     Button { Task { var a: [Any] = post.text.isEmpty ? [] : [post.text]; for p in post.photos { if let i = await Shot.load(p) { a.append(i) } }; WebHost.shared.hand(a) } } label: { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
                 }
                 .buttonStyle(Quiet()).pad(.vertical, 14)
@@ -434,7 +434,8 @@ struct TalkView: View {
         }
         .alert("Could not save. Try again.", isPresented: $failed) {}
         .alert("Discard your comment?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
-        .interactiveDismissDisabled(begun)
+        .interactiveDismissDisabled(begun).navigationBarBackButtonHidden(!sheet && begun)
+        .toolbar { if !sheet && begun { ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { leaving = true }.foregroundStyle(.white) } } }
         .toolbar { if sheet { ToolbarItem(placement: .cancellationAction) { Button("Close") { if begun { leaving = true } else { dismiss() } } } } }
     }
 }

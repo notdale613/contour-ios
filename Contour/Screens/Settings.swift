@@ -24,10 +24,10 @@ struct IconRow: View {
     private var plain: CGFloat { icon == "g-dev" ? (big ? 36 : 33.4) : big ? 31 : 33 }
     var body: some View {
         HStack(alignment: big || size == 45 ? .top : .center, spacing: big ? 5 * U : size == 32 ? 17.8 * U : 14 * U) {
-            Group { if icon == "g-heart-on" { Tinted(icon, 33, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
+            Group { if icon == "g-heart-on" { Tinted(icon, 33, .white) } else { Icon(icon, size == 32 ? plain : size == 45 ? 42.5 : size) } }.size(38)
                 .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
-            VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { if size == 45 { Color.clear.frame(width: 1, height: 1.4 * U) }; Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
-                .frame(maxWidth: big ? 216 * U : nil, alignment: .leading)
+            VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { Text(title).font(.u(size == 45 || size == 32 ? 15 : 14.6)).frame(height: 17.4 * U); Text(text).font(.u(11.7)).lineSpacing((big ? 1.9 : 1.5) * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                .frame(maxWidth: big ? 216 * U : nil, alignment: .leading).offset(y: size == 45 ? -2.7 * U : 0)
             Spacer(minLength: 0)
             Group {
                 switch mark {
@@ -38,7 +38,7 @@ struct IconRow: View {
             }
             .frame(maxHeight: big || size == 45 ? .infinity : nil)
         }
-        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, big ? 14.6 : 16).frame(minHeight: (big ? 69 : 72) * U).fixedSize(horizontal: false, vertical: true).tappable()
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, big ? 15.5 : size == 45 ? 14.9 : 16).frame(minHeight: (big ? 70.8 : size == 45 ? 69.7 : 72) * U).fixedSize(horizontal: false, vertical: true).tappable()
     }
 }
 private struct Tick: Shape {
@@ -157,7 +157,7 @@ struct DevicesView: View {
     @ObservedObject private var live = LiveLink.shared
     @State private var looked = false
     var body: some View {
-        let recent = Day.text(Day.add(.now, -90)), names = Set(log.runs.filter { $0.day > recent && !$0.from.isEmpty && $0.from != "Typed in" }.map(\.from)).sorted()
+        let recent = Day.text(Day.add(.now, -90)), names = Set(log.runs.filter { $0.day > recent && !$0.from.isEmpty && !["Typed in", "Timed in Contour"].contains($0.from) }.map(\.from)).sorted()
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Strip("Manage devices")
@@ -204,8 +204,8 @@ private struct SaveBar: ViewModifier {
     private var changed: Bool { open && first != now }
 }
 private let notSaved = "Could not save. Try again."
-private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
-private func plain(_ v: Double, _ digits: Int = 1) -> String { v > 0 ? v.formatted(.number.precision(.fractionLength(0...digits)).grouping(.never)) : "" }
+func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
+func plain(_ v: Double, _ digits: Int = 1) -> String { v > 0 ? v.formatted(.number.precision(.fractionLength(0...digits)).grouping(.never)) : "" }
 
 struct Field: View {
     let name: String
@@ -218,17 +218,20 @@ struct GoalsView: View {
     @EnvironmentObject private var log: Log
     @State private var runs = ""
     @State private var dist = ""
+    /// The unit the distance was filled in with. It can be changed on another tab while this page is open.
+    @State private var metric = Units.metric
+    private var length: Double { metric ? 1000 : 1609.344 }
     var body: some View {
         let w = log.week(Day.monday(.now)).filter { $0.kind == "run" }
         Form {
-            Section { Field(name: "Runs", text: $runs, unit: "a week"); Field(name: "Distance", text: $dist, unit: Units.short + " a week") } header: { Text("Weekly goal") } footer: { Text("Leave a field empty to remove it. When both are filled in, the ring counts runs.") }
+            Section { Field(name: "Runs", text: $runs, unit: "a week"); Field(name: "Distance", text: $dist, unit: (metric ? "km" : "mi") + " a week") } header: { Text("Weekly goal") } footer: { Text("Leave a field empty to remove it. When both are filled in, the ring counts runs.") }
             Section("This week so far") { LabeledContent("Runs", value: "\(w.count)"); LabeledContent("Distance", value: Units.distance(w.reduce(0) { $0 + $1.dist }, 1)) }
         }
-        .once { runs = log.settings.weekRuns > 0 ? "\(log.settings.weekRuns)" : ""; dist = plain(log.settings.week / Units.length) }
+        .once { metric = log.settings.metric; runs = log.settings.weekRuns > 0 ? "\(log.settings.weekRuns)" : ""; dist = plain(log.settings.week / length) }
         .modifier(SaveBar(title: "Weekly Goals", now: runs + "|" + dist) {
             let n = runs.isEmpty ? 0 : number(runs) ?? -1, d = dist.isEmpty ? 0 : number(dist) ?? -1
             guard (0...50).contains(n), n.rounded() == n, (0...500).contains(d) else { return "Check the numbers." }
-            return await log.configure(["weekN": n > 0 ? Int(n) as Any : NSNull() as Any, "week": d > 0 ? (d * Units.length) as Any : NSNull() as Any]) ? nil : notSaved
+            return await log.configure(["weekN": n > 0 ? Int(n) as Any : NSNull() as Any, "week": d > 0 ? (d * length) as Any : NSNull() as Any]) ? nil : notSaved
         })
     }
 }
@@ -272,15 +275,16 @@ struct BodyView: View {
     @State private var top = ""
     @State private var rest = ""
     @State private var weight = ""
+    @State private var metric = Units.metric
     var body: some View {
         Form {
             Section { Field(name: "Highest heart rate", text: $top, unit: "bpm"); Field(name: "Resting heart rate", text: $rest, unit: "bpm") } footer: { Text("Used for Relative Effort.") }
-            Section { Field(name: "Weight", text: $weight, unit: log.settings.metric ? "kg" : "lb") } footer: { Text("Used for the calories of activities that came without them.") }
+            Section { Field(name: "Weight", text: $weight, unit: metric ? "kg" : "lb") } footer: { Text("Used for the calories of activities that came without them.") }
         }
-        .once { top = plain(log.settings.max, 0); rest = plain(log.settings.rest, 0); weight = plain(log.settings.kilos * (log.settings.metric ? 1 : 2.20462)) }
+        .once { metric = log.settings.metric; top = plain(log.settings.max, 0); rest = plain(log.settings.rest, 0); weight = plain(log.settings.kilos * (log.settings.metric ? 1 : 2.20462)) }
         .modifier(SaveBar(title: "Body Measurements", now: top + "|" + rest + "|" + weight) {
             guard let a = number(top), let b = number(rest), (120...230).contains(a), (25...110).contains(b), b < a - 30 else { return "Check the heart rates." }
-            let k = weight.isEmpty ? 0 : (number(weight) ?? -1) / (log.settings.metric ? 1 : 2.20462)
+            let k = weight.isEmpty ? 0 : (number(weight) ?? -1) / (metric ? 1 : 2.20462)
             guard k == 0 || (25...300).contains(k) else { return "Check the weight." }
             return await log.configure(["max": Int(a), "rest": Int(b), "kg": k > 0 ? (k * 100).rounded() / 100 as Any : NSNull() as Any]) ? nil : notSaved
         })
@@ -310,6 +314,7 @@ extension Log {
 
 struct ShoesView: View {
     @EnvironmentObject private var log: Log
+    @State private var leaving = false
     @State private var adding = false
     @State private var renaming: Shoe?
     @State private var dropping: Shoe?
@@ -353,11 +358,13 @@ struct ShoesView: View {
             NavigationStack {
                 Form { TextField("Name of the pair", text: $name); Field(name: "Already worn", text: $start, hint: "0", unit: Units.short) }
                     .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}.alert("Give the pair a name first.", isPresented: $nameless) {}
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(busy) } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if begun { leaving = true } else { adding = false } } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(busy) } }
+                    .interactiveDismissDisabled(begun || busy).alert("Discard these shoes?", isPresented: $leaving) { Button("Discard", role: .destructive) { adding = false }; Button("Keep Editing", role: .cancel) {} }
             }
             .presentationDetents([.medium])
         }
     }
+    private var begun: Bool { !name.isEmpty || !start.isEmpty }
     private func add() {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { nameless = true; return }
         let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": max(0, number(start) ?? 0) * Units.length]
@@ -383,6 +390,7 @@ struct PrivacyView: View {
             Section("Who can see your activities") { Text("Only you. Contour has no accounts, no followers and no ads, and nothing is posted anywhere.") }
             Section("Where they are kept") { Text(live.connected ? "On this iPhone, in your iPhone’s own backup, and a copy in your private mailbox for Claude." : "On this iPhone, and in your iPhone’s own backup.") }
             Section { NavigationLink("Claude live link") { ClaudeView() } } footer: { Text("If you turn this on, a copy goes to your own private mailbox so Claude can read it. You can erase that copy at any time.") }
+            Section("Maps and place names") { Text("To draw the map under a route and to name the town, the iPhone asks Apple for that place. Nothing else about the activity goes with it.") }
             Section { Button("Open iPhone Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } } footer: { Text("To choose what Contour may read from Apple Health: Settings, Health (on newer iPhones under Apps), Data Access & Devices, Contour.") }
         }
         .navigationTitle("Privacy Controls").navigationBarTitleDisplayMode(.inline)

@@ -111,7 +111,7 @@ enum Art {
         return UIGraphicsImageRenderer(size: s).image { c in
             image(name).draw(in: CGRect(origin: .zero, size: s))
             // the bar's glass makes the chosen icon paler, so it starts a little stronger
-            if name.hasSuffix("-on") { UIColor(red: 0.92, green: 0.3, blue: 0.08, alpha: 1).setFill(); c.cgContext.setBlendMode(.sourceAtop); c.cgContext.fill(CGRect(origin: .zero, size: s)) }
+            if name.hasSuffix("-on") { UIColor(red: 0.965, green: 0.34, blue: 0.11, alpha: 1).setFill(); c.cgContext.setBlendMode(.sourceAtop); c.cgContext.fill(CGRect(origin: .zero, size: s)) }
         }.withRenderingMode(.alwaysOriginal)
     }
     static func face(_ letter: String, on: Bool) -> UIImage {

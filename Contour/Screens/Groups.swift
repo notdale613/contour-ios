@@ -314,7 +314,9 @@ struct EventForm: View {
     @State private var busy = false
     /// The goal time for another distance: the same effort, or what recent runs point to.
     static func turned(_ log: Log, _ m: Double) -> Double {
-        let s = log.settings, g = s.goal > 0 ? s.goal * pow(m / s.raceDist, 1.06) : log.predict(m) ?? 0
+        let s = log.settings
+        if s.goal > 0, abs(m - s.raceDist) < 1 { return s.goal }
+        let g = s.goal > 0 ? s.goal * pow(m / s.raceDist, 1.06) : log.predict(m) ?? 0
         return (g / 30).rounded() * 30
     }
     static func store(_ o: [String: Any], _ log: Log) async -> Bool { await log.rewrite("events") { $0.filter { $0["id"] as? String != o["id"] as? String } + [o] } }

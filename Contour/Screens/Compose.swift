@@ -229,7 +229,7 @@ struct AddView: View {
             var o: [String: Any] = ["day": day, "time": String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0), "kind": kind, "title": title.trimmingCharacters(in: .whitespaces), "from": "Typed in", "sec": sec, "dist": Int(metres.rounded())]
             if !notes.isEmpty { o["notes"] = String(notes.prefix(2000)) }
             if let bpm { o["hr"] = Int(bpm) }
-            if let e = number(climb), e > 0 { o["elev"] = Units.metric ? e : (e * 0.3048 * 100).rounded() / 100 }
+            if far, let e = number(climb), e > 0 { o["elev"] = Units.metric ? e : (e * 0.3048 * 100).rounded() / 100 }
             if kind == "run", let s = log.settings.shoes.first(where: { $0.id == log.settings.shoe }), day >= s.since { o["shoe"] = s.id }
             let ph = await log.keep(pictures); if !ph.isEmpty { o["ph"] = ph }
             if ph.count == pictures.count, await log.save("runs/m\(Int(Date.now.timeIntervalSince1970 * 1000))", o) { dismiss() } else { busy = false; problem = "Not saved. Your entries are still here." }

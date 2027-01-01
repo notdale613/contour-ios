@@ -123,6 +123,8 @@ final class LiveLink: ObservableObject {
             guard !took.isEmpty else { return }
             do {
                 let code = try await post(address, "sync", Batch(set: set, del: del), key: phone)
+                // turned off meanwhile: this answer says nothing any more
+                guard self.address != nil else { return }
                 guard code == 200 else {
                     problem = code == 401 ? "The mailbox no longer accepts this iPhone. Turn the link off and connect it again." : "The mailbox answered with a problem (\(code)). Contour tries again."
                     return again()

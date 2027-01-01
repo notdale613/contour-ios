@@ -179,6 +179,9 @@ final class ScreensTests: XCTestCase {
             go.tap(); if !go.waitForNonExistence(timeout: 45) { XCTFail("The post did not close. " + page()); return }; sleep(2)
             tap("Add"); tap("Manual Activity"); XCTAssertTrue(app.buttons["Save Activity"].waitForExistence(timeout: 20), "The form did not open"); shot("form\(i)"); tap("Cancel"); sleep(1)
         }
+        // a comment that was begun on a post is not dropped without a question
+        find("Comments on the post"); tap("Comments on the post"); sleep(1); type("Add a comment", "Half a tho"); tap("Back"); XCTAssertTrue(app.alerts.buttons["Keep Writing"].waitForExistence(timeout: 8), "It did not ask"); app.alerts.buttons["Keep Writing"].tap(); sleep(1)
+        XCTAssertTrue(app.buttons["Send"].isEnabled); tap("Send"); sees("Half a tho"); back()
     }
 
     /// What is typed and tapped is really saved, and shown again after that.
@@ -236,6 +239,9 @@ final class ScreensTests: XCTestCase {
         XCTAssertEqual(f.value as? String, "7"); tap("Home"); sleep(2); tap("You"); sleep(2); XCTAssertEqual(f.value as? String, "7", "The change was dropped by another tab"); shot("leaves")
         tap("Back"); XCTAssertTrue(app.alerts.buttons["Leave"].waitForExistence(timeout: 8), "It did not ask"); app.alerts.buttons["Leave"].tap(); sleep(2)
         find("Weekly Goals"); tap("Weekly Goals"); sleep(2); XCTAssertNotEqual(f.value as? String, "7", "It was saved without being asked to"); back()
+        // another unit changes the numbers everywhere, and back
+        find("Units of Measurement"); tap("Units of Measurement"); tap("Metric"); sleep(3); tap("Home"); sleep(3); find("Like"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' km'")).firstMatch.waitForExistence(timeout: 10), "Still miles"); shot("units")
+        tap("You"); tap("Units of Measurement"); tap("Imperial"); sleep(2)
     }
 
     /// The same screens on the widest iPhone.

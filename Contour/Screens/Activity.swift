@@ -230,6 +230,7 @@ struct MuscleSheet: View {
     @EnvironmentObject private var log: Log
     let dismiss: () -> Void
     @State private var on: [String] = []
+    @State private var leaving = false
     @State private var failed = false
     private func flip(_ m: String) { withAnimation(.easeOut(duration: 0.18)) { if on.contains(m) { on.removeAll { $0 == m } } else { on.append(m) } } }
     var body: some View {
@@ -251,9 +252,10 @@ struct MuscleSheet: View {
             }
             .background(Color.page).foregroundStyle(.white).navigationTitle("Muscles Worked").navigationBarTitleDisplayMode(.inline)
             .once { on = run.muscles }.interactiveDismissDisabled(Set(on) != Set(run.muscles))
+            .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if Set(on) != Set(run.muscles) { leaving = true } else { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { let list = Figure.all.filter(on.contains); Task { if await log.edit(run.id, ["mus": list.isEmpty ? NSNull() as Any : list as Any]) { dismiss() } else { failed = true } } } }
             }
         }
@@ -266,26 +268,52 @@ private struct EditSheet: View {
     let dismiss: () -> Void
     @State private var title = ""
     @State private var notes = ""
+    @State private var beats = ""
+    @State private var climb = ""
+    @State private var wasBeats = ""
+    @State private var wasClimb = ""
+    @State private var problem = ""
+    private var typed: Bool { run.from == "Typed in" }
+    private var far: Bool { !["strength", "soccer", "other"].contains(run.kind) }
+    private var feet: Double { Units.metric ? 1 : 0.3048 }
     @State private var failed = false
     @State private var leaving = false
     @State private var busy = false
     @State private var ready = false
-    private var changed: Bool { ready && (title != run.title || notes != run.notes) }
+    private var changed: Bool { ready && (title != run.title || notes != run.notes || beats != wasBeats || climb != wasClimb) }
+    private func save() {
+        var o: [String: Any] = ["title": title.trimmingCharacters(in: .whitespacesAndNewlines), "notes": notes]
+        if beats != wasBeats {
+            let b = beats.isEmpty ? 0 : number(beats) ?? -1
+            guard b == 0 || (35...230).contains(b) else { problem = "Check the heart rate."; return }
+            o["hr"] = b > 0 ? Int(b) as Any : NSNull() as Any
+        }
+        if climb != wasClimb {
+            let c = climb.isEmpty ? 0 : number(climb) ?? -1
+            guard (0...60000).contains(c) else { problem = "Check the elevation gain."; return }
+            o["elev"] = c > 0 ? (c * feet * 100).rounded() / 100 as Any : NSNull() as Any
+        }
+        let change = o
+        problem = ""; busy = true
+        Task { defer { busy = false }; if await log.edit(run.id, change) { dismiss() } else { failed = true } }
+    }
     var body: some View {
         NavigationStack {
             Form {
                 Section("Name") { TextField(run.name, text: $title) }
                 Section("Notes") { TextField("How did it go?", text: $notes, axis: .vertical).lineLimit(4...12) }
+                if typed { Section("Numbers") { Field(name: "Average heart rate", text: $beats, unit: "bpm"); if far { Field(name: "Elevation gain", text: $climb, unit: Units.metric ? "m" : "ft") } } }
+                if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }
             .navigationTitle("Edit Activity").navigationBarTitleDisplayMode(.inline)
-            .onAppear { if !ready { title = run.title; notes = run.notes; ready = true } }
+            .onAppear { if !ready { title = run.title; notes = run.notes; beats = plain(run.hr ?? 0, 0); climb = plain((run.elev ?? 0) / feet, 0); wasBeats = beats; wasClimb = climb; ready = true } }
             .interactiveDismissDisabled(changed || busy)
             .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if changed { leaving = true } else { dismiss() } }.disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { busy = true; Task { defer { busy = false }; if await log.edit(run.id, ["title": title.trimmingCharacters(in: .whitespacesAndNewlines), "notes": notes]) { dismiss() } else { failed = true } } }.disabled(busy)
+                    Button("Save") { save() }.disabled(busy)
                 }
             }
         }

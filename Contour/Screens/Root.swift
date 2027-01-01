@@ -91,6 +91,7 @@ struct WebPage: View {
     var root = false
     /// The part of the page this is about.
     var part = ""
+    @State private var racing = false
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var host = WebHost.shared
     @State private var open = false
@@ -104,9 +105,12 @@ struct WebPage: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { host.open(hash, bare: true); open = true; if !part.isEmpty { host.scroll(to: part) } }
             .onDisappear { open = false }
+            .navigationDestination(isPresented: $racing) { RaceView() }
             // The page went back to a screen that is native here.
             .onChange(of: host.at) { _, now in
                 guard open else { return }
+                // the race goal has its own page here
+                if now == "set" { racing = true; return }
                 if now != hash, own.contains(now) { if root { host.open(hash, bare: true) } else { dismiss() } } else { host.showTitle(now != hash) }
             }
     }

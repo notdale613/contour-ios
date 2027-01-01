@@ -25,7 +25,10 @@ const SHIELD = 'M34 21 H212 Q226 21 226 35 V176 Q226 184 219 188 L132 237 Q123 2
 const shield = ([a, b], mark) => `<svg xmlns="http://www.w3.org/2000/svg" width="252" height="252"><defs><linearGradient id="o" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
   <g transform="translate(126 126) scale(.96) translate(-123 -131)"><path d="${SHIELD}" fill="none" stroke="url(#o)" stroke-width="13"/>${mark}</g></svg>`;
 const navy = ['#22386E', '#0E1834'], green = ['#1E5C50', '#0A2420'], dark = ['#3A3D42', '#131416'], wine = ['#6E2436', '#2A0D16'];
+// three rounds behind each other, the front one with a beat in it
+const rings = `<svg xmlns="http://www.w3.org/2000/svg" width="252" height="252"><defs><mask id="a"><rect width="252" height="252" fill="#fff"/><circle cx="127" cy="125" r="91" fill="#000"/></mask><mask id="b"><rect width="252" height="252" fill="#fff"/><circle cx="162" cy="160" r="93" fill="#000"/></mask></defs><g fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><circle cx="92" cy="90" r="76" mask="url(#a)"/><circle cx="127" cy="125" r="76" mask="url(#b)"/><circle cx="162" cy="160" r="76"/><path d="M124 163 L142 163 L155 136 L171 186 L183 163 L199 163"/></g></svg>`;
 const OUT = {
+  'g-rings': rings,
   'e-c400': month('400', 'MINUTES', '#3AD0C6', '#25B5AC', '#0E2F3C'), 'e-c50': month('50', 'MILES', '#FF7A3D', '#F0520F', '#3A1206'), 'e-c80': month('80', 'KM', '#FF7A3D', '#F0520F', '#3A1206'),
   'e-c10k': month('10K', 'FEET UP', '#6C9BFF', '#3E6FE0', '#0F1E4A'), 'e-c3k': month('3K', 'METERS UP', '#6C9BFF', '#3E6FE0', '#0F1E4A'), 'e-c12': month('12', 'DAYS', '#A6DB4E', '#7DBB25', '#1E3408'),
   'g-shield-race': shield(['#F2501C', '#8E2A0C'], tint('g-flag-on', '#F2501C', 70, 66, 110)), 'g-shield-plan': shield(['#4BD3B8', '#1C7A68'], tint('g-path', '#4BD3B8', 68, 66, 112))
@@ -36,7 +39,7 @@ for (const [k, n, c] of [['5k', '5K', wine], ['10k', '10K', navy], ['15k', '15K'
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 252, height: 252 } }), dir = process.argv[2] || IMG;
   for (const [n, s] of Object.entries(OUT)) {
-    if (!fs.existsSync(path.join(IMG, n + '.webp')) && !n.startsWith('g-shield')) { console.log('not used: ' + n); continue; }
+    if (!fs.existsSync(path.join(IMG, n + '.webp')) && !n.startsWith('g-')) { console.log('not used: ' + n); continue; }
     await p.setContent(`<body style="margin:0;background:transparent">${s}`); await p.waitForTimeout(30);
     const f = path.join(dir, n + '.png'); await p.screenshot({ path: f, omitBackground: true });
     execFileSync('python3', ['-c', 'import sys;from PIL import Image;f=sys.argv[1];Image.open(f).save(f[:-3]+"webp",quality=92,method=6)', f]); fs.unlinkSync(f);

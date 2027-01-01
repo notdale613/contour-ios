@@ -16,7 +16,7 @@ struct SearchView: View {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
                 Section {
                     HStack(spacing: 8 * U) {
-                        Icon("g-search", 18).opacity(0.6)
+                        Icon("g-search", 18).opacity(0.5)
                         TextField("", text: $text, prompt: Text(tab == 0 ? "Search your activities" : "Search your clubs").foregroundStyle(Color(hex: 0xB4B4B0))).font(.system(size: 16.5 * U)).autocorrectionDisabled()
                         if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.dim) }.accessibilityLabel("Clear") }
                     }
