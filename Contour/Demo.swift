@@ -2,21 +2,34 @@
 import UIKit
 
 private enum Freeze {
+    nonisolated(unsafe) static let steps = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 400)
+    nonisolated(unsafe) static let main = pthread_self()
+    nonisolated(unsafe) static var count: Int32 = 0
     static let file = open(FileManager.default.temporaryDirectory.appending(path: "contour-frozen.txt").path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
 }
 
 /// An invented log for tests and screenshots: start the app with "-demo". It lives in a temporary folder and never touches Apple Health.
 enum Demo {
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
-    /// A test that freezes the app stops after a minute. The crash report then says where the main thread was.
+    /// A test that stalls the app says where: the steps of the main thread go to a file. After a minute without an answer the app stops.
     static func guardFreezes() {
         guard on else { return }
+        _ = Freeze.steps; _ = Freeze.main; _ = Freeze.file
+        // only the addresses are taken on the stalled thread, their names are looked up elsewhere
+        signal(SIGUSR2) { _ in Freeze.count = backtrace(Freeze.steps, 400) }
         Thread.detachNewThread {
+            var notes = 0
             while true {
-                let answer = DispatchSemaphore(value: 0)
+                let answer = DispatchSemaphore(value: 0), since = Date.now
                 DispatchQueue.main.async { answer.signal() }
-                if answer.wait(timeout: .now() + 60) != .success { fatalError("The app was frozen") }
-                Thread.sleep(forTimeInterval: 1)
+                while answer.wait(timeout: .now() + 4) != .success {
+                    if Date.now.timeIntervalSince(since) > 60 { fatalError("The app was frozen") }
+                    guard notes < 40 else { continue }
+                    notes += 1; Freeze.count = 0; pthread_kill(Freeze.main, SIGUSR2); Thread.sleep(forTimeInterval: 0.5)
+                    note("---- stalled for \(Int(Date.now.timeIntervalSince(since))) s, at \(Date.now)")
+                    backtrace_symbols_fd(Freeze.steps, Freeze.count, Freeze.file)
+                }
+                Thread.sleep(forTimeInterval: 0.5)
             }
         }
     }

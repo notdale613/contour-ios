@@ -175,6 +175,7 @@ final class ScreensTests: XCTestCase {
 
     /// The same screens on the widest iPhone.
     func testWide() {
+        for _ in 0..<2 { start(); tap("Groups"); tap("You"); XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 30), "You did not open"); app.terminate() }
         start(); shot("wide-home"); tap("Groups"); shot("wide-events", wait: 2); tap("You"); shot("wide-you", wait: 2); tap("Settings"); shot("wide-settings", wait: 2)
         app.terminate(); start("-open", "week3b"); shot("wide-run", wait: 3); down(); shot("wide-run2")
     }
