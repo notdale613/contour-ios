@@ -11,14 +11,30 @@ enum Demo {
     /// A test that freezes the app stops after a minute and a half; the crash report says where. Nothing may look inside before that: looking can itself hold the app.
     static func guardFreezes() {
         guard on else { return }
+        let main = pthread_mach_thread_np(pthread_self())
+        note("the watch began")
         Thread.detachNewThread {
             while true {
-                let answer = DispatchSemaphore(value: 0)
+                let answer = DispatchSemaphore(value: 0), was = worked(main), from = Date.now
                 DispatchQueue.main.async { answer.signal() }
-                if answer.wait(timeout: .now() + 90) != .success { fatalError("The app was frozen") }
+                if answer.wait(timeout: .now() + 90) != .success {
+                    // hardly any work in all that time means it was waiting for the Mac, a lot means the app went round in circles
+                    note(String(format: "FROZEN for %.0f s, in which the main thread worked %.1f s", Date.now.timeIntervalSince(from), worked(main) - was))
+                    fatalError("The app was frozen")
+                }
+                let took = Date.now.timeIntervalSince(from)
+                if took > 8 { note(String(format: "held up for %.0f s, in which the main thread worked %.1f s", took, worked(main) - was)) }
                 Thread.sleep(forTimeInterval: 1)
             }
         }
+    }
+    /// How many seconds of work a thread has done so far.
+    private static func worked(_ thread: mach_port_t) -> Double {
+        var info = thread_basic_info(), n = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+        let size = Int(n)
+        let ok = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: size) { thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &n) } }
+        guard ok == KERN_SUCCESS else { return -1 }
+        return Double(info.user_time.seconds + info.system_time.seconds) + Double(info.user_time.microseconds + info.system_time.microseconds) / 1_000_000
     }
     static func note(_ t: String) { guard on else { return }; let b = Array((t + "\n").utf8); _ = write(Freeze.file, b, b.count) }
     /// "-busy": workouts keep coming in, as during a first import.
