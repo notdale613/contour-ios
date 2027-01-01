@@ -40,6 +40,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiredDeviceCapabilities: [arm64, healthkit]
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [contour.send]
         NSHealthShareUsageDescription: Contour reads your workouts, routes, heart rate, power, steps, sleep and fitness so it can show your training. They stay on this iPhone unless you connect your own private Claude link.
         NSHealthUpdateUsageDescription: Contour never writes to Apple Health.
         NSCameraUsageDescription: Contour uses the camera only when you choose to add a photo to a workout.

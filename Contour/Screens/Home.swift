@@ -270,7 +270,7 @@ struct FeedCard: View {
         }
     }
     @ViewBuilder private var art: some View {
-        if !run.line.isEmpty { RoutePicture(run: run).pad(.horizontal, -16).pad(.top, 18) }
+        if !run.line.isEmpty { RoutePicture(run: run).pad(.horizontal, -16).pad(.top, 23.5) }
         else if run.kind == "strength", showBody, !run.muscles.isEmpty {
             Figure(muscles: run.muscles).size(174.8, 238).wide(.center).pad(.vertical, 6).background(LinearGradient(colors: [Color(hex: 0x0F0F0F), Color(hex: 0x262626)], startPoint: .top, endPoint: .bottom)).pad(.horizontal, -16).pad(.top, 18)
         }
@@ -318,7 +318,7 @@ struct Shot: View {
     private static let thumbs: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 150; return c }()
     private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 30; return c }()
     var body: some View {
-        (whole ? Color.black : Color.raised).overlay { if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill) } }.clipped()
+        (whole ? Color.black : Color.raised).overlay { if let image = image ?? (small ? Self.thumbs.object(forKey: id as NSString) : nil) { Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill) } }.clipped()
             .task(id: id) { if let i = small ? await Self.thumb(id) : await Self.load(id) { image = i } }
             .onDisappear { if small { image = nil } }
             .accessibilityLabel("Photo")
@@ -360,7 +360,7 @@ private struct PostCard: View {
                 if !post.text.isEmpty { Text(post.text).font(.u(14.6)).pad(.top, 16) }
                 Shots(ids: post.photos, opens: true)
                 HStack(spacing: 0) {
-                    if post.talk { NavigationLink(value: Stop.post(post)) { Icon("g-note", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Comments") }
+                    if post.talk { NavigationLink(value: Stop.post(post)) { Icon("g-note", 25).overlay(alignment: .topTrailing) { if let n = log.talk[post.id]?.count, n > 0 { Text("\(n)").font(.u(9, .bold)).padding(3 * U).background(Color.hot, in: Circle()).offset(x: 7 * U, y: -5 * U) } }.wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Comments") }
                     Button { Task { var a: [Any] = post.text.isEmpty ? [] : [post.text]; for p in post.photos { if let i = await Shot.load(p) { a.append(i) } }; WebHost.shared.hand(a) } } label: { Icon("g-share", 25).wide(.center).frame(height: 44 * U).tappable() }.accessibilityLabel("Share")
                 }
                 .buttonStyle(Quiet()).pad(.vertical, 14)

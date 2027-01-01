@@ -10,7 +10,8 @@ enum Merge {
     }
     /// Apple Health may have brought the workouts back before the backup does. This puts what the owner had added
     /// to them back, without changing anything written since. Nil when nothing is missing.
-    static func fill(_ path: String, _ have: String, _ old: String) -> String? {
+    /// A backup made by this same installation is older than what is here, so it corrects nothing.
+    static func fill(_ path: String, _ have: String, _ old: String, same: Bool = false) -> String? {
         func read(_ t: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] ?? [:] }
         func empty(_ v: Any?) -> Bool { v == nil || v is NSNull || (v as? String)?.isEmpty == true || (v as? [Any])?.isEmpty == true }
         var o = read(have); let b = read(old); var new = false
@@ -21,14 +22,44 @@ enum Merge {
                 if !more.isEmpty { o[k] = mine + more; new = true }
             }
         }
-        if path.hasPrefix("runs/") {
+        if path.hasPrefix("health/") || path == "config/gone" {
+            // one document for a whole year of days, or for everything that was deleted: joined piece by piece
+            let k = path == "config/gone" ? "ids" : "days"
+            var mine = o[k] as? [String: Any] ?? [:]
+            for (day, was) in b[k] as? [String: Any] ?? [:] {
+                if var now = mine[day] as? [String: Any], let was = was as? [String: Any] {
+                    for (n, v) in was where empty(now[n]) && !empty(v) { now[n] = v; new = true }
+                    mine[day] = now
+                } else if mine[day] == nil { mine[day] = was; new = true }
+            }
+            o[k] = mine
+        }
+        if path.hasPrefix("talk/"), let was = b["list"] as? [[String: Any]] {
+            func at(_ x: [String: Any]) -> Double { (x["at"] as? NSNumber)?.doubleValue ?? 0 }
+            let mine = o["list"] as? [[String: Any]] ?? [], more = was.filter { w in !mine.contains { abs(at($0) - at(w)) < 0.01 && $0["text"] as? String == w["text"] as? String } }
+            if !more.isEmpty { o["list"] = (mine + more).sorted { at($0) < at($1) }; new = true }
+        }
+        if path.hasPrefix("runs/"), !same {
             // a corrected date, time or kind
-            if empty(o["mv"]), !empty(b["mv"]) { for k in ["mv", "day", "time"] where !empty(b[k]) { o[k] = b[k] }; new = true }
-            if let was = b["kind"] as? String, was != o["kind"] as? String { o["kind"] = was; new = true }
+            if empty(o["mv"]), !empty(b["mv"]) { for k in ["mv", "day", "time", "kk"] where !empty(b[k]) { o[k] = b[k] }; new = true }
+            if let was = b["kind"] as? String, was != o["kind"] as? String { o["kind"] = was; o["kk"] = 1; new = true }
             // a trimmed activity: its numbers and its short line belong to the trimmed track
             if trimmed(o, b) { for k in ["cut", "beats"] + cutKeys { o[k] = empty(b[k]) ? nil : b[k] }; new = true }
         }
         guard new, let d = try? JSONSerialization.data(withJSONObject: o) else { return nil }
         return String(decoding: d, as: UTF8.self)
+    }
+
+    /// Activities that had been deleted before the backup was made and that Apple Health brought back since.
+    static func unwanted(gone: String, runs: [String: String], keep: Set<String>) -> [String] {
+        func read(_ t: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] ?? [:] }
+        let ids = read(gone)["ids"] as? [String: Any] ?? [:]
+        let times = ids.values.compactMap { (($0 as? [String: Any])?["ts"] as? NSNumber)?.doubleValue }
+        return runs.filter { id, text in
+            if keep.contains(id) { return false }
+            if ids[id] != nil { return true }
+            guard let t = (read(text)["ts"] as? NSNumber)?.doubleValue else { return false }
+            return times.contains { abs($0 - t) < 60 }
+        }.keys.sorted()
     }
 }

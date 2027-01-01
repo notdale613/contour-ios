@@ -14,7 +14,7 @@ const srv = http.createServer((q, r) => {
 // Stands in for the Swift side: the same questions, the same answers.
 const phone = () => {
   const S = JSON.parse(localStorage.disk || '{}'), keep = () => { localStorage.disk = JSON.stringify(S); };
-  window.fake = { S, log: [], none: false };
+  window.fake = { S, log: [], none: false, work: (...a) => work(...a) };
   const DAY = 864e5, now = Date.now(), pad = n => String(n).padStart(2, '0');
   const work = (kind, ago, min, o = {}) => {
     const t0 = Math.floor((now - ago * DAY) / 1000) * 1000, t1 = t0 + min * 6e4, d = new Date(t0), s = min * 60, v = o.v || 2.7;
@@ -83,6 +83,15 @@ const phone = () => {
   ok('the tools open by themselves', await p.isVisible('#d-ed') && await p.isVisible('#d-save'));
   await p.evaluate(() => { fake.at = ''; document.querySelector('#d-x').click(); }); await p.waitForTimeout(1300);
   ok('and closing them goes back to the app', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
+  // corrected before its route has arrived, and the route comes later
+  const late = await p.evaluate(async () => { fake.w = JSON.stringify(fake.work('walk', 30, 20, { move: 1, v: 1.4 })); await contourHost.add(fake.w, 1, 1); const was = Object.keys(fake.S).filter(k => k.startsWith('runs/')), t0 = JSON.parse(fake.w).info.t0 / 1000; return was.find(k => JSON.parse(fake.S[k]).ts === t0).slice(5); });
+  await p.waitForTimeout(1800); await p.evaluate(id => { location.hash = 'run-' + id; }, late); await p.waitForTimeout(500); await p.evaluate(id => contourHost.tools(id), late); await p.waitForTimeout(300);
+  await p.evaluate(() => { document.querySelector('#d-kind').value = 'hike'; document.querySelector('#d-time').value = '07:00'; document.querySelector('#d-save').click(); }); await p.waitForTimeout(1500);
+  const hike = (await disk())['runs/' + late];
+  await p.evaluate(async () => { const w = JSON.parse(fake.w); for (let i = 0; i < 1200; i++) w.route.push([w.info.t0 + i * 1000, 51.6 + i * 1.4 / 111195, -0.1, 20]); await contourHost.add(JSON.stringify(w), 1, 1); });
+  s = await disk(); const now = s['runs/' + late];
+  ok('a corrected kind and time stay when the route comes later', hike && now && hike.kind === 'hike' && now.line && now.kind === 'hike' && now.time === '07:00' && now.mv === hike.mv, { hike, now });
+  ok('and it can be deleted', await p.evaluate(id => contourHost.drop(id), late)); await p.evaluate(id => { location.hash = 'run-' + id; }, rid); await p.waitForTimeout(600);
   // the picture of a run goes on after the sheet has closed, and going back waits for it
   await p.evaluate(id => contourHost.tools(id, 'c'), rid); await p.waitForTimeout(500);
   ok('the degrees follow the setting of the app', await p.evaluate(() => document.querySelector('#d-tu').textContent) === '°C');

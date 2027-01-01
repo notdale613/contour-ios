@@ -233,7 +233,7 @@ struct ChallengeCard: View {
             VStack(alignment: .leading, spacing: 9.5 * U) {
                 Text(item.title).font(.u(14.6, .bold)).lineLimit(1)
                 HStack(spacing: 6 * U) { Icon("g-rings", 17); Text(Units.count(item.have, item.unit) + " / " + Units.count(item.want, item.unit)); Spacer(); Text(item.done ? "Done" : item.left < 1 ? "Ends today" : item.left == 1 ? "1 day left" : "\(item.left) days left") }.font(.u(12.2)).foregroundStyle(Color.soft).lineLimit(1).minimumScaleFactor(0.8)
-                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Color(hex: 0x3A3A38)); Capsule().fill(item.done ? Color.good : Color.hot).frame(width: max(4, g.size.width * CGFloat(min(1.0, item.have / item.want)))) } }.frame(height: 3.6 * U).pad(.top, 2)
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Color(hex: 0x3A3A38)); Capsule().fill(item.done ? Color.good : Color.hot).frame(width: max(4, g.size.width * CGFloat(min(1.0, item.have / item.want)))) } }.frame(height: 4 * U).pad(.top, 2)
             }
         }
         .foregroundStyle(.white).pad(.leading, 8.5).pad(.trailing, 14).frame(height: 95 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).accessibilityElement(children: .combine)
@@ -244,6 +244,7 @@ struct ChallengeCard: View {
 
 struct EventSheet: View {
     let event: Event, edit: () -> Void
+    @State private var hiding = false
     @EnvironmentObject private var log: Log
     @Environment(\.dismiss) private var dismiss
     @State private var failed = false
@@ -258,15 +259,20 @@ struct EventSheet: View {
             List {
                 Section { LabeledContent("Date", value: Day.date(event.day).formatted(date: .complete, time: .omitted)); if !event.place.isEmpty { LabeledContent("Place", value: event.place) }; if !event.by.isEmpty { LabeledContent("About", value: event.by) } }
                 Section {
-                    if !event.saved { Button("Save to My Events") { done { await EventForm.store(raw, log) } }; Button("Don’t Show This", role: .destructive) { done { await log.configure(["hidden": log.settings.hidden + [event.id]]) } } }
-                    if event.type == "race", log.settings.race != event.day {
+                    if !event.saved { Button("Save to My Events") { done { await EventForm.store(raw, log) } }; Button("Don’t Show This", role: .destructive) { hiding = true } }
+                    if event.type == "race", log.settings.race != event.day, event.day >= Day.text(.now) {
                         Menu("Make It My Race Goal") { ForEach([(5000.0, "5K"), (10000, "10K"), (21097.5, "Half Marathon"), (42195, "Marathon")], id: \.0) { m, n in Button(n) { done { await goal(m) } } } }
                     }
                     if let u = URL(string: event.link), !event.link.isEmpty { Link("Open Its Page", destination: u) }
-                    if event.saved { Button("Edit", action: edit); Button("Remove", role: .destructive) { done { await log.configure(["events": await EventForm.others(event.id)]) } } }
+                    if event.saved { Button("Edit", action: edit); Button("Remove", role: .destructive) { done {
+                        var c: [String: Any] = ["events": await EventForm.others(event.id)]
+                        if event.type == "race", log.settings.race == event.day { c["race"] = "" }
+                        return await log.configure(c)
+                    } } }
                 }
             }
             .navigationTitle(event.name).navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("Hide this event? It does not come back.", isPresented: $hiding, titleVisibility: .visible) { Button("Hide It", role: .destructive) { done { await log.configure(["hidden": log.settings.hidden + [event.id]]) } } }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
@@ -306,7 +312,7 @@ struct EventForm: View {
                 Picker("Kind", selection: $e.type) { Text("Race").tag("race"); Text("Local event").tag("local") }.pickerStyle(.segmented)
                 TextField("Name", text: $e.name); DatePicker("Date", selection: $day, displayedComponents: .date)
                 if e.type == "race" { Picker("Distance", selection: $e.dist) { Text("Not sure yet").tag(0.0); Text("5K").tag(5000.0); Text("10K").tag(10000.0); Text("Half marathon").tag(21097.5); Text("Marathon").tag(42195.0) } } else { Toggle("Every week", isOn: $e.weekly) }
-                TextField("Place, optional", text: $e.place); TextField("Link, optional", text: $e.link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Place, optional", text: $e.place); TextField("Organizer, optional", text: $e.by); TextField("Link, optional", text: $e.link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }
             .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline)
@@ -320,7 +326,7 @@ struct EventForm: View {
             var o = await stored("events").first { $0["id"] as? String == e.id } ?? [:]
             for (k, v) in ["id": e.id, "type": e.type, "name": e.name, "day": Day.text(day)] { o[k] = v }
             o["place"] = e.place.isEmpty ? nil : e.place; o["link"] = link.isEmpty ? nil : link; o["rd"] = e.type == "race" && e.dist > 0 ? e.dist : nil; o["wk"] = e.type == "local" && e.weekly ? 1 : nil
-            if let was, !was.by.isEmpty { o["by"] = was.by }
+            o["by"] = e.by.isEmpty ? nil : e.by
             guard await Self.store(o, log) else { problem = "Could not save. Try again."; return }
             if let was, was.type == "race", was.day == log.settings.race {
                 var goal: [String: Any] = was.day != Day.text(day) ? ["race": Day.text(day)] : [:]

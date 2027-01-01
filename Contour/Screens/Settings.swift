@@ -62,8 +62,8 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 Strip("Training", height: 60, down: -3.4)
                 NavigationLink { RaceView() } label: { race }.background(.black)
-                NavigationLink { RaceView() } label: { IconRow(icon: raceArt, title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 36) }
-                NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 36) }
+                NavigationLink { RaceView() } label: { IconRow(icon: raceArt, title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 45) }
+                NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 45) }
                 Strip("Account " + log.settings.name)
                 NavigationLink { DevicesView() } label: { IconRow(icon: "g-dev", title: "Connect an app or device", text: "Your watch’s workouts come in through Apple Health", mark: .none) }
                 NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: "Connect Claude for personalized conversations on your activities and training", mark: .none) }
@@ -73,7 +73,7 @@ struct SettingsView: View {
                 NavigationLink { BodyView() } label: { SetRow("Body Measurements", "Used to work out your effort and calories") }
                 NavigationLink { HelpView() } label: { SetRow("Help") }
                 Strip("Apple Health")
-                NavigationLink { HealthView() } label: { IconRow(icon: "e-heart", title: "Health", text: "Your sleep, resting heart rate and fitness over time", size: 36) }
+                NavigationLink { HealthView() } label: { IconRow(icon: "e-heart", title: "Health", text: "Your sleep, resting heart rate and fitness over time", size: 45) }
                 Strip("Preferences")
                 preferences
                 NavigationLink { BackupView() } label: { Text("Back Up My Data") }.buttonStyle(Pill(look: .hot, height: 47, size: 14.6)).pad(.horizontal, 16).pad(.vertical, 14)
@@ -90,11 +90,11 @@ struct SettingsView: View {
             ZStack {
                 // a moulded coin: a raised rim, and the middle pressed in
                 Seal().fill(LinearGradient(colors: [Color(hex: 0xFF6A3A), Color(hex: 0xC92E08)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: .black.opacity(0.35), radius: 1.5 * U, x: -U, y: -1.5 * U)))
-                Seal().fill(LinearGradient(colors: [Color(hex: 0xE8481A), Color(hex: 0xC22A06)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: Color(hex: 0x5E1200).opacity(0.75), radius: 6 * U, x: -2 * U, y: -3 * U)).shadow(.inner(color: Color(hex: 0x7A1A02).opacity(0.7), radius: 1.5 * U, x: U, y: 1.5 * U))).padding(4.5 * U)
+                Seal().fill(LinearGradient(colors: [Color(hex: 0xE8481A), Color(hex: 0x9E1C02)], startPoint: .topLeading, endPoint: .bottomTrailing).shadow(.inner(color: Color(hex: 0x5E1200).opacity(0.75), radius: 6 * U, x: -2 * U, y: -3 * U)).shadow(.inner(color: Color(hex: 0x7A1A02).opacity(0.7), radius: 1.5 * U, x: U, y: 1.5 * U))).padding(4.5 * U)
                 // the light on the lacquer
                 Seal().fill(RadialGradient(colors: [Color(hex: 0xFFC2A0).opacity(0.55), .clear], center: UnitPoint(x: 0.27, y: 0.2), startRadius: 0, endRadius: 40 * U)).padding(5 * U)
                 Seal().stroke(LinearGradient(colors: [Color(hex: 0xFFB08C).opacity(0.75), .clear, Color(hex: 0xFF7A48).opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1 * U).padding(1.2 * U)
-                VStack(spacing: -3 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 30 : 36, .heavy)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
+                VStack(spacing: -7 * U) { if let d = log.raceDays { Text("RACE IN").font(.u(9, .bold)); Text("\(d)").font(.u(d > 99 ? 36 : 47, .heavy)).foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFE3D6)], startPoint: .top, endPoint: .bottom)); Text(d == 1 ? "DAY" : "DAYS").font(.u(9, .bold)) } else { Icon("g-flag-on", 34).colorMultiply(.white) } }
             }
             .shadow(color: .black.opacity(0.35), radius: 1, y: 1).size(117)
             VStack(alignment: .leading, spacing: 7 * U) {
@@ -163,12 +163,12 @@ struct DevicesView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Strip("Manage devices")
                 Group {
-                    Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device", text: "Let your watch’s own app save its workouts to Apple Health. Contour picks them up from there.", big: true) }
+                    Link(destination: URL(string: "https://support.apple.com/108779")!) { IconRow(icon: "g-dev", title: "Connect a new device", text: "Let your watch’s app save its workouts to Apple Health.", big: true) }
                     ForEach(names, id: \.self) { IconRow(icon: "g-dev", title: $0, text: "Workouts come in by themselves", mark: .tick, big: true) }
                     Strip("Tools")
                     NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: live.connected ? "Claude can read your training" : "Connect Claude for personalized conversations on your activities and training", mark: live.connected ? .tick : .go, big: true) }
                     Strip("Services")
-                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : names.isEmpty ? "Tap to look for workouts in Apple Health" : "Connected with Apple Health. Tap to look for new workouts.", mark: names.isEmpty ? .go : .tick, big: true) }
+                    Button { host.lookNow(); looked = true } label: { IconRow(icon: "g-heart-on", title: "Health", text: looked && !host.healthStatus.isEmpty ? host.healthStatus : names.isEmpty ? "Look for workouts now" : "Connected with Apple Health", mark: names.isEmpty ? .go : .tick, big: true) }
                     Strip("Backup")
                     NavigationLink { BackupView() } label: { IconRow(icon: "g-save", title: "Back up my data", text: "Keep a copy of everything in Files or iCloud", big: true) }
                 }
@@ -269,7 +269,7 @@ struct BodyView: View {
             guard let a = number(top), let b = number(rest), (120...230).contains(a), (25...110).contains(b), b < a - 30 else { return "Check the heart rates." }
             let k = weight.isEmpty ? 0 : (number(weight) ?? -1) / (log.settings.metric ? 1 : 2.20462)
             guard k == 0 || (25...300).contains(k) else { return "Check the weight." }
-            return await log.configure(["max": Int(a), "rest": Int(b), "kg": k > 0 ? (k * 10).rounded() / 10 as Any : NSNull() as Any]) ? nil : notSaved
+            return await log.configure(["max": Int(a), "rest": Int(b), "kg": k > 0 ? (k * 100).rounded() / 100 as Any : NSNull() as Any]) ? nil : notSaved
         })
     }
 }
@@ -361,10 +361,11 @@ struct ShoesView: View {
 }
 
 struct PrivacyView: View {
+    @ObservedObject private var live = LiveLink.shared
     var body: some View {
         List {
             Section("Who can see your activities") { Text("Only you. Contour has no accounts, no followers and no ads, and nothing is posted anywhere.") }
-            Section("Where they are kept") { Text("On this iPhone, and in your iPhone’s own backup.") }
+            Section("Where they are kept") { Text(live.connected ? "On this iPhone, in your iPhone’s own backup, and a copy in your private mailbox for Claude." : "On this iPhone, and in your iPhone’s own backup.") }
             Section { NavigationLink("Claude live link") { ClaudeView() } } footer: { Text("If you turn this on, a copy goes to your own private mailbox so Claude can read it. You can erase that copy at any time.") }
             Section { Button("Open iPhone Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } } footer: { Text("To choose what Contour may read from Apple Health: Settings, Health, Data Access & Devices, Contour.") }
         }
@@ -405,7 +406,7 @@ struct BackupView: View {
             if !note.isEmpty { Text(note) }
         }
         .navigationTitle("Backup").navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in if case .success(let u) = r { restore(u) } }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in if case .success(let u) = r { restore(u) } else { note = "That file could not be opened. Try again." } }
     }
     private func make() {
         busy = true; note = ""
@@ -421,18 +422,25 @@ struct BackupView: View {
             let open = u.startAccessingSecurityScopedResource(); defer { if open { u.stopAccessingSecurityScopedResource() } }
             guard let d = try? Data(contentsOf: u), let b = try? JSONDecoder().decode(DocStore.Backup.self, from: d) else { note = "That file is not a Contour backup."; return }
             // Tracks and photos go first, so an activity never points at something that is not there yet.
+            let same = b.phone == DocStore.phone
             var n = 0, bad = 0, short: Set<String> = []
-            for (p, t) in b.docs where p.hasPrefix("runs/") && t.contains("\"cut\"") {
+            for (p, t) in b.docs where !same && p.hasPrefix("runs/") && t.contains("\"cut\"") {
                 if let have = try? await DocStore.shared.get(p), Merge.trimmed(have, t) { short.insert("tracks/" + p.dropFirst(5)) }
             }
             for (p, t) in b.docs.sorted(by: { ($0.key.hasPrefix("runs/") ? 1 : 0, $0.key) < ($1.key.hasPrefix("runs/") ? 1 : 0, $1.key) }) {
                 guard let have = try? await DocStore.shared.get(p) else { bad += 1; continue }
                 if !have.isEmpty, !short.contains(p) {
-                    guard let more = Merge.fill(p, have, t) else { continue }
+                    guard let more = Merge.fill(p, have, t, same: same) else { continue }
                     if await WebHost.shared.save(p, more) { n += 1 } else { bad += 1 }
                     continue
                 }
                 if await WebHost.shared.save(p, t) { n += 1 } else { bad += 1 }
+            }
+            // what was deleted before the backup stays deleted, also when Apple Health brought it back in the meantime
+            if !same, let gone = b.docs["config/gone"] {
+                var here: [String: String] = [:]
+                for r in Log.shared.runs { if let t = try? await DocStore.shared.get("runs/" + r.id) { here[r.id] = t } }
+                for id in Merge.unwanted(gone: gone, runs: here, keep: Set(b.docs.keys.filter { $0.hasPrefix("runs/") }.map { String($0.dropFirst(5)) })) { if await Log.shared.drop(id) { n += 1 } else { bad += 1 } }
             }
             note = bad > 0 ? "\(n) items put back, \(bad) could not be saved. Try again." : n == 0 ? "Everything in that backup is already here." : "Done. \(n) items put back."
         }
@@ -472,7 +480,7 @@ struct ClaudeView: View {
             LabeledContent("Status", value: live.waiting == 0 ? "Up to date" : "\(live.waiting) still to send")
             if let d = live.lastSent { LabeledContent("Last sent") { Text(d, style: .relative) } }
             if let p = live.problem { Text(p).foregroundStyle(.orange) }
-        }
+        } footer: { Text("New workouts are sent by themselves, also while Contour is closed. That can take a while when the iPhone is locked or offline. Opening Contour sends everything at once.") }
         Section {
             Button(copied ? "Copied" : "Copy my Claude link", systemImage: copied ? "checkmark" : "doc.on.doc.fill") {
                 if let l = live.claudeLink { UIPasteboard.general.setItems([["public.utf8-plain-text": l]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)]); copied = true }

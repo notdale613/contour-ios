@@ -31,6 +31,19 @@ final class HealthSync {
         try? JSONEncoder().encode(done).write(to: memory, options: .atomic)
     }
 
+    /// The owner asked to look: everything is read again that may have been left out because a switch in Apple Health was off.
+    var thorough = false
+    /// Workouts that came without heart rate or without a route.
+    private var thin: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "health.thin") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "health.thin") }
+    }
+    private func lacks(_ w: HKWorkout, _ d: [String: Any]) -> Bool {
+        if (d["hr"] as? [Any])?.isEmpty ?? true { return true }
+        let out = ["run", "walk", "hike", "ride"].contains(Self.kind(w.workoutActivityType)) && (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) != true
+        return out && ((d["route"] as? [Any])?.isEmpty ?? true)
+    }
+
     func sync(workout: (String, Int, Int) async -> Bool, days: (String) async -> Bool) async -> Report {
         var report = Report()
         guard HKHealthStore.isHealthDataAvailable() else { report.error = "This device has no Apple Health."; return report }
@@ -40,18 +53,26 @@ final class HealthSync {
             deliver()
             report.found = all.count
             let recent = Date.now.addingTimeInterval(-2 * 86400)
-            let todo = all.filter { !done.contains($0.uuid.uuidString) || $0.endDate > recent }
+            let again = thorough, bare = thin; thorough = false
+            let todo = all.filter { !done.contains($0.uuid.uuidString) || $0.endDate > recent || again && bare.contains($0.uuid.uuidString) }
             for (i, w) in todo.enumerated() {
                 do {
-                    if await workout(try json(try await detail(w)), i + 1, todo.count) { done.insert(w.uuid.uuidString) }
+                    let d = try await detail(w), id = w.uuid.uuidString
+                    if await workout(try json(d), i + 1, todo.count) {
+                        done.insert(id); let less = lacks(w, d)
+                        if less != thin.contains(id) { if less { thin.insert(id) } else { thin.remove(id) } }
+                    }
                 } catch let e as HKError where e.code == .errorDatabaseInaccessible { throw e
                 } catch { report.error = report.error ?? error.localizedDescription }
                 if i % 20 == 19 { remember() }
             }
             remember()
             // All of it now and then, in between only the last weeks: older days hardly change.
-            let keep = UserDefaults.standard, last = keep.object(forKey: "health.days") as? Date ?? .distantPast, whole = Date.now.timeIntervalSince(last) > 14 * 86400
-            if await days(try await Self.daily(store, back: whole ? 400 : 21)), whole { keep.set(Date.now, forKey: "health.days") }
+            let keep = UserDefaults.standard, last = keep.object(forKey: "health.days") as? Date ?? .distantPast, known = Set(keep.stringArray(forKey: "health.kinds") ?? [])
+            var whole = again || Date.now.timeIntervalSince(last) > 14 * 86400, read = try await Self.daily(store, back: whole ? 400 : 21)
+            // a kind that was switched off before, like sleep, is read from the start
+            if !whole, !Set(read.kinds).isSubset(of: known) { whole = true; read = try await Self.daily(store, back: 400) }
+            if await days(read.text), whole { keep.set(Date.now, forKey: "health.days"); keep.set(read.kinds, forKey: "health.kinds") }
         } catch let e as HKError where e.code == .errorDatabaseInaccessible {
             remember(); report.locked = true
         } catch {
@@ -61,23 +82,23 @@ final class HealthSync {
     }
 
     /// The last two days, for sending while the app is in the background. Never asks for permission.
-    func recent() async -> [(id: String, json: String)] {
+    func recent() async -> [(id: String, json: String)]? {
         let since = HKQuery.predicateForSamples(withStart: Date.now.addingTimeInterval(-2 * 86400), end: nil)
         guard HKHealthStore.isHealthDataAvailable(),
-              let all = try? await HKSampleQueryDescriptor(predicates: [.workout(since)], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 6).result(for: store) else { return [] }
+              let all = try? await HKSampleQueryDescriptor(predicates: [.workout(since)], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 6).result(for: store) else { return nil }
         var out: [(id: String, json: String)] = []
-        for w in all { if let d = try? await detail(w), let j = try? json(d) { out.append((w.uuid.uuidString, j)) } }
+        for w in all { guard let d = try? await detail(w), let j = try? json(d) else { return nil }; out.append((w.uuid.uuidString, j)) }
         return out
     }
 
-    private var watching = false
+    private var watching = false, dead = false, told: (@MainActor () async -> Void)?
     /// Apple Health wakes the app when a workout or its route arrives, also when Contour is closed.
     func watch(_ f: @escaping @MainActor () async -> Void) {
         guard !watching, HKHealthStore.isHealthDataAvailable() else { return }
-        watching = true
+        watching = true; told = f
         for type in [HKObjectType.workoutType(), HKSeriesType.workoutRoute()] as [HKSampleType] {
             store.execute(HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
-                guard error == nil else { return done() }
+                guard error == nil else { Task { @MainActor in self.dead = true }; return done() }
                 Task { @MainActor in await f(); done() }
             })
         }
@@ -85,6 +106,8 @@ final class HealthSync {
     }
     /// Works only once the owner has allowed Apple Health, so it is asked again after every look.
     func deliver() {
+        // it was started before the owner had allowed anything, and then it stays silent
+        if dead, let told { dead = false; watching = false; watch(told); return }
         for type in [HKObjectType.workoutType(), HKSeriesType.workoutRoute()] as [HKSampleType] {
             store.enableBackgroundDelivery(for: type, frequency: .immediate) { _, _ in }
         }
@@ -169,7 +192,7 @@ final class HealthSync {
     // MARK: Daily numbers
 
     /// Away from the screen's thread: a watch worn at night makes thousands of readings.
-    private nonisolated static func daily(_ store: HKHealthStore, back: Int) async throws -> String {
+    private nonisolated static func daily(_ store: HKHealthStore, back: Int) async throws -> (text: String, kinds: [String]) {
         let start = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-Double(back) * 86400))
         // one night more, so the sleep of the first day is whole
         let since = HKQuery.predicateForSamples(withStart: start.addingTimeInterval(-86400), end: nil)
@@ -190,7 +213,7 @@ final class HealthSync {
             "sleep": nights
         ]
         guard JSONSerialization.isValidJSONObject(all) else { throw CocoaError(.coderInvalidValue) }
-        return String(decoding: try JSONSerialization.data(withJSONObject: all), as: UTF8.self)
+        return (String(decoding: try JSONSerialization.data(withJSONObject: all), as: UTF8.self), all.filter { !(($0.value as? [Any])?.isEmpty ?? true) }.map(\.key))
     }
 
     private static func kind(_ t: HKWorkoutActivityType) -> String {

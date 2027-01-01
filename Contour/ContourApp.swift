@@ -12,6 +12,7 @@ struct ContourApp: App {
                 .preferredColorScheme(.dark)
                 .dynamicTypeSize(.large)
         }
+        .backgroundTask(.appRefresh(LiveLink.later)) { await LiveLink.shared.sendRecent() }
         .onChange(of: phase) { _, now in
             if now == .active { Log.shared.newDay(); WebHost.shared.wake(); LiveLink.shared.kick() }
         }

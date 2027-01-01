@@ -68,7 +68,7 @@ final class WebHost: NSObject, ObservableObject {
     /// A page reached from inside another one needs its own title row, for its back button.
     func showTitle(_ on: Bool) { view.evaluateJavaScript("document.documentElement.classList.toggle('bare', \(!on))", completionHandler: nil) }
 
-    func lookNow() { view.evaluateJavaScript("window.contourHost && void contourHost.look()", completionHandler: nil) }
+    func lookNow() { health.thorough = true; view.evaluateJavaScript("window.contourHost && void contourHost.look()", completionHandler: nil) }
 
     /// Changes a document through the page, so both sides stay the same.
     func save(_ path: String, _ text: String) async -> Bool {

@@ -8,6 +8,7 @@ struct PostView: View {
     @EnvironmentObject private var log: Log
     @State private var text = ""
     @State private var talk = true
+    @State private var leaving = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var pictures: [UIImage] = []
     @State private var fetching = false
@@ -22,7 +23,7 @@ struct PostView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14 * U) {
-                    TextField("", text: $text, prompt: Text("What’s going on?").foregroundStyle(Color(hex: 0x8A8A86)), axis: .vertical).font(.u(19)).focused($typing).foregroundStyle(.white)
+                    TextField("", text: $text, prompt: Text("What’s going on?").foregroundStyle(Color(hex: 0x8A8A86)), axis: .vertical).font(.u(19)).tint(.blue).focused($typing).foregroundStyle(.white)
                     Pictures(pictures: $pictures, picked: $picked, loading: fetching)
                 }
                 .padding(16 * U).pad(.top, 3)
@@ -50,10 +51,11 @@ struct PostView: View {
             .onAppear { if pickFirst { picking = true } else { typing = true } }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .alert("Some photos could not be read.", isPresented: $unread) {}
+            .confirmationDialog("Discard this post?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
             .onDisappear { if !picking { Kept.items = [:] } }
             .interactiveDismissDisabled(ready)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close") }
+                ToolbarItem(placement: .topBarLeading) { Button { if ready { leaving = true } else { dismiss() } } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close") }
                 ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
             }
         }
@@ -127,6 +129,7 @@ struct AddView: View {
     @State private var kind = "run"
     @State private var at = Date.now
     @State private var sec = 0
+    @State private var leaving = false
     @State private var dist = ""
     @State private var climb = ""
     @State private var beats = ""
@@ -157,7 +160,7 @@ struct AddView: View {
                     Text("Activity Stats").font(.u(19.9, .bold)).pad(.top, 34)
                     Button { withAnimation { setDay.toggle() } } label: { drop(Day.when(Day.text(at), at.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))))) { Icon("g-cal", 17) } }
                     if setDay { DatePicker("Date and time", selection: $at, in: ...Date.now).datePickerStyle(.graphical).labelsHidden() }
-                    Button { withAnimation { setTime.toggle() } } label: { drop(String(format: "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60), grey: sec == 0) { Icon("g-clock", 17) } }
+                    Button { withAnimation { setTime.toggle() } } label: { drop(String(format: "%02d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60), grey: sec == 0) { Icon("g-clock", 17).opacity(sec == 0 ? 0.57 : 1) } }
                     if setTime { Clock(sec: $sec) }
                     if far { TextField("", text: $dist, prompt: hint("Distance (\(Units.short))")).keyboardType(.decimalPad).modifier(Box(height: 54)) }
                     if far { TextField("", text: $climb, prompt: hint("Elevation gain (\(Units.metric ? "m" : "ft")), optional")).keyboardType(.decimalPad).modifier(Box(height: 54)) }
@@ -174,7 +177,8 @@ struct AddView: View {
             .bar("Add Activity")
             .task(id: picked) { await fetch() }
             .onDisappear { Kept.items = [:] }
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.foregroundStyle(.white) } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white) } }
+            .confirmationDialog("Discard this activity?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
         }
     }
     private var part: String { let h = Calendar.current.component(.hour, from: at); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening" }

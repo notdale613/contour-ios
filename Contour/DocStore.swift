@@ -63,17 +63,29 @@ actor DocStore {
         watch?(path)
     }
 
-    struct Backup: Codable, Sendable { var contour = 2, docs: [String: String] = [:] }
+    struct Backup: Codable, Sendable { var contour = 2, phone: String? = nil, docs: [String: String] = [:] }
+    /// A name for this installation, so a backup knows where it was made.
+    static var phone: String {
+        if let p = UserDefaults.standard.string(forKey: "phone.name") { return p }
+        let p = UUID().uuidString; UserDefaults.standard.set(p, forKey: "phone.name"); return p
+    }
     /// Writes every document into one file.
     func backup() throws -> URL {
-        var b = Backup(); let fm = FileManager.default
+        // Written piece by piece: with many photos the whole log would not fit in memory.
+        let fm = FileManager.default, day = Date.now.formatted(.iso8601.year().month().day()), out = fm.temporaryDirectory.appending(path: "Contour backup \(day).json")
+        try Data().write(to: out); let h = try FileHandle(forWritingTo: out); defer { try? h.close() }
+        func line(_ t: String) throws -> Data { try JSONEncoder().encode(t) }
+        try h.write(contentsOf: Data(#"{"contour":2,"phone":"#.utf8) + line(Self.phone) + Data(#","docs":{"#.utf8))
+        var first = true
         for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "json" {
-                b.docs[folder.lastPathComponent + "/" + f.deletingPathExtension().lastPathComponent] = try String(contentsOf: f, encoding: .utf8)
+                try autoreleasepool {
+                    let name = folder.lastPathComponent + "/" + f.deletingPathExtension().lastPathComponent, text = try String(contentsOf: f, encoding: .utf8)
+                    try h.write(contentsOf: Data((first ? "" : ",").utf8) + line(name) + Data(":".utf8) + line(text)); first = false
+                }
             }
         }
-        let day = Date.now.formatted(.iso8601.year().month().day()), out = fm.temporaryDirectory.appending(path: "Contour backup \(day).json")
-        try JSONEncoder().encode(b).write(to: out, options: .atomic); return out
+        try h.write(contentsOf: Data("}}".utf8)); return out
     }
 
     /// The names of all documents except photos, which never go to the live link.

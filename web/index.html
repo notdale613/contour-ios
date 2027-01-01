@@ -1579,6 +1579,8 @@ $('d-save').onclick = async () => {
   if (edWas) for (const k of ['title', 'notes', 'shoe', 'rpe', 'day', 'time', 'kind']) if (String(o[k] || '') === String(edWas[k] || '')) { if (r[k] === undefined) delete o[k]; else o[k] = r[k]; }
   // the recorded start stays, so the same file is still recognised; a saved file gets the edited time
   const at = q => +new Date(q.day + 'T' + (q.time || '12:00')); if (r.ts && r.time && o.time && at(o) !== at(r)) o.mv = (r.mv || 0) + (at(o) - at(r)) / 1000;
+  // what the owner corrected stays when the watch sends the rest of the activity later
+  if (o.kind !== r.kind) o.kk = 1; if (o.shoe) delete o.ns; else if (r.shoe) o.ns = 1;
   if (await saveRun(o)) { closeEd(); say('Saved'); vRun(o.id); }
 };
 const drop = async id => { if (db) { for (const p of (runs.find(r => r.id === id) || {}).ph || []) await db.doc('photos/' + p).delete(); await db.doc('runs/' + id).delete(); await db.doc('tracks/' + id).delete(); if ((runs.find(r => r.id === id) || {}).cut) await db.doc('tracks/' + id + '-full').delete(); } if (id[0] === 'a') { const x = whole(runs.find(r => r.id === id) || {}); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day } : 1 }; await put('config/gone', { ids: gone }); } for (const g of segs) if (g.efforts && g.efforts[id]) { const e = { ...g.efforts }; delete e[id]; g.efforts = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } runs = runs.filter(r => r.id !== id); };
@@ -1886,7 +1888,7 @@ function shoePast(x) {
 $('shoes').onclick = e => { const i = e.target.closest('[data-shoe]')?.dataset.shoe, x = (cfg.shoes || []).find(q => q.id === i); if (!x) return; const save = async o => { try { await saveCfg({ ...cfg, ...o }); vShoes(); } catch (y) { say('Could not save. Try again.'); } }, set = o => ({ shoes: cfg.shoes.map(q => q.id === i ? { ...q, ...o } : q) });
   act(x.name, [cfg.shoe === i ? ['Stop using this pair', () => save({ shoe: '' })] : x.gone ? null : ['Use this pair', () => save({ shoe: i })], ['Rename', () => ask1('Rename', x.name, n => save(set({ name: n })))], ['Add past runs since a date', () => shoePast(x)], shoeLast && shoeLast.id === i ? [`Undo adding ${shoeLast.ids.length} past run${shoeLast.ids.length === 1 ? '' : 's'}`, shoeUndo] : null, x.gone ? ['Bring back', () => save(set({ gone: 0 }))] : ['Retire', () => save({ ...set({ gone: 1 }), shoe: cfg.shoe === i ? '' : cfg.shoe })], ['Delete', () => save({ shoes: cfg.shoes.filter(q => q.id !== i), shoe: cfg.shoe === i ? '' : cfg.shoe }), 1]]); };
 $('s-add').onclick = async () => { const n = $('s-name').value.trim(); if (!n) { $('s-msg').textContent = 'Give the pair a name.'; return; } if (!(num('s-dist') >= 0) || num('s-dist') > 5000) { $('s-msg').textContent = 'Write the distance as a number, like 120, or leave it empty.'; return; } const x = { id: 's' + Date.now(), name: n, start: Math.round(num('s-dist') * U()), since: today() }; try { await saveCfg({ ...cfg, shoes: [...(cfg.shoes || []), x], shoe: x.id }); $('s-name').value = $('s-dist').value = ''; $('s-msg').textContent = ''; vShoes(); } catch (e) { $('s-msg').textContent = 'Could not save. Try again.'; } };
-const wear = r => { const x = (cfg.shoes || []).find(q => q.id === cfg.shoe); if (x && isRun(r) && !r.shoe && r.day >= x.since) r.shoe = x.id; return r; };
+const wear = r => { const x = (cfg.shoes || []).find(q => q.id === cfg.shoe); if (x && isRun(r) && !r.shoe && !r.ns && r.day >= x.since) r.shoe = x.id; return r; };
 
 // ---------- the You tab: progress cards, gallery, more, statistics ----------
 const YT = ['progress', 'activities', 'gallery', 'more'];
@@ -2221,7 +2223,7 @@ async function store(a, inbox) {
     if (!better) return top();
   }
   const r = { ...n, id: a.id }; if (inbox) r.src = 'inbox';
-  if (old) { r.title = old.title || r.title; for (const k of ['notes', 'shoe', 'rpe', 'fav', 'keep', 'ai', 'tag', 'ph', 'mus']) if (old[k]) r[k] = old[k]; if (old.tt && r.temp == null) r.tt = 1; for (const k of ['cal', 'temp', 'hum']) if (r[k] == null && old[k] != null) r[k] = old[k]; for (const k of ['hr', 'max', 'elev', 'dist']) if (!r[k] && old[k]) r[k] = old[k]; }
+  if (old) { r.title = old.title || r.title; for (const k of ['notes', 'shoe', 'rpe', 'fav', 'keep', 'ai', 'tag', 'ph', 'mus', 'kk', 'ns']) if (old[k]) r[k] = old[k]; if (old.kk) r.kind = old.kind; if (old.mv) for (const k of ['day', 'time', 'mv']) r[k] = old[k]; if (old.tt && r.temp == null) r.tt = 1; for (const k of ['cal', 'temp', 'hum']) if (r[k] == null && old[k] != null) r[k] = old[k]; for (const k of ['hr', 'max', 'elev', 'dist']) if (!r[k] && old[k]) r[k] = old[k]; }
   wear(r); if (a.track) { r.tr = 1; r.beats = beats ? 1 : 0; tracks.set(a.id, a.track); await put('tracks/' + a.id, a.track); }
   // a file can cover several pieces the phone had split up
   const drop = runs.filter(x => x.id !== r.id && (x === old || !inbox && x.src === 'inbox' && rough(x)));
@@ -2303,7 +2305,7 @@ if (window.contourHost) contourHost.ready({
   say: t => say(t), added: q => added(q), redraw: () => redraw(), run: id => runs.find(r => r.id === id),
   open: () => cur, drop: async id => { await drop(id); redraw(); },
   add: async a => { await hkFree(); busy = true; try { return await store(a); } finally { settle(); } },
-  days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } if (new1) { Object.assign(health, o); await put('health/y' + y, { days: o }); } } }
+  days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; if (db) { const s = await db.doc('health/y' + y).get(); if (s.exists) for (const d in s.data().days || {}) o[d] = { ...o[d], ...s.data().days[d] }; } let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } Object.assign(health, o); if (new1) await put('health/y' + y, { days: o }); } }
 });
 const gmSoon = () => { if (window.contourHost) return; if (document.hidden) return; gmT.forEach(clearTimeout); gmT = [1500, 15000, 35000, 70000, 120000].map(t => setTimeout(gmail, t)); };
 gmSoon(); document.addEventListener('visibilitychange', gmSoon); window.addEventListener('pageshow', gmSoon);

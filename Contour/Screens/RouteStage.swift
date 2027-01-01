@@ -116,9 +116,9 @@ private struct RouteMap: UIViewRepresentable {
         p.told = { on, x in playing = on; part = x }
         p.show(path); p.refine(fine)
         if p.look != look {
-            p.look = look
+            p.look = look; p.veil(look != "satellite")
             if look == "satellite" { m.preferredConfiguration = MKHybridMapConfiguration(elevationStyle: .realistic) } else {
-                let c = MKStandardMapConfiguration(elevationStyle: .realistic); c.pointOfInterestFilter = .excludingAll; m.preferredConfiguration = c
+                let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted); c.pointOfInterestFilter = .excludingAll; m.preferredConfiguration = c
             }
         }
         p.fit(top, bottom, tilt)
@@ -133,7 +133,7 @@ private struct RouteMap: UIViewRepresentable {
         private var shown = "", line: [CLLocationCoordinate2D] = [], along: [Double] = [], fitted = (top: CGFloat(-1), bottom: CGFloat(-1), tilt: false, size: CGSize.zero)
         private var clock: CADisplayLink?, at = 0.0, last = 0.0, dot: Pin?
 
-        final class Pin: MKPointAnnotation { var art = UIImage(); var ahead = false }
+        final class Pin: MKPointAnnotation { var art = UIImage(); var ahead = false, first = false }
 
         func show(_ text: String) {
             guard text != shown, let map else { return }
@@ -149,19 +149,28 @@ private struct RouteMap: UIViewRepresentable {
             if all.count > short { line = all; draw() }
         }
         /// How many points the track on the map has, how many the short line has, and the track from before it was cut.
+        /// A slate tint over the streets and under the route, so the map is as calm as in the design.
+        private var sheet: MKPolygon?
+        func veil(_ on: Bool) {
+            guard let map else { return }
+            if let sheet { map.removeOverlay(sheet) }; sheet = nil
+            guard on else { return }
+            let w = MKMapRect.world, p = MKPolygon(points: [MKMapPoint(x: w.minX, y: w.minY), MKMapPoint(x: w.maxX, y: w.minY), MKMapPoint(x: w.maxX, y: w.maxY), MKMapPoint(x: w.minX, y: w.maxY)], count: 4)
+            sheet = p; map.insertOverlay(p, at: 0, level: .aboveRoads)
+        }
         private var detail = 0, short = 0, stale = 0
         private func draw() {
             guard let map else { return }
-            map.removeOverlays(map.overlays); map.removeAnnotations(map.annotations)
+            map.removeOverlays(map.overlays.filter { $0 !== sheet }); map.removeAnnotations(map.annotations)
             guard line.count > 1 else { dot = nil; return }
             along = [0]; for i in 1..<line.count { along.append(along[i - 1] + MKMapPoint(line[i - 1]).distance(to: MKMapPoint(line[i]))) }
             let edge = MKPolyline(coordinates: line, count: line.count), top = MKPolyline(coordinates: line, count: line.count)
             edge.title = "edge"; map.addOverlays([edge, top], level: .aboveRoads)
-            pin(line[line.count - 1], Self.finish()); pin(line[0], Self.start())
+            pin(line[line.count - 1], Self.finish()); pin(line[0], Self.start(), first: true)
             for k in [0.3, 0.7] { let (c, turn) = spot(k); pin(c, Self.arrow(turn)) }
             if let dot { dot.coordinate = spot(at).0; map.addAnnotation(dot) }
         }
-        private func pin(_ c: CLLocationCoordinate2D, _ art: UIImage) { let p = Pin(); p.coordinate = c; p.art = art; map?.addAnnotation(p) }
+        private func pin(_ c: CLLocationCoordinate2D, _ art: UIImage, first: Bool = false) { let p = Pin(); p.coordinate = c; p.art = art; p.first = first; map?.addAnnotation(p) }
 
         /// The place and direction at a part (0 to 1) of the way.
         private func spot(_ k: Double) -> (CLLocationCoordinate2D, Double) {
@@ -239,15 +248,16 @@ private struct RouteMap: UIViewRepresentable {
         private var reported = -1.0
 
         func mapView(_ m: MKMapView, rendererFor o: any MKOverlay) -> MKOverlayRenderer {
+            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = UIColor(red: 0.17, green: 0.18, blue: 0.225, alpha: 0.42); return r }
             guard let l = o as? MKPolyline else { return MKOverlayRenderer(overlay: o) }
             let r = MKPolylineRenderer(polyline: l), edge = l.title == "edge"
-            r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.99, green: 0.32, blue: 0, alpha: 1); r.lineWidth = edge ? 7.5 : 5; r.lineCap = .round; r.lineJoin = .round
+            r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1); r.lineWidth = edge ? 7.5 : 5; r.lineCap = .round; r.lineJoin = .round
             return r
         }
         func mapView(_ m: MKMapView, viewFor a: any MKAnnotation) -> MKAnnotationView? {
             guard let p = a as? Pin else { return nil }
             let v = m.dequeueReusableAnnotationView(withIdentifier: "pin") ?? MKAnnotationView(annotation: a, reuseIdentifier: "pin")
-            v.annotation = a; v.image = p.art; v.isEnabled = false; v.displayPriority = .required; v.collisionMode = .none; v.zPriority = p.ahead ? .max : .defaultUnselected; v.isAccessibilityElement = false
+            v.annotation = a; v.image = p.art; v.isEnabled = false; v.displayPriority = .required; v.collisionMode = .none; v.zPriority = p.ahead ? .max : p.first ? .defaultSelected : .defaultUnselected; v.isAccessibilityElement = false
             return v
         }
 
@@ -263,7 +273,7 @@ private struct RouteMap: UIViewRepresentable {
         private static func arrow(_ turn: Double) -> UIImage {
             draw(16) { c, r in
                 c.translateBy(x: 8, y: 8); c.rotate(by: turn); c.setLineCap(.round); c.setLineJoin(.round)
-                for (w, k) in [(6.0, UIColor(white: 0.08, alpha: 0.85)), (3.4, UIColor(red: 0.99, green: 0.32, blue: 0, alpha: 1))] { c.setLineWidth(w); c.setStrokeColor(k.cgColor); c.move(to: CGPoint(x: -4, y: 2)); c.addLine(to: CGPoint(x: 0, y: -3)); c.addLine(to: CGPoint(x: 4, y: 2)); c.strokePath() }
+                for (w, k) in [(6.0, UIColor(white: 0.08, alpha: 0.85)), (3.4, UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1))] { c.setLineWidth(w); c.setStrokeColor(k.cgColor); c.move(to: CGPoint(x: -4, y: 2)); c.addLine(to: CGPoint(x: 0, y: -3)); c.addLine(to: CGPoint(x: 4, y: 2)); c.strokePath() }
             }
         }
     }

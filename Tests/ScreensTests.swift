@@ -54,6 +54,15 @@ final class ScreensTests: XCTestCase {
         let back = try o(Merge.fill("runs/a", here, cut))
         XCTAssertEqual(back["sec"] as? Int, 3000); XCTAssertEqual(back["dist"] as? Int, 8000); XCTAssertEqual(back["line"] as? String, "1,1"); XCTAssertNotNil(back["cut"])
         XCTAssertEqual(back["day"] as? String, "2026-12-02"); XCTAssertEqual(back["time"] as? String, "09:30"); XCTAssertEqual(back["kind"] as? String, "walk")
+        XCTAssertNil(Merge.fill("runs/a", here, cut, same: true), "an older backup of the same phone undoes nothing")
+        let year = try o(Merge.fill("health/y2026", #"{"days":{"2026-12-30":{"rhr":50}}}"#, #"{"days":{"2026-12-30":{"rhr":55,"sleep":7.5},"2026-03-01":{"hrv":60}}}"#))
+        let days = try XCTUnwrap(year["days"] as? [String: [String: Any]])
+        XCTAssertEqual(days["2026-12-30"]?["rhr"] as? Int, 50); XCTAssertEqual(days["2026-12-30"]?["sleep"] as? Double, 7.5); XCTAssertEqual(days["2026-03-01"]?["hrv"] as? Int, 60)
+        let said = try o(Merge.fill("talk/a", #"{"list":[{"text":"New","at":20}]}"#, #"{"list":[{"text":"Old","at":10}]}"#))
+        XCTAssertEqual((said["list"] as? [[String: Any]])?.compactMap { $0["text"] as? String }, ["Old", "New"])
+        let gone = #"{"ids":{"x":{"ts":1000},"y":{"ts":90000},"k":{"ts":500000}}}"#
+        XCTAssertEqual(Merge.unwanted(gone: gone, runs: ["x": #"{"ts":1000}"#, "other": #"{"ts":90010}"#, "k": #"{"ts":500000}"#, "fine": #"{"ts":700000}"#], keep: ["k"]), ["other", "x"])
+        XCTAssertEqual(try (o(Merge.fill("config/gone", #"{"ids":{"z":{"ts":1}}}"#, gone))["ids"] as? [String: Any])?.count, 4)
         let set = try o(Merge.fill("config/main", #"{"unit":"km","shoes":[{"id":"a"}]}"#, #"{"unit":"mi","name":"Me","shoes":[{"id":"a"},{"id":"b"}]}"#))
         XCTAssertEqual(set["unit"] as? String, "km"); XCTAssertEqual(set["name"] as? String, "Me"); XCTAssertEqual((set["shoes"] as? [Any])?.count, 2)
     }
@@ -132,6 +141,26 @@ final class ScreensTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.62)), withVelocity: 150, thenHoldForDuration: 0.6)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.15)).tap(); XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3)); shot("map-scrolled", wait: 3)
         tap("3D"); sleep(2); tap("Show the activity"); shot("map-closed", wait: 3)
+    }
+
+    private func type(_ hint: String, _ text: String) {
+        let f = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue ENDSWITH %@", hint)).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(f, "No field: " + hint); f?.tap(); f?.typeText(text)
+    }
+    private func sees(_ text: String) { XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 8), "Not shown: " + text) }
+
+    /// What is typed and tapped is really saved, and shown again after that.
+    func testSaves() {
+        start("-open", "week3b"); sleep(3)
+        tap("More"); tap("Edit Activity"); sleep(1); type("Morning Run", "Test loop"); tap("Save"); sees("Test loop")
+        find("Like"); tap("Like"); XCTAssertTrue(app.buttons["Unlike"].waitForExistence(timeout: 6))
+        tap("Comments"); sleep(1); type("Add a comment", "Felt easy"); tap("Send"); sees("Felt easy"); shot("saved-comment"); tap("Close"); sleep(1)
+        tap("More"); tap("Delete"); sleep(1); app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(4)
+        XCTAssertFalse(app.staticTexts["Test loop"].exists, "The activity is still there")
+        app.terminate(); start(); tap("Add"); tap("Manual Activity"); sleep(1); type(" Run", "Typed in"); app.swipeUp()
+        tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); app.swipeUp(); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
+        tap("Groups"); tap("Clubs"); tap("Create a Club"); sleep(1); type("Name", "Test Club"); tap("Save"); sees("Test Club"); shot("saved-club")
+        tap("Events"); find("Add an Event or Race"); tap("Add an Event or Race"); sleep(1); type("Name", "Test Race"); tap("Save"); sleep(2); app.swipeDown(); sees("Test Race"); shot("saved-event")
     }
 
     /// The same screens on the widest iPhone.

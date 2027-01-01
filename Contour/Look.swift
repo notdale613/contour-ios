@@ -25,7 +25,7 @@ struct Letters {
     let size: CGFloat, weight: Font.Weight
     static func u(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Letters { Letters(size: size, weight: weight) }
     var font: Font { .system(size: size * U, weight: weight) }
-    var tight: CGFloat { (size < 13 ? -0.32 : size < 15 ? -0.23 : size < 16 ? -0.08 : 0) * U }
+    var tight: CGFloat { (size < 13 ? -0.32 : size < 15 ? -0.23 : size < 16 ? -0.08 : size < 19 ? 0 : 0.18) * U }
 }
 extension Text { func font(_ l: Letters) -> Text { font(l.font).kerning(l.tight) } }
 

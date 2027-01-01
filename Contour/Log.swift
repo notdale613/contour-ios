@@ -163,7 +163,11 @@ final class Log: ObservableObject {
 
     private func load() async {
         loads += 1; let mine = loads
-        guard let text = try? await DocStore.shared.all() else { return }
+        guard let text = try? await DocStore.shared.all() else {
+            // the files cannot be read right now, for example just after the iPhone was started: look again soon
+            Task { try? await Task.sleep(for: .seconds(5)); changed() }
+            return
+        }
         let a = await Task.detached(priority: .userInitiated) { Self.read(text) }.value
         newDay()
         // a newer look at everything has begun meanwhile

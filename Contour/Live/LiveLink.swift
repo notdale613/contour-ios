@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Foundation
 import JavaScriptCore
 import Security
@@ -137,16 +138,26 @@ final class LiveLink: ObservableObject {
 
     /// A workout arrived while Contour is not on screen. Send it complete, and let the app file it when it is next opened.
     func sendRecent() async {
-        guard let address, let phone = Vault.get("phone") else { return }
+        // A locked iPhone cannot be read and there may be no internet. Then iOS is asked for another moment.
+        if !(await trySendRecent()) {
+            let r = BGAppRefreshTaskRequest(identifier: Self.later); r.earliestBeginDate = Date.now.addingTimeInterval(15 * 60)
+            try? BGTaskScheduler.shared.submit(r)
+        }
+    }
+    static let later = "contour.send"
+    private func trySendRecent() async -> Bool {
+        guard let address else { return true }
+        guard let phone = Vault.get("phone"), let list = await HealthSync.shared.recent() else { return false }
         var set: [String: String] = [:]
-        for w in await HealthSync.shared.recent() {
+        for w in list {
             guard let a = await Maths.shared.activity(w.json) else { continue }
             set["fresh/" + w.id] = a.run
             if let t = a.track, t.utf8.count < 1_900_000 { set["freshtracks/" + w.id] = t }
         }
-        guard !set.isEmpty, (try? await post(address, "sync", Batch(set: set, del: []), key: phone)) == 200 else { return }
+        guard !set.isEmpty else { return true }
+        guard (try? await post(address, "sync", Batch(set: set, del: []), key: phone)) == 200 else { return false }
         keep.set(Array(Set((keep.stringArray(forKey: "live.fresh") ?? []) + set.keys)), forKey: "live.fresh")
-        sent()
+        sent(); return true
     }
 
     /// The app has filed everything itself, so the background copies can go.

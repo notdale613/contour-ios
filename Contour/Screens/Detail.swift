@@ -184,7 +184,7 @@ struct HealthView: View {
     @EnvironmentObject private var log: Log
     var body: some View {
         List {
-            if log.health.isEmpty { ContentUnavailableView("No health numbers yet", systemImage: "heart", description: Text("Sleep, resting heart rate and fitness come from Apple Health.")) }
+            if !log.health.contains(where: { $0.id >= Day.text(Day.add(.now, -60)) && ($0.sleep != nil || $0.rhr != nil || $0.hrv != nil || $0.vo2 != nil) }) { ContentUnavailableView("No health numbers in the last 60 days", systemImage: "heart", description: Text("Sleep, resting heart rate and fitness come from Apple Health.")) }
             one("Sleep", \.sleep, .indigo) { "\(Int($0))h \(Int(($0 * 60).rounded()) % 60)m" }
             one("Resting heart rate", \.rhr, .heartRed) { "\(Int($0)) bpm" }
             one("Heart rate variability", \.hrv, .teal) { "\(Int($0)) ms" }
