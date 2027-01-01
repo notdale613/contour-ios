@@ -29,10 +29,13 @@ ID="$(cat dist/phone)"
 xcrun simctl bootstatus "$ID"; say "the simulator is ready"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
 # When the app is busy for half a minute without a break, what it is doing is written down: that is how a freeze is found.
-( N=0; K=0; while [ $K -lt 4 ]; do sleep 10
+( N=0; K=0; Q=0; WAS=0; while [ $K -lt 4 ]; do sleep 10
+    # also when the test waits for the app and nothing moves for 40 seconds
+    NOW="$(wc -c < "$SHOTS/log.txt" 2>/dev/null || echo 0)"; if [ "$NOW" = "$WAS" ]; then Q=$((Q+1)); else Q=0; fi; WAS="$NOW"
     P="$(ps -Ao pcpu=,pid=,comm= | awk '/Contour.app\/Contour$/ && $1 > 85 {print $2; exit}')"
+    if [ $Q -ge 4 ]; then P="$(pgrep -f 'Contour.app/Contour' | head -1)"; N=3; Q=0; fi
     if [ -n "$P" ]; then N=$((N+1)); else N=0; fi
-    if [ $N -ge 3 ]; then K=$((K+1)); N=0; sample "$P" 3 -file "$SHOTS/busy-$K.txt" > /dev/null 2>&1 || true; fi
+    if [ $N -ge 3 ] && [ -n "$P" ]; then K=$((K+1)); N=0; sample "$P" 3 -file "$SHOTS/busy-$K.txt" > /dev/null 2>&1 || true; fi
   done ) & WATCH=$!; trap 'kill $WATCH 2>/dev/null || true' EXIT
 try() {
 TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test-without-building -project Contour.xcodeproj -scheme Contour -configuration Debug \

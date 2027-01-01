@@ -131,7 +131,8 @@ final class Log: ObservableObject {
     var stamp: String { today + (settings.metric ? " km" : " mi") }
     func newDay() {
         // after a flight the days follow the new time zone
-        if Day.form.timeZone != .current { Day.form.timeZone = .current; streakKept = nil; today = ""; changed() }
+        let here = TimeZone.current
+        if here.identifier != zone { zone = here.identifier; Day.form.timeZone = here; streakKept = nil; changed() }
         let t = Day.text(.now); if t != today { today = t }
     }
     private var timer: Task<Void, Never>?
@@ -139,6 +140,7 @@ final class Log: ObservableObject {
     private var loads = 0
     private var speaking: Task<Bool, Never>?
     private var writing: Task<Bool, Never>?
+    private var zone = TimeZone.current.identifier
     private var streakKept: (day: String, n: Int)?
 
     private init() {
