@@ -383,6 +383,6 @@ struct ClubForm: View {
     }
     private func put(_ f: @escaping ([[String: Any]]) -> [[String: Any]]) {
         busy = true
-        Task { defer { busy = false }; if await log.rewrite("clubs", f) { dismiss() } else { problem = "Could not save. Try again." } }
+        Task { defer { busy = false }; if await log.rewrite("clubs", [:], f) { dismiss() } else { problem = "Could not save. Try again." } }
     }
 }
