@@ -309,6 +309,7 @@ struct ShoesView: View {
     @State private var renaming: Shoe?
     @State private var dropping: Shoe?
     @State private var unsaved = false
+    @State private var nameless = false
     @State private var name = ""
     @State private var start = ""
     @State private var failed = false
@@ -346,13 +347,14 @@ struct ShoesView: View {
         .sheet(isPresented: $adding) {
             NavigationStack {
                 Form { TextField("Name of the pair", text: $name); Field(name: "Already worn", text: $start, hint: "0", unit: Units.short) }
-                    .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty) } }
+                    .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}.alert("Give the pair a name first.", isPresented: $nameless) {}
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(busy) } }
             }
             .presentationDetents([.medium])
         }
     }
     private func add() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { nameless = true; return }
         let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": max(0, number(start) ?? 0) * Units.length]
         busy = true
         Task { defer { busy = false }; if await log.rewrite("shoes", ["shoe": id], { $0 + [o] }) { adding = false } else { unsaved = true } }

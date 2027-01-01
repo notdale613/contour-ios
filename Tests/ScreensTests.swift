@@ -168,7 +168,7 @@ final class ScreensTests: XCTestCase {
     /// What is on the screen, for a failure that cannot be looked at.
     private func page() -> String {
         let f = app.textViews.allElementsBoundByIndex.map { "text " + String(describing: $0.value) } + app.alerts.allElementsBoundByIndex.map { "alert " + $0.label }
-        return (f + app.buttons.allElementsBoundByIndex.prefix(40).map { $0.label + ($0.isEnabled ? "" : " (off)") }).joined(separator: " | ")
+        return (f + app.buttons.allElementsBoundByIndex.prefix(9).map { $0.label + ($0.isEnabled ? "" : " (off)") }).joined(separator: " | ")
     }
     /// The form opens every time, also right after a post.
     func testForms() {

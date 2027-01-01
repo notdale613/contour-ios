@@ -33,6 +33,19 @@ struct PostView: View {
                 .padding(16 * U).pad(.top, 3)
             }
             .background(.black)
+            // Drawn by the page and not by the system's bar: there Publish could stay behind what was typed.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    Button { if begun { leaving = true } else { dismiss() } } label: { Icon("g-close", 29).frame(width: 44, height: 44).modifier(Round()).contentShape(Circle()) }.accessibilityLabel("Close")
+                    Spacer()
+                    Button { send() } label: {
+                        Text("Publish").font(.u(16, .semibold)).foregroundStyle(ready ? .white : .black).padding(.horizontal, 16).frame(minWidth: 88).frame(height: 44)
+                            .background(ready ? Color.hot : Color(hex: 0x5A5A5A), in: Capsule()).contentShape(Capsule())
+                    }
+                    .disabled(!ready)
+                }
+                .buttonStyle(Quiet()).padding(.horizontal, 16).frame(height: 54, alignment: .top).background(Color.page)
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: 24 * U) {
                     Button { talk.toggle() } label: {
@@ -50,7 +63,7 @@ struct PostView: View {
                 .foregroundStyle(Color.hot).pad(.leading, 25).pad(.trailing, 16).frame(height: 64 * U).background(Color.raised).overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 0.5) }
             }
             // while it is being saved nothing else may open over it, or the page could not close
-            .bar("").disabled(busy)
+            .toolbar(.hidden, for: .navigationBar).disabled(busy)
             .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 6, matching: .images)
             .task(id: picked) { await fetch() }
             .onAppear { if pickFirst { picking = true } else { typing = true } }
@@ -59,10 +72,6 @@ struct PostView: View {
             .alert("Discard this post?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
             .onDisappear { if !picking { Kept.items = [:] } }
             .interactiveDismissDisabled(begun || busy)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { if begun { leaving = true } else { dismiss() } } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close").disabled(busy) }
-                ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
-            }
         }
     }
     /// Photos can take a while to come from iCloud. Until they are here nothing can be saved without them.
@@ -82,11 +91,10 @@ struct PostView: View {
     }
 }
 
-private struct PublishButton: View {
-    let ready: Bool, go: () -> Void
-    var body: some View {
-        if #available(iOS 26.0, *) { Button("Publish", action: go).font(.u(16, .semibold)).buttonStyle(.glassProminent).disabled(!ready) }
-        else { Button("Publish", action: go).font(.u(16, .semibold)).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(!ready) }
+/// The round glass of a bar button, for a bar the page draws itself.
+private struct Round: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.glassEffect(.regular.interactive(), in: Circle()) } else { content.background(Color.white.opacity(0.07), in: Circle()) }
     }
 }
 

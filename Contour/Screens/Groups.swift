@@ -322,10 +322,11 @@ struct EventForm: View {
             }
             .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
             .onAppear { if let was { e = was; day = was.date } else { e.id = "g\(Int(Date.now.timeIntervalSince1970 * 1000))" } }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy || e.name.trimmingCharacters(in: .whitespaces).isEmpty) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy) } }
         }
     }
     private func save() {
+        guard !e.name.trimmingCharacters(in: .whitespaces).isEmpty else { problem = "Give it a name first."; return }
         guard let link = web(e.link) else { problem = "That link does not look right."; return }
         busy = true
         Task {
@@ -370,13 +371,14 @@ struct ClubForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { problem = "Give it a name first."; return }
                         guard let l = web(link) else { problem = "That link does not look right."; return }
                         var o: [String: Any] = ["id": was?.id ?? "g\(Int(Date.now.timeIntervalSince1970 * 1000))", "name": name.trimmingCharacters(in: .whitespaces)]
                         if !place.isEmpty { o["place"] = place }; if !l.isEmpty { o["link"] = l }
                         let new = o
                         put { list in was == nil ? list + [new] : list.map { $0["id"] as? String == was?.id ? new : $0 } }
                     }
-                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(busy)
                 }
             }
         }
