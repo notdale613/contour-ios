@@ -47,6 +47,9 @@ if [ "$CODE" != 0 ] && grep -q "failed to initialize for UI testing" "$SHOTS/log
 code "$SHOTS/log.txt"; say "tapped"
 # what the app said when it stopped by itself
 find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" -exec cp {} "$SHOTS/" \; 2>/dev/null || true
+# the app's own notes about a freeze
+find ~/Library/Developer/CoreSimulator/Devices/"$ID"/data/Containers/Data -name contour-frozen.txt -size +0 -exec cat {} \; > "$SHOTS/frozen.txt" 2>/dev/null || true
+if [ -s "$SHOTS/frozen.txt" ]; then echo "== frozen"; cut -c1-210 "$SHOTS/frozen.txt" | head -420; fi
 # what the test was doing when it failed, and what the app was busy with
 if [ "$CODE" != 0 ]; then
   grep -B 30 -E "error: -\[" "$SHOTS/log.txt" | cut -c1-200 | head -90 || true
