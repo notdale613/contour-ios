@@ -106,6 +106,7 @@ extension Units {
         switch unit {
         case "min": hours(v * 60)
         case "mi", "km": v.formatted(.number.precision(.fractionLength(0...1))) + " " + unit
+        case "days" where Int(v) == 1: "1 day"
         default: Int(v).formatted() + " " + unit
         }
     }
