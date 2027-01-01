@@ -207,7 +207,8 @@ struct AddView: View {
     private var clock: String { let c = Calendar.current.dateComponents([.hour, .minute], from: at); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
     private var part: String { let h = Calendar.current.component(.hour, from: at); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : h < 21 ? "Evening" : "Night" }
     private func hint(_ t: String) -> Text { Text(t).foregroundStyle(Color(hex: 0x8A8A86)) }
-    private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".")) }
+    /// A comma is the decimal point, or parts the thousands when a point follows it.
+    private func number(_ s: String) -> Double? { let t = s.trimmingCharacters(in: .whitespaces); return Double(t.contains(".") ? t.replacingOccurrences(of: ",", with: "") : t.replacingOccurrences(of: ",", with: ".")) }
     private func drop(_ t: String, grey: Bool = false, @ViewBuilder icon: () -> some View) -> some View {
         HStack(spacing: 5 * U) { icon(); Text(t).font(.system(size: 16 * U)); Spacer(); Icon("g-more", 15.3) }.foregroundStyle(grey ? Color(hex: 0x8A8A86) : .white).modifier(Box(height: 53))
     }
@@ -220,7 +221,8 @@ struct AddView: View {
     private func save() {
         let metres = far ? (number(dist) ?? 0) * Units.length : 0, bpm = number(beats)
         if metres / Double(sec) > (kind == "ride" ? 28 : 10.5) { problem = "That pace is faster than possible. Check the distance and time."; return }
-        if let bpm, bpm < 35 || bpm > 230 { problem = "Check the heart rate."; return }
+        if !beats.isEmpty, !(35...230).contains(bpm ?? 0) { problem = "Check the heart rate."; return }
+        if far, !climb.isEmpty, number(climb) == nil { problem = "Check the elevation gain."; return }
         problem = ""; busy = true
         Task {
             let c = Calendar.current.dateComponents([.hour, .minute], from: at), day = Day.text(at)

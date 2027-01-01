@@ -34,6 +34,8 @@ extension View {
     func size(_ w: CGFloat, _ h: CGFloat? = nil) -> some View { frame(width: w * U, height: (h ?? w) * U) }
     func pad(_ e: Edge.Set, _ n: CGFloat) -> some View { padding(e, n * U) }
     func wide(_ a: Alignment = .leading) -> some View { frame(maxWidth: .infinity, alignment: a) }
+    /// Like onAppear, but only the first time: coming back from another tab must not fill a form again.
+    func once(_ f: @escaping () -> Void) -> some View { modifier(Once(f: f)) }
     /// The whole row answers a tap, not only its words.
     func tappable() -> some View { contentShape(Rectangle()) }
     /// A screen under a navigation bar in the app's own grey.
@@ -46,6 +48,15 @@ extension View {
     /// Tells whether a finger is moving the page, so a bounce is not taken for a pull.
     func held(_ f: @escaping (Bool) -> Void) -> some View { modifier(Held(told: f)) }
 }
+
+private struct Once: ViewModifier {
+    let f: () -> Void
+    @State private var did = false
+    func body(content: Content) -> some View { content.onAppear { if !did { did = true; f() } } }
+}
+
+/// How far the buttons of the system's bar stay from the edge.
+enum Edge26 { static func room(_ width: CGFloat) -> CGFloat { width >= 414 ? 20 : 16 } }
 
 private struct BarColour: ViewModifier {
     let on: Bool
@@ -152,7 +163,7 @@ struct BarIcon: View {
     init(_ name: String, _ size: CGFloat = 25.2) { self.name = name; self.size = size }
     var body: some View {
         // 24 wide, because the bar adds ten on each side and is 44 high: that makes a circle
-        if #available(iOS 26.0, *) { Icon(name, size).frame(width: 24, height: 24) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
+        if #available(iOS 26.0, *) { Icon(name, size).offset(x: name == "g-search" ? -0.8 : 0, y: name == "g-search" ? -1.2 : 0).frame(width: 24, height: 24) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
     }
 }
 

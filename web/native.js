@@ -37,7 +37,9 @@
 
   // ---------- storage: small documents are kept in memory, tracks and photos are read when needed ----------
   const HEAVY = /^(tracks|photos)\//, mem = new Map(), docs = new Map(), cols = new Map();
-  const first = call('all').then(s => { for (const [p, t] of Object.entries(JSON.parse(s))) mem.set(p, JSON.parse(t)); });
+  // right after the iPhone was started the files cannot be read yet: then it is tried again
+  const all = () => call('all').catch(() => new Promise(r => setTimeout(r, 5000)).then(all));
+  const first = all().then(s => { for (const [p, t] of Object.entries(JSON.parse(s))) mem.set(p, JSON.parse(t)); });
   const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   const snap = p => ({ id: p.split('/')[1], exists: mem.has(p), data: () => copy(mem.get(p)), metadata: { fromCache: false } });
   const list = c => ({ docs: [...mem.keys()].filter(p => p.startsWith(c + '/')).map(snap), metadata: { fromCache: false } });

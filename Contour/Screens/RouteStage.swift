@@ -62,11 +62,12 @@ struct RouteStage<Page: View>: View {
     /// Dark rounds on the map, just under the glass buttons of the bar, so they are dark on every map.
     private func shade(_ w: CGFloat) -> some View {
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 50
-        return ForEach(open ? [38, w - 38] : [38, w - 94, w - 38], id: \.self) { x in Circle().fill(Color.page.opacity(0.82)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.overlay {
+        let e = Edge26.room(w) + 22
+        return ForEach(open ? [e, w - e] : [e, w - e - 56, w - e], id: \.self) { x in Circle().fill(open ? Color(hex: 0x141922) : Color.page.opacity(0.82)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.overlay {
             if open {
                 // as wide as the button above it: its icon, its word and the room around them
                 let word = (log.saved(run) ? "Saved" : "Save Route") as NSString, wide = word.size(withAttributes: [.font: UIFont.systemFont(ofSize: 12.5 * U, weight: .bold)]).width + 47.2 * U + 19
-                Capsule().fill(Color(hex: 0x141922)).frame(width: wide, height: 44).position(x: w - 72 - wide / 2, y: top + 22)
+                Capsule().fill(Color(hex: 0x141922)).frame(width: wide, height: 44).position(x: w - e - 34 - wide / 2, y: top + 22)
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }

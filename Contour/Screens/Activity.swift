@@ -250,7 +250,7 @@ struct MuscleSheet: View {
                 }
             }
             .background(Color.page).foregroundStyle(.white).navigationTitle("Muscles Worked").navigationBarTitleDisplayMode(.inline)
-            .onAppear { on = run.muscles }
+            .once { on = run.muscles }.interactiveDismissDisabled(Set(on) != Set(run.muscles))
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -228,6 +228,16 @@ final class ScreensTests: XCTestCase {
         tap("Restore From a File"); sees("already here"); shot("keeps-backup")
     }
 
+    /// What was changed but not saved is still there after a look at another tab, and is not dropped without a question.
+    func testLeaves() {
+        start(); tap("You"); tap("Settings"); sleep(2); find("Weekly Goals"); tap("Weekly Goals")
+        let f = app.textFields.element(boundBy: 0); XCTAssertTrue(f.waitForExistence(timeout: 8)); sleep(1)
+        f.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap(); sleep(1); f.typeText(XCUIKeyboardKey.delete.rawValue + "7"); app.swipeDown(); sleep(1)
+        XCTAssertEqual(f.value as? String, "7"); tap("Home"); sleep(2); tap("You"); sleep(2); XCTAssertEqual(f.value as? String, "7", "The change was dropped by another tab"); shot("leaves")
+        tap("Back"); XCTAssertTrue(app.alerts.buttons["Leave"].waitForExistence(timeout: 8), "It did not ask"); app.alerts.buttons["Leave"].tap(); sleep(2)
+        find("Weekly Goals"); tap("Weekly Goals"); sleep(2); XCTAssertNotEqual(f.value as? String, "7", "It was saved without being asked to"); back()
+    }
+
     /// The same screens on the widest iPhone.
     func testWide() {
         for _ in 0..<2 { start(); tap("Groups"); tap("You"); XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 30), "You did not open"); app.terminate() }

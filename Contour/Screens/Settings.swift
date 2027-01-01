@@ -8,7 +8,7 @@ struct SetRow<End: View>: View {
     @ViewBuilder let end: End
     var body: some View {
         HStack(spacing: 12 * U) {
-            VStack(alignment: .leading, spacing: 5 * U) { Text(title).font(.u(14.6)); if !text.isEmpty { Text(text).font(.u(12.6)).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } }
+            VStack(alignment: .leading, spacing: 5 * U) { Text(title).font(.u(14.6)); if !text.isEmpty { Text(text).font(.u(12.6)).lineSpacing(1.6 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } }
             Spacer(minLength: 0); end
         }
         .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, text.isEmpty ? 0 : 12).frame(minHeight: 48 * U).tappable()
@@ -21,12 +21,12 @@ struct IconRow: View {
     let icon: String, title: String, text: String
     var size: CGFloat = 32, mark: Mark = .go, big = false
     enum Mark { case go, tick, none }
-    private var plain: CGFloat { icon == "g-dev" ? 36 : big ? 31 : 33 }
+    private var plain: CGFloat { icon == "g-dev" ? (big ? 36 : 33.4) : big ? 31 : 33 }
     var body: some View {
-        HStack(alignment: big ? .top : .center, spacing: big ? 5 * U : size == 32 ? 17.8 * U : 14 * U) {
+        HStack(alignment: big || size == 45 ? .top : .center, spacing: big ? 5 * U : size == 32 ? 17.8 * U : 14 * U) {
             Group { if icon == "g-heart-on" { Tinted(icon, 33, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
                 .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
-            VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+            VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { if size == 45 { Color.clear.frame(width: 1, height: 1.4 * U) }; Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
                 .frame(maxWidth: big ? 216 * U : nil, alignment: .leading)
             Spacer(minLength: 0)
             Group {
@@ -36,7 +36,7 @@ struct IconRow: View {
                 case .none: EmptyView()
                 }
             }
-            .frame(maxHeight: big ? .infinity : nil)
+            .frame(maxHeight: big || size == 45 ? .infinity : nil)
         }
         .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, big ? 14.6 : 16).frame(minHeight: (big ? 69 : 72) * U).fixedSize(horizontal: false, vertical: true).tappable()
     }
@@ -62,8 +62,8 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 Strip("Training", height: 60, down: -3.4)
                 NavigationLink { RaceView() } label: { race }.background(.black)
-                NavigationLink { RaceView() } label: { IconRow(icon: raceArt, title: "Your Race Goal", text: log.settings.race.isEmpty ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 45) }
-                NavigationLink { PlanView() } label: { IconRow(icon: "e-route", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 45) }
+                NavigationLink { RaceView() } label: { IconRow(icon: "g-shield-race", title: "Your Race Goal", text: log.raceDays == nil ? "Choose a race and a goal time" : log.raceName + ", " + Day.nice(log.settings.race), size: 45) }
+                NavigationLink { PlanView() } label: { IconRow(icon: "g-shield-plan", title: "Training Plans", text: "See and change your running plan, from 5K to marathon", size: 45) }
                 Strip("Account " + log.settings.name)
                 NavigationLink { DevicesView() } label: { IconRow(icon: "g-dev", title: "Connect an app or device", text: "Your watch’s workouts come in through Apple Health", mark: .none) }
                 NavigationLink { ClaudeView() } label: { IconRow(icon: "g-blocks", title: "AI Assistants", text: "Connect Claude for personalized conversations on your activities and training", mark: .none) }
@@ -106,7 +106,6 @@ struct SettingsView: View {
         .foregroundStyle(.white).pad(.horizontal, 3).frame(height: 134 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 12 * U, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12 * U, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
         .pad(.horizontal, 16).pad(.bottom, 14)
     }
-    private var raceArt: String { ["5K": "e-r5k", "10K": "e-r10k", "Half Marathon": "e-rhalf"][log.raceName] ?? "e-rfull" }
     private var raceText: String {
         guard log.raceDays != nil else { return "Set a date and a goal time, and count down to it here." }
         let s = log.settings; let now = log.predict(s.raceDist).map { " You are on track for \(Units.clock($0))." } ?? ""
@@ -225,7 +224,7 @@ struct GoalsView: View {
             Section { Field(name: "Runs", text: $runs, unit: "a week"); Field(name: "Distance", text: $dist, unit: Units.short + " a week") } header: { Text("Weekly goal") } footer: { Text("Leave a field empty to remove it. When both are filled in, the ring counts runs.") }
             Section("This week so far") { LabeledContent("Runs", value: "\(w.count)"); LabeledContent("Distance", value: Units.distance(w.reduce(0) { $0 + $1.dist }, 1)) }
         }
-        .onAppear { runs = log.settings.weekRuns > 0 ? "\(log.settings.weekRuns)" : ""; dist = plain(log.settings.week / Units.length) }
+        .once { runs = log.settings.weekRuns > 0 ? "\(log.settings.weekRuns)" : ""; dist = plain(log.settings.week / Units.length) }
         .modifier(SaveBar(title: "Weekly Goals", now: runs + "|" + dist) {
             let n = runs.isEmpty ? 0 : number(runs) ?? -1, d = dist.isEmpty ? 0 : number(dist) ?? -1
             guard (0...50).contains(n), n.rounded() == n, (0...500).contains(d) else { return "Check the numbers." }
@@ -252,13 +251,16 @@ struct RaceView: View {
                 }
             }
         }
-        .onAppear {
+        .once {
             let c = log.settings, g = Int(c.goal); on = log.raceDays != nil; if on { day = Day.date(c.race) }
             dist = [5000, 10000, 21097.5, 42195].min { abs($0 - c.raceDist) < abs($1 - c.raceDist) } ?? 42195; h = min(11, g / 3600); m = g / 60 % 60; s = g % 60
         }
         .modifier(SaveBar(title: "Race Goal", now: on ? "\(Day.text(day)) \(dist) \(h) \(m) \(s)" : "off") {
             let g = h * 3600 + m * 60 + s
             if on, g > 0, dist / Double(g) > 6.6 { return "That goal is faster than the world record." }
+            // the same limits as the plan uses
+            let most = [5000.0: 3599, 10000: 7199, 21097.5: 17999][dist] ?? 35999
+            if on, g > most { return "That goal time is too long for this distance. Check the hours and minutes." }
             return await log.configure(on ? ["race": Day.text(day), "rd": dist == 42195 ? 0 : dist, "goal": g] : ["race": ""]) ? nil : notSaved
         })
     }
@@ -275,7 +277,7 @@ struct BodyView: View {
             Section { Field(name: "Highest heart rate", text: $top, unit: "bpm"); Field(name: "Resting heart rate", text: $rest, unit: "bpm") } footer: { Text("Used for Relative Effort.") }
             Section { Field(name: "Weight", text: $weight, unit: log.settings.metric ? "kg" : "lb") } footer: { Text("Used for the calories of activities that came without them.") }
         }
-        .onAppear { top = plain(log.settings.max, 0); rest = plain(log.settings.rest, 0); weight = plain(log.settings.kilos * (log.settings.metric ? 1 : 2.20462)) }
+        .once { top = plain(log.settings.max, 0); rest = plain(log.settings.rest, 0); weight = plain(log.settings.kilos * (log.settings.metric ? 1 : 2.20462)) }
         .modifier(SaveBar(title: "Body Measurements", now: top + "|" + rest + "|" + weight) {
             guard let a = number(top), let b = number(rest), (120...230).contains(a), (25...110).contains(b), b < a - 30 else { return "Check the heart rates." }
             let k = weight.isEmpty ? 0 : (number(weight) ?? -1) / (log.settings.metric ? 1 : 2.20462)
@@ -293,7 +295,7 @@ struct ZonesView: View {
             Section { ForEach(0..<4, id: \.self) { i in Field(name: "Zone \(i + 2) starts at", text: $z[i], unit: "bpm") } } header: { Text("Heart rate zones") } footer: { Text("Zone 1 is everything below the first number.") }
             Button("Work Them Out From My Highest Heart Rate") { let m = log.settings.max; z = [0.6, 0.7, 0.8, 0.9].map { "\(Int((m * $0).rounded()))" } }
         }
-        .onAppear { z = log.settings.zones.map { plain($0, 0) } }
+        .once { z = log.settings.zones.map { plain($0, 0) } }
         .modifier(SaveBar(title: "Training Zones", now: z.joined(separator: "|")) {
             let v = z.compactMap(number)
             guard v.count == 4, zip(v, v.dropFirst()).allSatisfy({ $0 < $1 }), v[0] >= 60, v[3] <= 230 else { return "Each zone has to start higher than the one before it." }
@@ -478,6 +480,9 @@ struct ClaudeView: View {
     @State private var copied = false
     @State private var asking = false
     @State private var replacing = false
+    /// Erasing was tried and did not work.
+    @State private var stuck = false
+    @State private var giving = false
     private let make = URL(string: "https://deploy.workers.cloudflare.com/?url=https://github.com/notdale613/contour-ios/tree/main/server")!
 
     var body: some View {
@@ -515,8 +520,11 @@ struct ClaudeView: View {
             Button("Replace the Claude link") { replacing = true }
                 .confirmationDialog("The old link stops working at once.", isPresented: $replacing, titleVisibility: .visible) { Button("Replace it") { act { try await live.newClaudeLink(); copied = false } } }
             Button("Turn off and erase the online copy", role: .destructive) { asking = true }
-                .confirmationDialog("Claude can no longer read your training. Everything on this iPhone stays.", isPresented: $asking, titleVisibility: .visible) { Button("Turn off and erase", role: .destructive) { act { try await live.disconnect() } } }
-            if !problem.isEmpty { Button("Turn off on this iPhone only", role: .destructive) { live.forget(); problem = "" } }
+                .confirmationDialog("Claude can no longer read your training. Everything on this iPhone stays.", isPresented: $asking, titleVisibility: .visible) { Button("Turn off and erase", role: .destructive) { act { do { try await live.disconnect(); stuck = false } catch { stuck = live.connected; throw error } } } }
+            if stuck {
+                Button("Turn off on this iPhone only", role: .destructive) { giving = true }
+                    .confirmationDialog("The online copy stays, and the old Claude link keeps working. This iPhone can then never erase it. Only deleting the mailbox at Cloudflare does.", isPresented: $giving, titleVisibility: .visible) { Button("Turn off anyway", role: .destructive) { live.forget(); problem = ""; stuck = false } }
+            }
         }
     }
 

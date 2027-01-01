@@ -35,8 +35,8 @@ struct HomeView: View {
     /// Dark rounds under the glass buttons of the bar, so they stay dark on every picture that scrolls under them.
     private var shade: some View {
         GeometryReader { g in
-            let w = g.size.width, top = g.safeAreaInsets.top
-            ForEach([38, 94, w - 94, w - 38], id: \.self) { x in Circle().fill(.black.opacity(0.6)).frame(width: 43, height: 43).position(x: x, y: -top + Self.clock + 22) }
+            let w = g.size.width, top = g.safeAreaInsets.top, e = Edge26.room(w) + 22
+            ForEach([e, e + 56, w - e - 56, w - e], id: \.self) { x in Circle().fill(.black.opacity(0.6)).frame(width: 43, height: 43).position(x: x, y: -top + Self.clock + 22) }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -401,6 +401,8 @@ private struct PostCard: View {
 struct TalkView: View {
     let id: String, title: String
     var sheet = false
+    @State private var leaving = false
+    private var begun: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @EnvironmentObject private var log: Log
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -431,6 +433,8 @@ struct TalkView: View {
             .padding(12 * U).background(Color.page)
         }
         .alert("Could not save. Try again.", isPresented: $failed) {}
-        .toolbar { if sheet { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } } }
+        .alert("Discard your comment?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
+        .interactiveDismissDisabled(begun)
+        .toolbar { if sheet { ToolbarItem(placement: .cancellationAction) { Button("Close") { if begun { leaving = true } else { dismiss() } } } } }
     }
 }

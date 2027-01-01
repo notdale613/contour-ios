@@ -12,7 +12,8 @@ final class LiveLink: ObservableObject {
     @Published private(set) var address: URL?
     @Published private(set) var lastSent: Date?
     @Published private(set) var waiting = 0
-    @Published private(set) var problem: String?
+    /// Why the link went off by itself is kept until it is connected again.
+    @Published private(set) var problem: String? = UserDefaults.standard.string(forKey: "live.why")
     @Published private(set) var busy = false
     var connected: Bool { address != nil }
     /// What the owner gives to Claude. Anyone who has it can read the log.
@@ -49,7 +50,7 @@ final class LiveLink: ObservableObject {
         case 409: throw Problem(errorDescription: "That mailbox already belongs to another installation of Contour. Make a new one.")
         default: throw Problem(errorDescription: "That address did not answer like a Contour mailbox. Check it and try again.")
         }
-        address = base; keep.set(base.absoluteString, forKey: "live.address"); problem = nil
+        address = base; keep.set(base.absoluteString, forKey: "live.address"); keep.removeObject(forKey: "live.why"); problem = nil
         for p in await DocStore.shared.names() { mark(p) }
         store(); kick()
     }
@@ -74,7 +75,7 @@ final class LiveLink: ObservableObject {
     }
 
     /// A new iPhone gets the address from its backup, but never the keys. Then it has to be connected again.
-    func check() { if address != nil, Vault.get("phone") == nil || Vault.get("read") == nil { forget(); problem = "The link is off: this iPhone does not have its keys, for example because it is new. Make a new mailbox below and connect it. The old one you can delete at Cloudflare." } }
+    func check() { if address != nil, Vault.get("phone") == nil || Vault.get("read") == nil { forget(); problem = "The link is off: this iPhone does not have its keys, for example because it is new. Make a new mailbox below and connect it. The old one you can delete at Cloudflare."; keep.set(problem, forKey: "live.why") } }
 
     /// Stops sending and forgets the mailbox, without touching what is in it.
     func forget() {
@@ -107,6 +108,8 @@ final class LiveLink: ObservableObject {
         over = false
         extra = UIApplication.shared.beginBackgroundTask { [weak self] in self?.over = true; self?.rest() }
         defer { sending = false; rest(); if over, !pending.isEmpty { again() } }
+        var left = false
+        defer { if left, problem == nil { problem = "The second by second detail of one very long activity is too large to send. Everything else is there." } }
         while !pending.isEmpty, self.address != nil, !over {
             // Activities first, so Claude sees the list before the second by second detail.
             let order = pending.keys.sorted { ($0.hasPrefix("tracks/") ? 1 : 0, $0) < ($1.hasPrefix("tracks/") ? 1 : 0, $1) }
@@ -127,7 +130,7 @@ final class LiveLink: ObservableObject {
             } catch { problem = "Waiting for the internet."; return again() }
             for (p, n) in took where pending[p] == n { pending[p] = nil }
             store(); sent()
-            if large { problem = "The second by second detail of one very long activity is too large to send. Everything else is there." }
+            if large { left = true }
         }
     }
 

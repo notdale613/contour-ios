@@ -18,7 +18,7 @@ struct YouView: View {
                     header
                     parts.id("parts").zIndex(1).visualEffect { v, g in v.offset(y: max(0, -g.frame(in: .named("page")).minY)) }
                     Group { switch part { case 0: ProgressPart(); case 1: ActivitiesPart(look: $look); case 2: GalleryPart(); default: MorePart() } }
-                        .frame(minHeight: max(640 * U, UIScreen.main.bounds.height - 200), alignment: .top)
+                        .frame(maxWidth: .infinity, minHeight: max(640 * U, UIScreen.main.bounds.height - 200), alignment: .top).background(part == 2 ? Color.page : .clear)
                 }
                 .foregroundStyle(.white).pad(.bottom, 20).background { if #unavailable(iOS 18.0) { ScrollPlace.reader } }
             }
@@ -47,7 +47,7 @@ struct YouView: View {
             }
             .pad(.top, 4)
             HStack(spacing: 8 * U) { Tinted("g-flame", 14.6, .hot); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
-            HStack(spacing: 8 * U) { Text(Units.far(month.dist) + " this month"); Text("•").font(.u(14)); Text(Units.far(year.dist) + " this year") }.font(.u(14.6)).frame(height: 20 * U).pad(.top, 14.5)
+            HStack(spacing: 8 * U) { Text(Units.far(month.dist) + " this month"); Text("•").font(.u(19)).offset(y: -U); Text(Units.far(year.dist) + " this year") }.font(.u(14.6)).frame(height: 20 * U).pad(.top, 14.5)
             HStack(spacing: 12 * U) {
                 Button("Edit profile") { naming = true }.buttonStyle(Pill())
                 ShareLink(item: "\(log.shownName) on Contour\n\(log.streak) week streak\n\(Units.far(month.dist)) this month, \(Units.far(year.dist)) this year") { Text("Share profile") }.buttonStyle(Pill())
@@ -81,7 +81,7 @@ struct NameSheet: View {
     var body: some View {
         NavigationStack {
             Form { TextField("Your name", text: $name).textContentType(.name) }
-                .navigationTitle("Edit Profile").navigationBarTitleDisplayMode(.inline).onAppear { name = log.settings.name }
+                .navigationTitle("Edit Profile").navigationBarTitleDisplayMode(.inline).once { name = log.settings.name }.interactiveDismissDisabled(name != log.settings.name)
                 .alert("Could not save. Try again.", isPresented: $failed) {}
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

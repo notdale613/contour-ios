@@ -276,9 +276,8 @@ struct EventSheet: View {
     }
     /// Another distance turns the goal time into the matching one.
     private func goal(_ m: Double) async -> Bool {
-        let s = log.settings, g = s.goal > 0 ? s.goal * pow(m / s.raceDist, 1.06) : log.predict(m) ?? 0
         guard await EventForm.store(raw.merging(["rd": m]) { $1 }, log) else { return false }
-        return await log.configure(["race": event.day, "rd": m == 42195 ? 0 : m, "goal": (g / 30).rounded() * 30])
+        return await log.configure(["race": event.day, "rd": m == 42195 ? 0 : m, "goal": EventForm.turned(log, m)])
     }
     private var goalToo: Bool { log.settings.race == event.day && event.type == "race" }
     private func remove() async -> Bool {
@@ -307,9 +306,17 @@ struct EventForm: View {
     @EnvironmentObject private var log: Log
     let dismiss: () -> Void
     @State private var e = Event()
+    @State private var first = Event()
+    @State private var firstDay = Date.now
+    @State private var leaving = false
     @State private var day = Date.now
     @State private var problem = ""
     @State private var busy = false
+    /// The goal time for another distance: the same effort, or what recent runs point to.
+    static func turned(_ log: Log, _ m: Double) -> Double {
+        let s = log.settings, g = s.goal > 0 ? s.goal * pow(m / s.raceDist, 1.06) : log.predict(m) ?? 0
+        return (g / 30).rounded() * 30
+    }
     static func store(_ o: [String: Any], _ log: Log) async -> Bool { await log.rewrite("events") { $0.filter { $0["id"] as? String != o["id"] as? String } + [o] } }
     var body: some View {
         NavigationStack {
@@ -321,8 +328,9 @@ struct EventForm: View {
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }
             .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
-            .onAppear { if let was { e = was; day = was.date } else { e.id = "g\(Int(Date.now.timeIntervalSince1970 * 1000))" } }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy) } }
+            .once { if let was { e = was; day = was.date } else { e.id = "g\(Int(Date.now.timeIntervalSince1970 * 1000))" }; first = e; firstDay = day }
+            .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if e != first || day != firstDay { leaving = true } else { dismiss() } } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy) } }
         }
     }
     private func save() {
@@ -338,7 +346,7 @@ struct EventForm: View {
             guard await Self.store(o, log) else { problem = "Could not save. Try again."; return }
             if let was, was.type == "race", was.day == log.settings.race {
                 var goal: [String: Any] = was.day != Day.text(day) ? ["race": Day.text(day)] : [:]
-                if e.dist > 0, e.dist != was.dist { goal["rd"] = e.dist == 42195 ? 0 : e.dist }
+                if e.dist > 0, e.dist != was.dist { goal["rd"] = e.dist == 42195 ? 0 : e.dist; goal["goal"] = Self.turned(log, e.dist) }
                 // no longer a race, so there is nothing to count down to
                 if e.type != "race" { goal = ["race": ""] }
                 if !goal.isEmpty, !(await log.configure(goal)) { problem = "The event is saved, but your race goal could not be changed. Try again."; return }
@@ -349,6 +357,7 @@ struct EventForm: View {
 }
 
 struct ClubForm: View {
+    @State private var leaving = false
     @State private var asking = false
     let was: Club?
     @EnvironmentObject private var log: Log
@@ -366,9 +375,10 @@ struct ClubForm: View {
                 if let was { Button("Remove Club", role: .destructive) { asking = true }.confirmationDialog("Remove this club?", isPresented: $asking, titleVisibility: .visible) { Button("Remove It", role: .destructive) { put { $0.filter { $0["id"] as? String != was.id } } } } }
             }
             .navigationTitle(was == nil ? "Create a Club" : "Edit Club").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
-            .onAppear { if let was { name = was.name; place = was.place; link = was.link } }
+            .once { if let was { name = was.name; place = was.place; link = was.link } }
+            .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if name != was?.name ?? "" || place != was?.place ?? "" || link != was?.link ?? "" { leaving = true } else { dismiss() } } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { problem = "Give it a name first."; return }
