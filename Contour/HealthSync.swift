@@ -34,6 +34,9 @@ final class HealthSync {
         try? JSONEncoder().encode(done).write(to: memory, options: .atomic)
     }
 
+    /// Every workout is handed over once more the next time.
+    func forget() { done = []; remember() }
+
     /// The owner asked to look: everything is read again that may have been left out because a switch in Apple Health was off.
     var thorough = false
     /// Workouts that came without heart rate or without a route.

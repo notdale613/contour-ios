@@ -220,8 +220,8 @@ struct PlanView: View {
             ForEach(next) { p in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(p.date.formatted(.dateTime.weekday(.wide).month().day())).font(.caption).foregroundStyle(Color.hot)
-                    HStack { Text(p.title).font(.headline); Spacer(); if p.dist > 0 { Text(Units.distance(p.dist, 1)).foregroundStyle(.secondary) } }
-                    if !p.note.isEmpty { Text(p.note).font(.subheadline).foregroundStyle(.secondary) }
+                    HStack { Text(p.name).font(.headline); Spacer(); if p.dist > 0 { Text(Units.distance(p.dist, 1)).foregroundStyle(.secondary) } }
+                    if !p.note.isEmpty { Text(Units.words(p.note)).font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
         }

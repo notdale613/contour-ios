@@ -436,6 +436,8 @@ struct BackupView: View {
             if !note.isEmpty { Text(note) }
         }
         .navigationTitle("Backup").navigationBarTitleDisplayMode(.inline)
+        // what came of it is said on this page, so it stays until it is done
+        .navigationBarBackButtonHidden(busy)
         // a backup made earlier may miss what came in since
         .onAppear { if !busy { file = nil } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in if case .success(let u) = r { restore(u) } else { note = "That file could not be opened. Try again." } }

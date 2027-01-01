@@ -49,6 +49,9 @@ final class ScreensTests: XCTestCase {
         let file = try XCTUnwrap(BackupFile(Data((#"{"contour":2,"phone":"me", "docs": {"runs/a":"# + enc(tricky) + #","photos/p":"# + enc("x") + "}}").utf8)))
         XCTAssertEqual(file.phone, "me"); XCTAssertEqual(file.names, ["photos/p", "runs/a"]); XCTAssertEqual(file["runs/a"], tricky); XCTAssertNil(file["no"])
         XCTAssertNotNil(BackupFile(Data(#"{"docs":{},"contour":2}"#.utf8))); XCTAssertNil(BackupFile(Data(#"{"contour":2}"#.utf8))); XCTAssertNil(BackupFile(Data(#"{"docs":{"a":"b"#.utf8))); XCTAssertNil(BackupFile(Data("hello".utf8)))
+        let unit = Units.metric; defer { Units.metric = unit }
+        Units.metric = true; XCTAssertEqual(Units.words("3 x half mile at 12:30 to 14:15 a mile, then 2 miles"), "3 x 800 m at 7:45 to 8:50 a km, then 3 km"); XCTAssertEqual(Units.words("Easy 5 km"), "Easy 5 km")
+        Units.metric = false; XCTAssertEqual(Units.words("4 x 400 m at 7:45 a km, then 1.5 km"), "4 x quarter mile at 12:30 a mile, then 1 mile")
         let here = #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"line":"1,1 2,2","title":"","hr":150}"#
         XCTAssertNil(Merge.fill("runs/a", here, here), "nothing is missing")
         let names = try o(Merge.fill("runs/a", here, #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"title":"Long one","notes":"Windy","shoe":"s1","ph":["p1"],"rpe":7}"#))
@@ -175,6 +178,8 @@ final class ScreensTests: XCTestCase {
         start()
         for i in 0..<3 {
             tap("Add"); tap("Post"); sleep(1); app.typeText("Note \(i)")
+            // on a slow Mac the keys can come before the page listens: then they are typed again. Words that are there without Publish are a fault.
+            let box = app.textFields.firstMatch; if !String(describing: box.value).contains("Note \(i)") { print("The keys got lost: " + String(describing: box.value)); box.tap(); app.typeText("Note \(i)") }
             let go = app.buttons["Publish"], can = go.wait(for: \.isEnabled, toEqual: true, timeout: 20); XCTAssertTrue(can, "Publish stays off after typing. " + page())
             go.tap(); if !go.waitForNonExistence(timeout: 45) { XCTFail("The post did not close. " + page()); return }; sleep(2)
             tap("Add"); tap("Manual Activity"); XCTAssertTrue(app.buttons["Save Activity"].waitForExistence(timeout: 20), "The form did not open"); shot("form\(i)"); tap("Cancel"); sleep(1)

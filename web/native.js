@@ -99,7 +99,7 @@
     finally { app.redraw(); running = false; if (b) b.disabled = false; if (more) { more = false; setTimeout(sync, 1000); } }
   };
   window.contourHost = {
-    ready(a) { app = a; first.then(() => { ready = true; sync(); }); },
+    ready(a) { app = a; first.then(async () => { await app.mend().catch(() => {}); ready = true; sync(); }); },
     // called by the app for each workout, newest first. Answers true once it is saved.
     async add(text, i, n) {
       try {
@@ -126,6 +126,8 @@
     // opens the sheet with the tools of an activity, and tells the app when it is closed again
     async tools(id, temp) {
       if (temp) window.contourTemp = temp;
+      // the list waits while workouts come in, so what the app changed since then is fetched first
+      if (app) await app.fresh(id).catch(() => {});
       const ed = document.getElementById('d-ed'); let last = null;
       for (let i = 0; i < 60 && !(app && app.open() === id && location.hash === '#run-' + id); i++) await new Promise(r => setTimeout(r, 50));
       if (!app || app.open() !== id) return false;
@@ -144,6 +146,8 @@
       });
       o.observe(ed, { attributes: true, attributeFilter: ['hidden'] }); return true;
     },
+    // reads every workout again, for those that were deleted before
+    async again() { await call('again'); sync(true); },
     async look() { await sync(true); return true; },
     // the app came back to the front
     wake() { if (running) more = true; else if (ready) sync(); }

@@ -45,7 +45,7 @@ struct ActivityView: View {
                     Menu {
                         Button("Edit Activity", systemImage: "pencil") { editing = true }
                         if run.kind == "strength" { Button("Change Muscles", systemImage: "figure.strengthtraining.traditional") { choosing = true } }
-                        Button(run.from == "Typed in" ? "Distance, Time, Photos and More" : "Trim, Photos, Shoes and Date", systemImage: "slider.horizontal.3") { more = true }
+                        Button(!run.line.isEmpty ? "Trim, Photos, Shoes and Date" : run.dist > 0 ? "Distance, Time, Photos and More" : "Time, Photos and More", systemImage: "slider.horizontal.3") { more = true }
                         Button("Delete", systemImage: "trash", role: .destructive) { dropping = true }
                     } label: { BarIcon("g-dots", 31) }.accessibilityLabel("More")
                 }

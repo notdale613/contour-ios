@@ -51,6 +51,7 @@ final class WebHost: NSObject, ObservableObject {
         case "share": return try await share(m)
         case "status": healthStatus = text; return true
         case "at": at = text; return true
+        case "again": health.forget(); return true
         case "sync": return try await sync()
         default: throw CocoaError(.featureUnsupported)
         }

@@ -38,6 +38,7 @@ const phone = () => {
     at: m => { fake.at = m.text; return true; }, status: () => true,
     paste: () => fake.clip || '',
     share: m => { fake.share = m; return true; },
+    again: () => { fake.forgot = true; return true; },
     sync: async () => {
       if (fake.none) return JSON.stringify({ found: 0, locked: false });
       let i = 0; for (const w of W) fake.log.push(await contourHost.add(JSON.stringify(w), ++i, W.length));
@@ -111,6 +112,22 @@ const phone = () => {
   ok('also after a file', await p.evaluate(() => fake.at) === 'tools-done', await p.evaluate(() => fake.at));
   await p.evaluate(() => contourHost.save('talk/old', '{"list":[{"text":"hi","at":1}]}')); await p.evaluate(() => contourHost.talk('old', 'new')); s = await disk();
   ok('comments move along', s['talk/new'] && s['talk/new'].list[0].text === 'hi' && !s['talk/old'], s['talk/new']);
+  // changes made in the app while workouts are coming in stay when the tools save
+  await p.evaluate(() => { fake.slow = 400; fake.more = contourHost.add(JSON.stringify(fake.work('walk', 40, 20, { move: 1, v: 1.4 })), 1, 1); });
+  await p.waitForTimeout(100); await p.evaluate(id => { fake.S['runs/' + id] && contourHost.edit('runs/' + id, '{"title":"While importing","fav":1,"mus":["legs"]}'); }, rid); await p.waitForTimeout(450);
+  await p.evaluate(id => { location.hash = 'run-' + id; }, rid); await p.evaluate(id => contourHost.tools(id), rid); await p.waitForTimeout(100);
+  const during = await p.evaluate(() => { let over = false; fake.more.then(() => { over = true; }); return new Promise(r => setTimeout(() => r(!over), 5)); });
+  await p.evaluate(() => { const e = document.querySelector('#d-rpe'); e.value = [...e.options].map(o => o.value).find(v => +v > 3); document.querySelector('#d-save').click(); }); await p.evaluate(() => fake.more); await p.waitForTimeout(2600);
+  s = await disk(); const both = s['runs/' + rid]; ok('it was still importing', during);
+  ok('a change in the app stays when the tools save during an import', both.title === 'While importing' && both.fav === 1 && both.mus && both.rpe > 3, both);
+  // and when a run is shortened
+  await p.evaluate(() => { fake.slow = 0; }); await p.evaluate(id => contourHost.tools(id), rid); await p.evaluate(() => document.querySelector('#d-cut').click()); await p.waitForTimeout(300);
+  await p.evaluate(id => contourHost.edit('runs/' + id, '{"title":"While shortening"}'), rid);
+  await p.evaluate(() => { const e = document.querySelector('#tr-a'); e.value = 400; e.oninput({ target: e }); document.querySelector('#tr-s').click(); }); await p.waitForTimeout(900);
+  s = await disk(); const cut = s['runs/' + rid]; ok('shortened, with the newest title', cut.cut && cut.sec < both.sec && cut.title === 'While shortening' && !s['config/trim'], cut);
+  await p.evaluate(id => contourHost.tools(id), rid); await p.evaluate(() => document.querySelector('#d-full').click()); await p.waitForTimeout(900);
+  s = await disk(); ok('and whole again', !s['runs/' + rid].cut && s['runs/' + rid].sec === both.sec && s['runs/' + rid].title === 'While shortening' && !s['tracks/' + rid + '-full'], s['runs/' + rid]);
+  await p.evaluate(() => contourHost.drop(Object.keys(fake.S).filter(k => k.startsWith('runs/')).sort((a, b) => JSON.parse(fake.S[a]).ts - JSON.parse(fake.S[b]).ts)[0].slice(5))); await p.waitForTimeout(300);
   // a phone that is slow to answer must not forget what was deleted, nor leave parts of it behind
   await p.evaluate(async id => { for (const x of ['photos/p1', 'photos/p2', 'tracks/' + id + '-full']) fake.S[x] = '{}'; await contourHost.edit('runs/' + id, '{"ph":["p1","p2"],"cut":1}'); }, rid); await p.waitForTimeout(300);
   await p.evaluate(() => { fake.slow = 35; });
@@ -126,6 +143,14 @@ const phone = () => {
   ok('nothing about Gmail or signing in', !/gmail|signed in/i.test(await p.evaluate(() => document.body.innerText)));
   await p.evaluate(() => { fake.none = true; document.querySelector('#hk-go').click(); }); await p.waitForTimeout(800);
   ok('explains what to do when Health is off', /Data Access/.test(await said()), await said());
+  // the app was closed while a run was being shortened: the full track goes back
+  const torn = await p.evaluate(() => { const S = fake.S, id = Object.keys(S).find(k => k.startsWith('tracks/')).slice(7), k = JSON.parse(S['tracks/' + id]); S['tracks/' + id + '-full'] = JSON.stringify({ ...k, o: {} }); S['tracks/' + id] = JSON.stringify({ ...k, t: k.t.slice(0, 50), h: k.h.slice(0, 50) }); S['config/trim'] = JSON.stringify({ id }); localStorage.disk = JSON.stringify(S); return { id, n: k.t.length }; });
+  await p.reload(); await p.waitForTimeout(1500); s = await disk();
+  ok('a half shortened run is whole again', s['tracks/' + torn.id].t.length === torn.n && !s['tracks/' + torn.id + '-full'] && !s['config/trim'], torn);
+  // deleted workouts can come back when the owner asks for it
+  ok('what was deleted is remembered', Object.keys(s['config/gone'].ids).length > 0);
+  await p.evaluate(() => document.querySelector('#x-gone').click()); await p.waitForTimeout(2500); s = await disk();
+  ok('and comes back when asked', await p.evaluate(() => fake.forgot) && Object.entries(s).some(([k, v]) => k.startsWith('runs/') && v.kind === 'run' && Math.abs(v.ts - +rid.slice(1)) < 300), s['config/gone']);
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();

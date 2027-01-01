@@ -305,6 +305,7 @@ struct EventForm: View {
     let was: Event?
     @EnvironmentObject private var log: Log
     let dismiss: () -> Void
+    @State private var past = false
     @State private var e = Event()
     @State private var first = Event()
     @State private var firstDay = Date.now
@@ -331,6 +332,7 @@ struct EventForm: View {
             }
             .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
             .once { if let was { e = was; day = was.date } else { e.id = "g\(Int(Date.now.timeIntervalSince1970 * 1000))" }; first = e; firstDay = day }
+            .alert("Saved under past events", isPresented: $past) { Button("OK") { dismiss() } } message: { Text("This day has already been. You find it under View all, at the bottom.") }
             .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if e != first || day != firstDay { leaving = true } else { dismiss() } } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy) } }
         }
@@ -353,7 +355,7 @@ struct EventForm: View {
                 if e.type != "race" { goal = ["race": ""] }
                 if !goal.isEmpty, !(await log.configure(goal)) { problem = "The event is saved, but your race goal could not be changed. Try again."; return }
             }
-            dismiss()
+            if Day.text(day) < Day.text(.now), !(e.type == "local" && e.weekly), was?.day != Day.text(day) { past = true } else { dismiss() }
         }
     }
 }

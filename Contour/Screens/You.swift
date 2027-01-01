@@ -448,7 +448,7 @@ struct MorePart: View {
         VStack(alignment: .leading, spacing: 0) {
             Band {
                 NavigationLink { StatsView() } label: { row("g-stats", "Statistics", "This year: " + Units.distance(year.dist, 1)) }
-                NavigationLink { PlanView() } label: { row("g-plan", "Training Plan", log.plan.first { $0.day >= Day.text(.now) }.map { "Next: " + $0.title } ?? "—") }
+                NavigationLink { PlanView() } label: { row("g-plan", "Training Plan", log.plan.first { $0.day >= Day.text(.now) }.map { "Next: " + $0.name } ?? "—") }
                 NavigationLink { ShoesView() } label: { row("g-walk", "Gear", shoe.map { $0.name + ", " + Units.far(log.worn($0)) } ?? "—") }
             }
             Band {
