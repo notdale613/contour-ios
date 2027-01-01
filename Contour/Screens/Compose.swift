@@ -169,7 +169,7 @@ struct AddView: View {
                 }
                 .foregroundStyle(.white).pad(.horizontal, 16).pad(.top, 19).pad(.bottom, 20)
             }
-            .background(Color.page).buttonStyle(Quiet()).scrollDismissesKeyboard(.interactively)
+            .background(Color.page).buttonStyle(Quiet()).scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom) {
                 Button { save() } label: { Text("Save Activity").font(.u(16, .semibold)).foregroundStyle(.white.opacity(ready ? 1 : 0.4)).wide(.center).frame(height: 47 * U).background(ready ? Color.hot : Color(hex: 0x5C210F), in: Capsule()) }
                     .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.top, 10).pad(.bottom, 5).background(Color.page)

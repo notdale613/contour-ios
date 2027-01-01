@@ -149,6 +149,15 @@ final class ScreensTests: XCTestCase {
     }
     private func sees(_ text: String) { XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 8), "Not shown: " + text) }
 
+    /// The form opens every time, also right after a post.
+    func testForms() {
+        start()
+        for i in 0..<3 {
+            tap("Add"); tap("Post"); sleep(1); app.typeText("Note \(i)"); tap("Publish"); sleep(3)
+            tap("Add"); tap("Manual Activity"); XCTAssertTrue(app.buttons["Save Activity"].waitForExistence(timeout: 20), "The form did not open"); shot("form\(i)"); tap("Cancel"); sleep(1)
+        }
+    }
+
     /// What is typed and tapped is really saved, and shown again after that.
     func testSaves() {
         start("-open", "week3b"); sleep(3)
@@ -158,7 +167,7 @@ final class ScreensTests: XCTestCase {
         tap("More"); tap("Delete"); sleep(1); app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(4)
         XCTAssertFalse(app.staticTexts["Test loop"].exists, "The activity is still there")
         app.terminate(); start(); tap("Add"); tap("Manual Activity"); sleep(1); type(" Run", "Typed in"); app.swipeUp()
-        tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); app.swipeUp(); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
+        find("00:00:00"); tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); app.swipeUp(); sleep(1); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
         tap("Groups"); tap("Clubs"); tap("Create a Club"); sleep(1); type("Name", "Test Club"); tap("Save"); sees("Test Club"); shot("saved-club")
         tap("Events"); find("Add an Event or Race"); tap("Add an Event or Race"); sleep(1); type("Name", "Test Race"); tap("Save"); sleep(2); app.swipeDown(); sees("Test Race"); shot("saved-event")
     }

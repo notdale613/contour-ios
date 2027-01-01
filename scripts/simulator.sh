@@ -29,7 +29,7 @@ ID="$(cat dist/phone)"
 xcrun simctl bootstatus "$ID"; say "the simulator is ready"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true
 # When the app is busy for half a minute without a break, what it is doing is written down: that is how a freeze is found.
-( N=0; K=0; Q=0; WAS=0; while [ $K -lt 4 ]; do sleep 10
+( set +e +o pipefail; N=0; K=0; Q=0; WAS=0; while [ $K -lt 4 ]; do sleep 10
     # also when the test waits for the app and nothing moves for 40 seconds
     NOW="$(wc -c < "$SHOTS/log.txt" 2>/dev/null || echo 0)"; if [ "$NOW" = "$WAS" ]; then Q=$((Q+1)); else Q=0; fi; WAS="$NOW"
     P="$(ps -Ao pcpu=,pid=,comm= | awk '/Contour.app\/Contour$/ && $1 > 85 {print $2; exit}')"
