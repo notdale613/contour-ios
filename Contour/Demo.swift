@@ -29,6 +29,7 @@ enum Demo {
             }
         }
     }
+    static func note(_ t: String) { guard on else { return }; let b = Array((t + "\n").utf8); _ = write(Freeze.file, b, b.count) }
     /// "-busy": workouts keep coming in, as during a first import.
     static func busy() {
         guard ProcessInfo.processInfo.arguments.contains("-busy") else { return }

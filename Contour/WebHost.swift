@@ -72,13 +72,33 @@ final class WebHost: NSObject, ObservableObject {
 
     /// Changes a document through the page, so both sides stay the same.
     func save(_ path: String, _ text: String) async -> Bool {
-        let r = try? await view.callAsyncJavaScript("return await contourHost.save(p, t)", arguments: ["p": path, "t": text], in: nil, contentWorld: .page)
-        return (r as? Bool) ?? false
+        if await engine("return await contourHost.save(p, t)", ["p": path, "t": text]) { return true }
+        do { try await docs.set(path, text) } catch { return false }
+        load(); return true
     }
 
     func remove(_ path: String) async -> Bool {
-        let r = try? await view.callAsyncJavaScript("return await contourHost.remove(p)", arguments: ["p": path], in: nil, contentWorld: .page)
-        return (r as? Bool) ?? false
+        if await engine("return await contourHost.remove(p)", ["p": path]) { return true }
+        do { try await docs.delete(path) } catch { return false }
+        load(); return true
+    }
+
+    /// Asks the page to do it. When it cannot, or does not answer within eight seconds, the app writes the file itself and the page starts again.
+    private func engine(_ code: String, _ with: [String: Any]) async -> Bool {
+        let once = Once()
+        return await withCheckedContinuation { done in
+            view.callAsyncJavaScript(code, arguments: with, in: nil, in: .page) { r in
+                guard once.first() else { return }
+                if case .success(let v) = r { done.resume(returning: v as? Bool ?? false) } else { done.resume(returning: false) }
+            }
+            Task { try? await Task.sleep(for: .seconds(8)); if once.first() { Self.slow(); done.resume(returning: false) } }
+        }
+    }
+    @MainActor private final class Once { private var over = false; func first() -> Bool { defer { over = true }; return !over } }
+    private static func slow() {
+        #if DEBUG
+        Demo.note("The page did not answer a save in time")
+        #endif
     }
 
     /// Deletes an activity with everything that belongs to it, and remembers that, so Apple Health does not bring it back.

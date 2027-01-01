@@ -367,7 +367,7 @@ private struct PostCard: View {
             }
             .foregroundStyle(.white).pad(.horizontal, 16)
         }
-        .confirmationDialog("Delete this post?", isPresented: $asking, titleVisibility: .visible) {
+        .alert("Delete this post?", isPresented: $asking) {
             Button("Delete", role: .destructive) { Task {
                 // The post goes first: if that fails, its photos and comments are still there.
                 guard await WebHost.shared.remove("posts/" + post.id) else { failed = true; return }

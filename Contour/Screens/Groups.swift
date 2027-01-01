@@ -272,7 +272,7 @@ struct EventSheet: View {
                 }
             }
             .navigationTitle(event.name).navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog("Hide this event? It does not come back.", isPresented: $hiding, titleVisibility: .visible) { Button("Hide It", role: .destructive) { done { await log.configure(["hidden": log.settings.hidden + [event.id]]) } } }
+            .alert("Hide this event? It does not come back.", isPresented: $hiding) { Button("Hide It", role: .destructive) { done { await log.configure(["hidden": log.settings.hidden + [event.id]]) } } }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }

@@ -147,6 +147,8 @@ final class ScreensTests: XCTestCase {
         let f = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue ENDSWITH %@", hint)).allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(f, "No field: " + hint); f?.tap(); f?.typeText(text)
     }
+    /// Scrolls in the part above the keyboard.
+    private func above() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.44)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.16))); sleep(1) }
     private func sees(_ text: String) { XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 8), "Not shown: " + text) }
 
     /// The form opens every time, also right after a post.
@@ -161,13 +163,12 @@ final class ScreensTests: XCTestCase {
     /// What is typed and tapped is really saved, and shown again after that.
     func testSaves() {
         start("-open", "week3b"); sleep(3)
-        tap("More"); tap("Edit Activity"); sleep(1); type("Morning Run", "Test loop"); tap("Save"); sees("Test loop")
+        tap("More"); tap("Edit Activity"); sleep(1); type("Morning Run", "Test loop"); sleep(1); shot("saved-before"); tap("Save"); sleep(2); shot("saved-after"); XCTAssertFalse(app.navigationBars["Edit Activity"].exists, "Save did not close the form"); sees("Test loop")
         find("Like"); tap("Like"); XCTAssertTrue(app.buttons["Unlike"].waitForExistence(timeout: 6))
         tap("Comments"); sleep(1); type("Add a comment", "Felt easy"); tap("Send"); sees("Felt easy"); shot("saved-comment"); tap("Close"); sleep(1)
         tap("More"); tap("Delete"); sleep(1); app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(4)
         XCTAssertFalse(app.staticTexts["Test loop"].exists, "The activity is still there")
-        app.terminate(); start(); tap("Add"); tap("Manual Activity"); sleep(1); type(" Run", "Typed in"); app.swipeUp()
-        find("00:00:00"); tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); app.swipeUp(); sleep(1); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
+        app.terminate(); start(); tap("Add"); tap("Manual Activity"); sleep(1); type(" Run", "Typed in"); above(); above(); shot("saved-typed"); tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); above(); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
         tap("Groups"); tap("Clubs"); tap("Create a Club"); sleep(1); type("Name", "Test Club"); tap("Save"); sees("Test Club"); shot("saved-club")
         tap("Events"); find("Add an Event or Race"); tap("Add an Event or Race"); sleep(1); type("Name", "Test Race"); tap("Save"); sleep(2); app.swipeDown(); sees("Test Race"); shot("saved-event")
     }
