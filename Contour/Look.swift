@@ -97,7 +97,11 @@ enum Art {
     /// A tab bar icon at the size the bar draws it.
     static func tab(_ name: String, _ size: CGFloat = 25.2) -> UIImage {
         let s = CGSize(width: size, height: size)
-        return UIGraphicsImageRenderer(size: s).image { _ in image(name).draw(in: CGRect(origin: .zero, size: s)) }.withRenderingMode(.alwaysOriginal)
+        return UIGraphicsImageRenderer(size: s).image { c in
+            image(name).draw(in: CGRect(origin: .zero, size: s))
+            // the bar's glass makes the chosen icon paler, so it starts a little stronger
+            if name.hasSuffix("-on") { UIColor(red: 0.92, green: 0.3, blue: 0.08, alpha: 1).setFill(); c.cgContext.setBlendMode(.sourceAtop); c.cgContext.fill(CGRect(origin: .zero, size: s)) }
+        }.withRenderingMode(.alwaysOriginal)
     }
     static func face(_ letter: String, on: Bool) -> UIImage {
         let s = CGSize(width: 24, height: 24)
@@ -148,7 +152,7 @@ struct BarIcon: View {
     init(_ name: String, _ size: CGFloat = 25.2) { self.name = name; self.size = size }
     var body: some View {
         // 24 wide, because the bar adds ten on each side and is 44 high: that makes a circle
-        if #available(iOS 26.0, *) { Icon(name, size).frame(width: 24, height: 24).background { Circle().fill(.black.opacity(0.33)).frame(width: 44, height: 44) } } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
+        if #available(iOS 26.0, *) { Icon(name, size).frame(width: 24, height: 24) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
     }
 }
 

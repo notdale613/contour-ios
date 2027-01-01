@@ -132,7 +132,7 @@ private struct ProgressPart: View {
             Heading("Performance Predictions", 11.7)
             if log.predict(5000) == nil { Text("Run 4 km or more to see your likely race times.").font(.u(11.7)).foregroundStyle(Color.soft).pad(.top, 10) } else {
                 Text("See your projected finish time for your next race.").font(.u(11.7)).foregroundStyle(Color.soft).pad(.top, 9)
-                ForEach([(5000.0, "e-r5k"), (10000.0, "e-r10k")], id: \.0) { PredictionRow(m: $0.0, art: $0.1).pad(.top, 11) }
+                ForEach([(5000.0, "e-r5k"), (10000.0, "e-r10k")], id: \.0) { PredictionRow(m: $0.0, art: $0.1).pad(.top, $0.0 > 5000 ? 6.3 : 11) }
             }
         }
         .overlay(alignment: .bottomTrailing) { Go().padding(12 * U) }
@@ -298,7 +298,7 @@ struct StreakTile: View {
         Tile {
             HStack(spacing: 6 * U) { Heading("Streak"); Spacer(); Text("This month").font(.u(11)).foregroundStyle(Color.dim); if opens { Go() } }
             HStack(alignment: .top) {
-                VStack(spacing: 0) { Tinted("g-flame", 64, .hot).size(66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 11)
+                VStack(spacing: 0) { Tinted("g-flame", 61, .hot).size(63).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(16.6, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 11)
                 Spacer()
                 // not a lazy grid: inside the lazy page it could measure itself for ever
                 VStack(spacing: 8 * U) { ForEach(0..<((lead + n + 6) / 7), id: \.self) { row in HStack(spacing: 8 * U) {

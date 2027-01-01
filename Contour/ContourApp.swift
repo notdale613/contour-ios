@@ -14,7 +14,7 @@ struct ContourApp: App {
         }
         .backgroundTask(.appRefresh(LiveLink.later)) { await LiveLink.shared.sendRecent() }
         .onChange(of: phase) { _, now in
-            if now == .active { Log.shared.newDay(); WebHost.shared.wake(); LiveLink.shared.kick() }
+            if now == .active { Log.shared.newDay(); WebHost.shared.wake(); LiveLink.shared.check(); LiveLink.shared.kick() }
         }
     }
 }

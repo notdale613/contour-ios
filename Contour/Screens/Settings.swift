@@ -38,7 +38,7 @@ struct IconRow: View {
             }
             .frame(maxHeight: big ? .infinity : nil)
         }
-        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, 16).frame(minHeight: 72 * U).fixedSize(horizontal: false, vertical: true).tappable()
+        .foregroundStyle(.white).pad(.horizontal, 16).pad(.vertical, big ? 14.6 : 16).frame(minHeight: (big ? 69 : 72) * U).fixedSize(horizontal: false, vertical: true).tappable()
     }
 }
 private struct Tick: Shape {
@@ -183,15 +183,23 @@ struct DevicesView: View {
 // MARK: Forms
 
 private struct SaveBar: ViewModifier {
-    let title: String, save: @MainActor () async -> String?
+    /// What is filled in now, as text. When it differs from how the page opened, leaving asks first.
+    let title: String, now: String, save: @MainActor () async -> String?
+    @State private var first: String?
+    @State private var leaving = false
     @Environment(\.dismiss) private var dismiss
     @State private var problem = ""
     @State private var busy = false
     func body(content: Content) -> some View {
         content.navigationTitle(title).navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
+            .task { if first == nil { try? await Task.sleep(for: .seconds(0.1)); first = now } }
+            .navigationBarBackButtonHidden(changed || busy)
+            .alert("Leave without saving?", isPresented: $leaving) { Button("Leave", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
+            .toolbar { if changed || busy { ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { leaving = true }.disabled(busy) } } }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { busy = true; Task { if let p = await save() { problem = p } else { dismiss() }; busy = false } }.disabled(busy) } }
             .alert(problem, isPresented: Binding(get: { !problem.isEmpty }, set: { if !$0 { problem = "" } })) {}
     }
+    private var changed: Bool { first != nil && first != now }
 }
 private let notSaved = "Could not save. Try again."
 private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
@@ -215,7 +223,7 @@ struct GoalsView: View {
             Section("This week so far") { LabeledContent("Runs", value: "\(w.count)"); LabeledContent("Distance", value: Units.distance(w.reduce(0) { $0 + $1.dist }, 1)) }
         }
         .onAppear { runs = log.settings.weekRuns > 0 ? "\(log.settings.weekRuns)" : ""; dist = plain(log.settings.week / Units.length) }
-        .modifier(SaveBar(title: "Weekly Goals") {
+        .modifier(SaveBar(title: "Weekly Goals", now: runs + "|" + dist) {
             let n = runs.isEmpty ? 0 : number(runs) ?? -1, d = dist.isEmpty ? 0 : number(dist) ?? -1
             guard (0...50).contains(n), n.rounded() == n, (0...500).contains(d) else { return "Check the numbers." }
             return await log.configure(["weekN": n > 0 ? Int(n) as Any : NSNull() as Any, "week": d > 0 ? (d * Units.length) as Any : NSNull() as Any]) ? nil : notSaved
@@ -245,7 +253,7 @@ struct RaceView: View {
             let c = log.settings, g = Int(c.goal); on = log.raceDays != nil; if on { day = Day.date(c.race) }
             dist = [5000, 10000, 21097.5, 42195].min { abs($0 - c.raceDist) < abs($1 - c.raceDist) } ?? 42195; h = min(11, g / 3600); m = g / 60 % 60; s = g % 60
         }
-        .modifier(SaveBar(title: "Race Goal") {
+        .modifier(SaveBar(title: "Race Goal", now: on ? "\(Day.text(day)) \(dist) \(h) \(m) \(s)" : "off") {
             let g = h * 3600 + m * 60 + s
             if on, g > 0, dist / Double(g) > 6.6 { return "That goal is faster than the world record." }
             return await log.configure(on ? ["race": Day.text(day), "rd": dist == 42195 ? 0 : dist, "goal": g] : ["race": ""]) ? nil : notSaved
@@ -265,7 +273,7 @@ struct BodyView: View {
             Section { Field(name: "Weight", text: $weight, unit: log.settings.metric ? "kg" : "lb") } footer: { Text("Used for the calories of activities that came without them.") }
         }
         .onAppear { top = plain(log.settings.max, 0); rest = plain(log.settings.rest, 0); weight = plain(log.settings.kilos * (log.settings.metric ? 1 : 2.20462)) }
-        .modifier(SaveBar(title: "Body Measurements") {
+        .modifier(SaveBar(title: "Body Measurements", now: top + "|" + rest + "|" + weight) {
             guard let a = number(top), let b = number(rest), (120...230).contains(a), (25...110).contains(b), b < a - 30 else { return "Check the heart rates." }
             let k = weight.isEmpty ? 0 : (number(weight) ?? -1) / (log.settings.metric ? 1 : 2.20462)
             guard k == 0 || (25...300).contains(k) else { return "Check the weight." }
@@ -283,7 +291,7 @@ struct ZonesView: View {
             Button("Work Them Out From My Highest Heart Rate") { let m = log.settings.max; z = [0.6, 0.7, 0.8, 0.9].map { "\(Int((m * $0).rounded()))" } }
         }
         .onAppear { z = log.settings.zones.map { plain($0, 0) } }
-        .modifier(SaveBar(title: "Training Zones") {
+        .modifier(SaveBar(title: "Training Zones", now: z.joined(separator: "|")) {
             let v = z.compactMap(number)
             guard v.count == 4, zip(v, v.dropFirst()).allSatisfy({ $0 < $1 }), v[0] >= 60, v[3] <= 230 else { return "Each zone has to start higher than the one before it." }
             return await log.configure(["z": v.map { Int($0) }]) ? nil : notSaved
@@ -347,16 +355,15 @@ struct ShoesView: View {
     private func add() {
         let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": max(0, number(start) ?? 0) * Units.length]
         busy = true
-        Task { defer { busy = false }; if await log.configure(["shoes": await stored("shoes") + [o], "shoe": id]) { adding = false } else { unsaved = true } }
+        Task { defer { busy = false }; if await log.rewrite("shoes", ["shoe": id], { $0 + [o] }) { adding = false } else { unsaved = true } }
     }
     private func rewrite(_ more: [String: Any] = [:], _ f: @escaping ([[String: Any]]) -> [[String: Any]]) {
-        Task { if !(await log.configure(more.merging(["shoes": f(await stored("shoes"))]) { $1 })) { failed = true } }
+        Task { if !(await log.rewrite("shoes", more, f)) { failed = true } }
     }
     private func change(_ id: String, _ gone: Int) {
         Task {
-            var c: [String: Any] = ["shoes": await stored("shoes").map { s in s["id"] as? String == id ? s.merging(["gone": gone]) { $1 } : s }]
-            if gone == 1, id == log.settings.shoe { c["shoe"] = "" }
-            if !(await log.configure(c)) { failed = true }
+            let more: [String: Any] = gone == 1 && id == log.settings.shoe ? ["shoe": ""] : [:]
+            if !(await log.rewrite("shoes", more) { $0.map { s in s["id"] as? String == id ? s.merging(["gone": gone]) { $1 } : s } }) { failed = true }
         }
     }
     private func save(_ c: [String: Any]) { Task { if !(await log.configure(c)) { failed = true } } }
@@ -453,6 +460,7 @@ struct BackupView: View {
                 for id in Merge.unwanted(gone: gone, runs: here, keep: Set(b.names.filter { $0.hasPrefix("runs/") }.map { String($0.dropFirst(5)) })) { if await Log.shared.drop(id) { away += 1 } else { bad += 1 } }
             }
             let gone = away > 0 ? " \(away) that you had deleted before \(away == 1 ? "is" : "are") gone again." : ""
+            file = nil // the log has changed, so a backup made before is no longer the newest
             note = bad > 0 ? "\(n) items put back, \(bad) could not be saved. Try again." : n == 0 && away == 0 ? "Everything in that backup is already here." : "Done. \(n) items put back." + gone
         }
     }
@@ -469,7 +477,7 @@ struct ClaudeView: View {
 
     var body: some View {
         Form {
-            if live.connected { on } else { off }
+            if live.connected { on } else { if let p = live.problem { Section { Text(p).foregroundStyle(.orange) } }; off }
             if !problem.isEmpty { Section { Text(problem).foregroundStyle(.red) } }
         }
         .navigationTitle("Claude Live Link").navigationBarTitleDisplayMode(.inline)

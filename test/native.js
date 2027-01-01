@@ -41,8 +41,8 @@ const phone = () => {
     sync: async () => {
       if (fake.none) return JSON.stringify({ found: 0, locked: false });
       let i = 0; for (const w of W) fake.log.push(await contourHost.add(JSON.stringify(w), ++i, W.length));
-      const d = W[0].info.day, a = W[0].info.t0, H = 36e5;
-      fake.log.push(await contourHost.days(JSON.stringify({ rhr: [[d, 52]], vo2: [[d, 47.33]], hrv: [[d, 60], [d, 70]], sleep: [[a - 9 * H, a - 2 * H, d], [a - 8 * H, a - 3 * H, d]] })));
+      const d = W[0].info.day, a = W[0].info.t0, H = 36e5, n = new Date(d + 'T12:00Z'), e = new Date(n - 24 * H).toISOString().slice(0, 10);
+      fake.log.push(await contourHost.days(JSON.stringify({ rhr: [[d, 52]], vo2: [[d, 47.33]], hrv: [[d, 60], [d, 70]], sleep: [[a - 9 * H, a - 2 * H, d], [a - 8 * H, a - 3 * H, d], [a - 32 * H, a - 30 * H, e]], from: d })));
       return JSON.stringify({ found: W.length, locked: false });
     }
   };
@@ -69,6 +69,9 @@ const phone = () => {
   ok('other sports', by('other').length === 1);
   const h = Object.values(s).find(v => v.days), d = h && Object.values(h.days).find(x => x.sleep);
   ok('daily numbers, sleep not counted twice', d && d.rhr === 52 && d.vo2 === 47.3 && d.hrv === 65 && d.sleep === 7, h);
+  ok('a night cut off by the window is left as it was', h && Object.values(h.days).filter(x => x.sleep).length === 1, h);
+  const open = await p.evaluate(() => { const q = Core.plan({ today: '2027-01-04', race: '2027-04-04', dist: 42195, goal: 0, runs: [], z: [120, 145, 160, 175] }); return { ok: q.ok, n: q.items.length, text: q.items.map(x => x.title + ' ' + x.note).join(' '), level: q.level, last: q.items.at(-1).note }; });
+  ok('a race without a goal time gets a plan with real paces', open.ok && open.n > 20 && !/\b0:00|NaN|Infinity/.test(open.text) && /^No goal time yet/.test(open.last), open);
   ok('says how many', /18 new activities/.test(await said()), await said()); await shot('add');
   await p.evaluate(() => contourHost.wake()); await p.waitForTimeout(2500); s = await disk();
   ok('a second look adds nothing', Object.keys(s).filter(k => k.startsWith('runs/')).length === 18);

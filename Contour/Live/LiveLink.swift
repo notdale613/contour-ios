@@ -74,7 +74,7 @@ final class LiveLink: ObservableObject {
     }
 
     /// A new iPhone gets the address from its backup, but never the keys. Then it has to be connected again.
-    func check() { if address != nil, Vault.get("phone") == nil || Vault.get("read") == nil { forget() } }
+    func check() { if address != nil, Vault.get("phone") == nil || Vault.get("read") == nil { forget(); problem = "The link is off: this iPhone does not have its keys, for example because it is new. Make a new mailbox below and connect it. The old one you can delete at Cloudflare." } }
 
     /// Stops sending and forgets the mailbox, without touching what is in it.
     func forget() {
@@ -110,12 +110,12 @@ final class LiveLink: ObservableObject {
         while !pending.isEmpty, self.address != nil, !over {
             // Activities first, so Claude sees the list before the second by second detail.
             let order = pending.keys.sorted { ($0.hasPrefix("tracks/") ? 1 : 0, $0) < ($1.hasPrefix("tracks/") ? 1 : 0, $1) }
-            var set: [String: String] = [:], del: [String] = [], took: [String: Int] = [:], size = 0
+            var set: [String: String] = [:], del: [String] = [], took: [String: Int] = [:], size = 0, large = false
             for p in order {
                 guard let text = try? await DocStore.shared.get(p) else { continue }
                 if size > 0, size + text.utf8.count > 1_000_000 || took.count >= 300 { break }
                 took[p] = pending[p]
-                if text.isEmpty { del.append(p) } else if text.utf8.count < 1_900_000 { set[p] = text; size += text.utf8.count }
+                if text.isEmpty { del.append(p) } else if text.utf8.count < 1_900_000 { set[p] = text; size += text.utf8.count } else { large = true }
             }
             guard !took.isEmpty else { return }
             do {
@@ -127,6 +127,7 @@ final class LiveLink: ObservableObject {
             } catch { problem = "Waiting for the internet."; return again() }
             for (p, n) in took where pending[p] == n { pending[p] = nil }
             store(); sent()
+            if large { problem = "The second by second detail of one very long activity is too large to send. Everything else is there." }
         }
     }
 

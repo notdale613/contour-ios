@@ -32,19 +32,31 @@ struct HomeView: View {
     @State private var making: Making?
     enum Making: String, Identifiable { case post, photos, manual; var id: String { rawValue } }
 
+    /// Dark rounds under the glass buttons of the bar, so they stay dark on every picture that scrolls under them.
+    private var shade: some View {
+        GeometryReader { g in
+            let w = g.size.width, top = g.safeAreaInsets.top
+            ForEach([38, 94, w - 94, w - 38], id: \.self) { x in Circle().fill(.black.opacity(0.6)).frame(width: 43, height: 43).position(x: x, y: -top + Self.clock + 22) }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private static var clock: CGFloat { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 50 }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     let list = feed
-                    if !log.loaded { ProgressView().tint(.white).padding(60 * U) } else if log.runs.isEmpty { empty } else { Streak() }
+                    if !log.loaded { ProgressView().tint(.white).padding(60 * U); if log.stuck > 2 { Text("Your log cannot be read right now. Contour keeps trying. If this stays, restart the iPhone. Nothing is deleted.").font(.u(13)).foregroundStyle(Color.soft).multilineTextAlignment(.center).padding(.horizontal, 32 * U) } } else if log.runs.isEmpty { empty } else { Streak() }
                     ForEach(list.prefix(shown)) { i in
                         Group { switch i { case .run(let r): FeedCard(run: r, stamp: log.stamp); case .post(let p): PostCard(post: p) } }
                             .onAppear { if i.id == list.prefix(shown).last?.id, shown < list.count { shown += 15 } }
                     }
                 }
-                .pad(.bottom, 20)
+                .pad(.bottom, 20).background { if #unavailable(iOS 18.0) { ScrollPlace.reader } }
             }
+            .coordinateSpace(name: "page")
+            .overlay(alignment: .top) { if #available(iOS 26.0, *) { shade } }
             // the bar is grey while the page is at its top, and the page shows through it while it scrolls
             .background { VStack(spacing: 0) { Color.page.frame(height: 120); Color.black }.ignoresSafeArea() }
             .overlay(alignment: .top) { if !moved { Rectangle().fill(Color(hex: 0x1F1F1F)).frame(height: 0.8).allowsHitTesting(false) } }

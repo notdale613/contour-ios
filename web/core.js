@@ -544,11 +544,14 @@ globalThis.Core = (() => {
     42195: { m: 42195, n: 'Marathon', lo: 7200, hi: 35999, eg: '3:59', tiers: [[12600, 50, 18], [14700, 40, 18], [1e9, 32, 16]], cap: 20, ez: [1.12, 1.3], fit: 0 }
   };
   const raceOf = d => RACE[d] || RACE[42195];
+  // what to train for while no goal time is set: what recent runs point to, or else a usual time for the distance
+  const aim = (goal, pred, d) => goal > 0 ? goal : pred > 0 ? Math.round(pred / 30) * 30 : { 5000: 1500, 10000: 3150, 21097.5: 6900, 42195: 14340 }[raceOf(d).m];
   // a goal typed like 25:00, 1:55 or 1:05:30, read the way that makes sense for the distance; 0 when it does not
   const goalSec = (s, d) => { const R = raceOf(d), m = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(s.trim()); if (!m) return 0; const c = m[3] ? [m[1] * 3600 + m[2] * 60 + +m[3]] : [m[1] * 3600 + m[2] * 60, m[1] * 60 + +m[2]]; if (R.m < 2e4) c.reverse(); return c.find(v => v >= R.lo && v <= R.hi) || 0; };
   // Works in metres and in half miles (or kilometres), so the numbers on screen are round.
   // o: { today, race, goal, runs, z, U, u, th (threshold speed, m/s), pred (predicted finish, s), longDay 0-6, days, keep }
   function plan(o) {
+    const open = !(o.goal > 0); o = { ...o, goal: aim(o.goal, o.pred, o.dist) };
     const dt = s => new Date(s + 'T12:00'), plus = (s, n) => { const d = dt(s); d.setDate(d.getDate() + n); return localDay(d); }, gapd = (a, b) => Math.round((dt(b) - dt(a)) / 864e5), mon = s => plus(s, -((dt(s).getDay() + 6) % 7));
     if (!o.race || gapd(o.today, o.race) < 1) return { ok: false, why: 'race' };
     const U = o.U || MI, half = m => Math.floor(m / U * 2 + 1e-6) / 2 * U, runs = o.runs.filter(r => r.kind === 'run' && r.dist && r.day <= o.today), since = n => runs.filter(r => r.day > plus(o.today, -n)), tot = q => q.reduce((s, r) => s + r.dist, 0);
@@ -610,7 +613,7 @@ globalThis.Core = (() => {
       const miles = q.reduce((s, x) => s + x.dist, 0) + mine.reduce((s, k) => s + (k.dist || 0), 0) + done; if (kind !== 'race') { peak = Math.max(peak, miles); longest = Math.max(longest, ...q.map(x => x.dist), ...mine.map(x => x.dist || 0)); }
       weeks.push({ a, kind, dist: Math.round(miles), most: Math.round(Math.max(vol, done + mine.reduce((s, k) => s + (k.dist || 0), 0))) });
     }
-    items.push({ day: o.race, title: R.n, note: `Goal ${brief && o.goal < 3600 ? Math.floor(o.goal / 60) + ':' + String(Math.round(o.goal % 60)).padStart(2, '0') : Math.floor(o.goal / 3600) + ':' + String(Math.floor(o.goal % 3600 / 60)).padStart(2, '0') + (brief ? ':' + String(Math.round(o.goal % 60)).padStart(2, '0') : '')}, which is ${pc(mp)} ${per}.`, type: 'race', dist: R.m, auto: 1 });
+    items.push({ day: o.race, title: R.n, note: `${open ? 'No goal time yet. Aim for about' : 'Goal'} ${brief && o.goal < 3600 ? Math.floor(o.goal / 60) + ':' + String(Math.round(o.goal % 60)).padStart(2, '0') : Math.floor(o.goal / 3600) + ':' + String(Math.floor(o.goal % 3600 / 60)).padStart(2, '0') + (brief ? ':' + String(Math.round(o.goal % 60)).padStart(2, '0') : '')}, which is ${pc(mp)} ${per}.`, type: 'race', dist: R.m, auto: 1 });
     return { ok: true, items: items.sort((a, b) => a.day.localeCompare(b.day)), weeks, longDay: ld, ...outlook(o, avg, peak, longest, need, want) };
   }
   // How the goal compares with the runner's own numbers
@@ -950,5 +953,5 @@ globalThis.Core = (() => {
     }
     return out.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.n - a.n).map(({ n, ...x }) => x);
   }
-  return { health, challenges, trophies, calEst, RACE, raceOf, goalSec, routePts, lineLen, gain, evenly, hist, histZones, powBest, powZones, PB, WZ, gpxRoute, trim, gpx, sameRoute, segTimes, intervals, threshold, PZ, paceZones, linePts, MI, BEST, read, build, efforts, splits, adjusted, zones, zoneOf, load, riegel, same, overlap, plan, outlook, paste, backup, restore, localDay, localTime, gpxPoints, tcxPoints };
+  return { health, challenges, trophies, calEst, RACE, raceOf, aim, goalSec, routePts, lineLen, gain, evenly, hist, histZones, powBest, powZones, PB, WZ, gpxRoute, trim, gpx, sameRoute, segTimes, intervals, threshold, PZ, paceZones, linePts, MI, BEST, read, build, efforts, splits, adjusted, zones, zoneOf, load, riegel, same, overlap, plan, outlook, paste, backup, restore, localDay, localTime, gpxPoints, tcxPoints };
 })();

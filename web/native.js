@@ -23,7 +23,7 @@
     const hv = {}; for (const [d, v] of q.hrv || []) (hv[d] ||= []).push(v); for (const d in hv) day(d).hrv = Math.round(hv[d].reduce((a, b) => a + b, 0) / hv[d].length);
     let end = 0, sum = 0, wake = ''; const S = {}, night = () => { if (sum) S[wake] = (S[wake] || 0) + sum; sum = 0; };
     for (const [a, b, d] of (q.sleep || []).slice().sort((a, b) => a[0] - b[0])) { if (end && a - end > 108e5) night(); const add = b - Math.max(a, end); if (add > 0) { sum += add; end = b; wake = d; } }
-    night(); for (const d in S) day(d).sleep = Math.round(S[d] / 36e4) / 10;
+    night(); for (const d in S) if (!q.from || d >= q.from) day(d).sleep = Math.round(S[d] / 36e4) / 10;
     return days;
   };
 

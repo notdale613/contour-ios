@@ -128,6 +128,8 @@ final class Log: ObservableObject {
     /// The activity each saved route came from.
     private(set) var origins: [String: String] = [:]
     @Published private(set) var loaded = false
+    /// Looks in a row that could not read the log.
+    @Published private(set) var stuck = 0
     @Published private(set) var today = Day.text(.now)
     /// Changes when what is on a card reads differently although the activity is the same: a new day, other units.
     var stamp: String { today + (settings.metric ? " km" : " mi") }
@@ -167,9 +169,11 @@ final class Log: ObservableObject {
         loads += 1; let mine = loads
         guard let text = try? await DocStore.shared.all() else {
             // the files cannot be read right now, for example just after the iPhone was started: look again soon
+            stuck += 1
             Task { try? await Task.sleep(for: .seconds(5)); changed() }
             return
         }
+        if stuck > 0 { stuck = 0 }
         let a = await Task.detached(priority: .userInitiated) { Self.read(text) }.value
         newDay()
         // a newer look at everything has begun meanwhile
@@ -237,6 +241,10 @@ final class Log: ObservableObject {
 
     /// Changes some of the settings (NSNull removes one) and leaves the rest as it was.
     func configure(_ change: [String: Any]) async -> Bool { await inTurn { await self.configureNow(change) } }
+    /// Changes one of the lists in the settings, read at its turn, so two quick changes never undo one another.
+    func rewrite(_ key: String, _ more: [String: Any] = [:], _ f: @escaping ([[String: Any]]) -> [[String: Any]]) async -> Bool {
+        await inTurn { await self.configureNow(more.merging([key: f(await stored(key))]) { $1 }) }
+    }
     private func configureNow(_ change: [String: Any]) async -> Bool {
         var o = ((try? await DocStore.shared.get("config/main")).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]) ?? [:]
         for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }

@@ -245,6 +245,7 @@ struct ChallengeCard: View {
 struct EventSheet: View {
     let event: Event, edit: () -> Void
     @State private var hiding = false
+    @State private var asking = false
     @EnvironmentObject private var log: Log
     let dismiss: () -> Void
     @State private var failed = false
@@ -257,20 +258,14 @@ struct EventSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { LabeledContent("Date", value: Day.date(event.day).formatted(date: .complete, time: .omitted) + (event.time.isEmpty ? "" : ", " + event.time)); if !event.place.isEmpty { LabeledContent("Place", value: event.place) }; if !event.by.isEmpty { LabeledContent("About", value: event.by) } }
+                Section { LabeledContent("Date", value: Day.date(event.day).formatted(date: .complete, time: .omitted) + (event.time.isEmpty ? "" : ", " + event.time)); if event.dist > 0 { LabeledContent("Distance", value: Units.far(event.dist)) }; if !event.place.isEmpty { LabeledContent("Place", value: event.place) }; if !event.by.isEmpty { LabeledContent("About", value: event.by) } }
                 Section {
                     if !event.saved { Button("Save to My Events") { done { await EventForm.store(raw, log) } }; Button("Don’t Show This", role: .destructive) { hiding = true } }
                     if event.type == "race", log.settings.race != event.day, event.day >= Day.text(.now) {
                         Menu("Make It My Race Goal") { ForEach([(5000.0, "5K"), (10000, "10K"), (21097.5, "Half Marathon"), (42195, "Marathon")], id: \.0) { m, n in Button(n) { done { await goal(m) } } } }
                     }
                     if let u = URL(string: event.link), !event.link.isEmpty { Link("Open Its Page", destination: u) }
-                    if event.saved { Button("Edit", action: edit); Button(log.settings.race == event.day && event.type == "race" ? "Remove, With Its Race Goal" : "Remove", role: .destructive) { done {
-                        var c: [String: Any] = ["events": await EventForm.others(event.id)]
-                        // one of the suggested events would come straight back as a suggestion
-                        if Event.known.contains(where: { $0.id == event.id }) { c["hidden"] = log.settings.hidden.filter { $0 != event.id } + [event.id] }
-                        if event.type == "race", log.settings.race == event.day { c["race"] = "" }
-                        return await log.configure(c)
-                    } } }
+                    if event.saved { Button("Edit", action: edit); Button(goalToo ? "Remove, With Its Race Goal" : "Remove", role: .destructive) { asking = true }.confirmationDialog("Remove this event?", isPresented: $asking, titleVisibility: .visible) { Button("Yes, Remove It", role: .destructive) { done { await remove() } } } }
                 }
             }
             .navigationTitle(event.name).navigationBarTitleDisplayMode(.inline)
@@ -284,6 +279,14 @@ struct EventSheet: View {
         let s = log.settings, g = s.goal > 0 ? s.goal * pow(m / s.raceDist, 1.06) : log.predict(m) ?? 0
         guard await EventForm.store(raw.merging(["rd": m]) { $1 }, log) else { return false }
         return await log.configure(["race": event.day, "rd": m == 42195 ? 0 : m, "goal": (g / 30).rounded() * 30])
+    }
+    private var goalToo: Bool { log.settings.race == event.day && event.type == "race" }
+    private func remove() async -> Bool {
+        var c: [String: Any] = [:]
+        // one of the suggested events would come straight back as a suggestion
+        if Event.known.contains(where: { $0.id == event.id }) { c["hidden"] = log.settings.hidden.filter { $0 != event.id } + [event.id] }
+        if goalToo { c["race"] = "" }
+        return await log.rewrite("events", c) { $0.filter { $0["id"] as? String != event.id } }
     }
     private func done(_ f: @escaping @MainActor () async -> Bool) { Task { if await f() { dismiss() } else { failed = true } } }
 }
@@ -307,8 +310,7 @@ struct EventForm: View {
     @State private var day = Date.now
     @State private var problem = ""
     @State private var busy = false
-    static func others(_ id: String) async -> [[String: Any]] { await stored("events").filter { $0["id"] as? String != id } }
-    static func store(_ o: [String: Any], _ log: Log) async -> Bool { await log.configure(["events": await others(o["id"] as? String ?? "") + [o]]) }
+    static func store(_ o: [String: Any], _ log: Log) async -> Bool { await log.rewrite("events") { $0.filter { $0["id"] as? String != o["id"] as? String } + [o] } }
     var body: some View {
         NavigationStack {
             Form {
@@ -346,6 +348,7 @@ struct EventForm: View {
 }
 
 struct ClubForm: View {
+    @State private var asking = false
     let was: Club?
     @EnvironmentObject private var log: Log
     let dismiss: () -> Void
@@ -359,7 +362,7 @@ struct ClubForm: View {
             Form {
                 TextField("Name", text: $name); TextField("Where they meet, optional", text: $place); TextField("Link, optional", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
-                if let was { Button("Remove Club", role: .destructive) { put { $0.filter { $0["id"] as? String != was.id } } } }
+                if let was { Button("Remove Club", role: .destructive) { asking = true }.confirmationDialog("Remove this club?", isPresented: $asking, titleVisibility: .visible) { Button("Remove It", role: .destructive) { put { $0.filter { $0["id"] as? String != was.id } } } } }
             }
             .navigationTitle(was == nil ? "Create a Club" : "Edit Club").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
             .onAppear { if let was { name = was.name; place = was.place; link = was.link } }
@@ -380,6 +383,6 @@ struct ClubForm: View {
     }
     private func put(_ f: @escaping ([[String: Any]]) -> [[String: Any]]) {
         busy = true
-        Task { defer { busy = false }; if await log.configure(["clubs": f(await stored("clubs"))]) { dismiss() } else { problem = "Could not save. Try again." } }
+        Task { defer { busy = false }; if await log.rewrite("clubs", f) { dismiss() } else { problem = "Could not save. Try again." } }
     }
 }

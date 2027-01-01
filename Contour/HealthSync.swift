@@ -214,12 +214,13 @@ final class HealthSync {
         func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
         let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
         let nights = try await HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: since)], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
-            .filter { asleep.contains($0.value) && $0.endDate >= start }.map { [ms($0.startDate), ms($0.endDate), f.string(from: $0.endDate)] as [Any] }
+            .filter { asleep.contains($0.value) }.map { [ms($0.startDate), ms($0.endDate), f.string(from: $0.endDate)] as [Any] }
         let all: [String: Any] = [
             "rhr": try await values(.restingHeartRate, HKUnit.count().unitDivided(by: .minute())),
             "vo2": try await values(.vo2Max, HKUnit(from: "ml/kg*min")),
             "hrv": try await values(.heartRateVariabilitySDNN, .secondUnit(with: .milli)),
-            "sleep": nights
+            // the first night is whole only with its part before midnight, so the days to keep are told apart from the readings
+            "sleep": nights, "from": f.string(from: start)
         ]
         guard JSONSerialization.isValidJSONObject(all) else { throw CocoaError(.coderInvalidValue) }
         return (String(decoding: try JSONSerialization.data(withJSONObject: all), as: UTF8.self), all.filter { !(($0.value as? [Any])?.isEmpty ?? true) }.map(\.key))
