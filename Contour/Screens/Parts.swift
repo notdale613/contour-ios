@@ -81,7 +81,7 @@ struct RoutePicture: View {
         let made = await Task.detached(priority: .userInitiated) { UIGraphicsImageRenderer(size: size, format: sharp).image { _ in
             shot.image.draw(at: .zero)
             // calmer colours, like the map of the activity itself
-            if calm { UIColor(white: 0.5, alpha: 0.4).setFill(); UIRectFillUsingBlendMode(CGRect(origin: .zero, size: size), .saturation); UIColor(red: 0.067, green: 0.039, blue: 0.055, alpha: 1).setFill(); UIRectFillUsingBlendMode(CGRect(origin: .zero, size: size), .plusLighter) }
+            if calm { UIColor(white: 0.5, alpha: 0.4).setFill(); UIRectFillUsingBlendMode(CGRect(origin: .zero, size: size), .saturation); UIColor(red: 0.043, green: 0.047, blue: 0.043, alpha: 1).setFill(); UIRectFillUsingBlendMode(CGRect(origin: .zero, size: size), .plusLighter) }
             let p = UIBezierPath()
             for (i, c) in path.enumerated() { let q = shot.point(for: c); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
             p.lineCapStyle = .round; p.lineJoinStyle = .round

@@ -28,6 +28,7 @@ struct HomeView: View {
     @State private var path = NavigationPath()
     @State private var opened = false
     @State private var note = ""
+    @State private var moved = false
     @State private var making: Making?
     enum Making: String, Identifiable { case post, photos, manual; var id: String { rawValue } }
 
@@ -44,9 +45,11 @@ struct HomeView: View {
                 }
                 .pad(.bottom, 20)
             }
-            .background(.black)
-            .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0x1F1F1F)).frame(height: 0.8).allowsHitTesting(false) }
-            .bar("")
+            // the bar is grey while the page is at its top, and the page shows through it while it scrolls
+            .background { VStack(spacing: 0) { Color.page.frame(height: 120); Color.black }.ignoresSafeArea() }
+            .overlay(alignment: .top) { if !moved { Rectangle().fill(Color(hex: 0x1F1F1F)).frame(height: 0.8).allowsHitTesting(false) } }
+            .scrolled { y in let on = y > 2; if on != moved { moved = on } }
+            .bar("", solid: false)
             .stops()
             .refreshable {
                 host.lookNow(); try? await Task.sleep(for: .seconds(1))

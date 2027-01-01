@@ -291,11 +291,12 @@ struct Bubbles: View {
 }
 
 struct StreakTile: View {
+    var opens = true
     @EnvironmentObject private var log: Log
     var body: some View {
         let c = Calendar.current, first = c.dateInterval(of: .month, for: .now)!.start, n = c.range(of: .day, in: .month, for: .now)!.count, lead = (c.component(.weekday, from: first) + 5) % 7, days = Set(log.runs.map(\.day))
         Tile {
-            HStack(spacing: 6 * U) { Heading("Streak"); Spacer(); Text("This month").font(.u(11)).foregroundStyle(Color.dim); Go() }
+            HStack(spacing: 6 * U) { Heading("Streak"); Spacer(); Text("This month").font(.u(11)).foregroundStyle(Color.dim); if opens { Go() } }
             HStack(alignment: .top) {
                 VStack(spacing: 0) { Tinted("g-flame", 64, .hot).size(66).overlay { Text("\(log.streak)").font(.u(19, .bold)).foregroundStyle(Color(hex: 0x141414)).offset(y: 11 * U) }; Text(log.streak == 1 ? "Week" : "Weeks").font(.u(17, .bold)).foregroundStyle(Color.hot) }.pad(.leading, 18).pad(.top, 11)
                 Spacer()

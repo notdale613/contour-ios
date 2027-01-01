@@ -47,7 +47,7 @@ struct GroupsView: View {
         Button("Add an Event or Race") { form = .event(nil) }.buttonStyle(Pill(look: .outline, height: 44, size: 14)).padding(16 * U)
     }
     private func head(_ t: String, _ type: String) -> some View {
-        HStack { Text(t).font(.u(19, .bold)); Spacer(); NavigationLink(value: Stop.progress("events-" + type)) { HStack(spacing: 5 * U) { Text("View all").font(.u(11.3)).foregroundStyle(Color(hex: 0xC8C8C3)); Go() }.frame(height: 44 * U).tappable() }.buttonStyle(Quiet()).foregroundStyle(Color.soft) }
+        HStack { Text(t).font(.u(19, .bold)); Spacer(); NavigationLink(value: Stop.progress("events-" + type)) { HStack(spacing: 3.5 * U) { Text("View all").font(.u(10.8)).foregroundStyle(Color(hex: 0xC8C8C3)); Go() }.frame(height: 44 * U).tappable() }.buttonStyle(Quiet()).foregroundStyle(Color.soft) }
             .pad(.horizontal, 16).frame(height: 63 * U)
     }
     private func none(_ t: String) -> some View { Text(t).font(.u(13)).foregroundStyle(Color.dim).pad(.horizontal, 16).pad(.vertical, 12) }
@@ -257,7 +257,7 @@ struct EventSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { LabeledContent("Date", value: Day.date(event.day).formatted(date: .complete, time: .omitted)); if !event.place.isEmpty { LabeledContent("Place", value: event.place) }; if !event.by.isEmpty { LabeledContent("About", value: event.by) } }
+                Section { LabeledContent("Date", value: Day.date(event.day).formatted(date: .complete, time: .omitted) + (event.time.isEmpty ? "" : ", " + event.time)); if !event.place.isEmpty { LabeledContent("Place", value: event.place) }; if !event.by.isEmpty { LabeledContent("About", value: event.by) } }
                 Section {
                     if !event.saved { Button("Save to My Events") { done { await EventForm.store(raw, log) } }; Button("Don’t Show This", role: .destructive) { hiding = true } }
                     if event.type == "race", log.settings.race != event.day, event.day >= Day.text(.now) {
@@ -318,7 +318,7 @@ struct EventForm: View {
                 TextField("Place, optional", text: $e.place); TextField("Organizer, optional", text: $e.by); TextField("Link, optional", text: $e.link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }
-            .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
             .onAppear { if let was { e = was; day = was.date } else { e.id = "g\(Int(Date.now.timeIntervalSince1970 * 1000))" } }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy || e.name.trimmingCharacters(in: .whitespaces).isEmpty) } }
         }
@@ -336,6 +336,8 @@ struct EventForm: View {
             if let was, was.type == "race", was.day == log.settings.race {
                 var goal: [String: Any] = was.day != Day.text(day) ? ["race": Day.text(day)] : [:]
                 if e.dist > 0, e.dist != was.dist { goal["rd"] = e.dist == 42195 ? 0 : e.dist }
+                // no longer a race, so there is nothing to count down to
+                if e.type != "race" { goal = ["race": ""] }
                 if !goal.isEmpty, !(await log.configure(goal)) { problem = "The event is saved, but your race goal could not be changed. Try again."; return }
             }
             dismiss()
@@ -359,7 +361,7 @@ struct ClubForm: View {
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
                 if let was { Button("Remove Club", role: .destructive) { put { $0.filter { $0["id"] as? String != was.id } } } }
             }
-            .navigationTitle(was == nil ? "Create a Club" : "Edit Club").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(was == nil ? "Create a Club" : "Edit Club").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
             .onAppear { if let was { name = was.name; place = was.place; link = was.link } }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

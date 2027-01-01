@@ -322,11 +322,20 @@ final class Log: ObservableObject {
         return await save("routes/rt\(Int(Date.now.timeIntervalSince1970 * 1000))", route(r, track))
     }
     /// After an activity was cut its saved route follows, under the name it had.
-    func renew(_ r: Run) async {
+    func renew(_ id: String) async {
+        // what the editor wrote may not have reached the screens yet
+        await now(); guard let r = runs.first(where: { $0.id == id }) else { return }
         for k in marks(r) where routes[k] != r.line && !r.line.isEmpty {
             guard let t = try? await DocStore.shared.get("routes/" + k), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { continue }
             for (n, v) in route(r, await track(r.id)) where n != "name" { o[n] = v }
             _ = await save("routes/" + k, o)
+        }
+    }
+    /// A route saved by an older version learns which activity it came from, before the activity can be cut.
+    func claim(_ r: Run) async {
+        for k in marks(r) where origins[k] == nil && !r.line.isEmpty {
+            guard let t = try? await DocStore.shared.get("routes/" + k), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { continue }
+            o["run"] = r.id; _ = await save("routes/" + k, o)
         }
     }
     private func route(_ r: Run, _ track: Track?) -> [String: Any] {

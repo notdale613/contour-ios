@@ -28,7 +28,7 @@ struct RouteStage<Page: View>: View {
         GeometryReader { g in
             let tall = g.size.height, low = tall - (deep ? 72 : 113) * U, shift = open ? low - up + pull : 0
             ZStack(alignment: .topLeading) {
-                RouteMap(path: run.line, fine: track, look: look, tilt: tilt && open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
+                RouteMap(path: run.line, fine: track, look: look, tilt: tilt && open, big: open, playing: $playing, part: $part, top: 104 * U, bottom: open ? 127 * U : tall - up + 16 * U).frame(width: g.size.width, height: tall)
                 shade(g.size.width)
                 if covered { Color.page }
                 ScrollViewReader { reader in
@@ -104,7 +104,7 @@ struct RouteStage<Page: View>: View {
 
 /// Apple's map with the route on it. It stays still behind the page, so scrolling the page never redraws it.
 private struct RouteMap: UIViewRepresentable {
-    let path: String, fine: Track?, look: String, tilt: Bool
+    let path: String, fine: Track?, look: String, tilt: Bool, big: Bool
     @Binding var playing: Bool
     @Binding var part: Double?
     let top, bottom: CGFloat
@@ -121,7 +121,7 @@ private struct RouteMap: UIViewRepresentable {
     func updateUIView(_ m: MKMapView, context: Context) {
         let p = context.coordinator
         p.told = { on, x in playing = on; part = x }
-        p.show(path); p.refine(fine)
+        p.grow(big); p.show(path); p.refine(fine)
         if p.look != look {
             p.look = look; p.veil(look != "satellite")
             if look == "satellite" { m.preferredConfiguration = MKHybridMapConfiguration(elevationStyle: .realistic) } else {
@@ -140,7 +140,7 @@ private struct RouteMap: UIViewRepresentable {
         private var shown = "", line: [CLLocationCoordinate2D] = [], along: [Double] = [], fitted = (top: CGFloat(-1), bottom: CGFloat(-1), tilt: false, size: CGSize.zero)
         private var clock: CADisplayLink?, at = 0.0, last = 0.0, dot: Pin?
 
-        final class Pin: MKPointAnnotation { var art = UIImage(); var ahead = false, first = false }
+        final class Pin: MKPointAnnotation { var art = UIImage(); var ahead = false, first = false, turn = false }
 
         func show(_ text: String) {
             guard text != shown, let map else { return }
@@ -167,6 +167,15 @@ private struct RouteMap: UIViewRepresentable {
             let p = MKPolygon(points: [MKMapPoint(x: w.minX, y: w.minY), MKMapPoint(x: w.maxX, y: w.minY), MKMapPoint(x: w.maxX, y: w.maxY), MKMapPoint(x: w.minX, y: w.maxY)], count: 4)
             sheets = [p]; map.insertOverlay(p, at: 0, level: .aboveRoads)
         }
+        /// Behind the page the line is thinner and has no arrow.
+        private var big = false
+        private func width(_ edge: Bool) -> CGFloat { big ? edge ? 7.5 : 5 : edge ? 6 : 3.9 }
+        func grow(_ on: Bool) {
+            guard on != big, let map else { return }
+            big = on
+            for l in map.overlays.compactMap({ $0 as? MKPolyline }) { if let r = map.renderer(for: l) as? MKPolylineRenderer { r.lineWidth = width(l.title == "edge"); r.setNeedsDisplay() } }
+            for p in map.annotations.compactMap({ $0 as? Pin }) where p.turn { map.view(for: p)?.isHidden = !on }
+        }
         private var detail = 0, short = 0, stale = 0
         private func draw() {
             guard let map else { return }
@@ -176,10 +185,10 @@ private struct RouteMap: UIViewRepresentable {
             let edge = MKPolyline(coordinates: line, count: line.count), top = MKPolyline(coordinates: line, count: line.count)
             edge.title = "edge"; map.addOverlays([edge, top], level: .aboveRoads)
             pin(line[line.count - 1], Self.finish()); pin(line[0], Self.start(), first: true)
-            for k in [0.3, 0.7] { let (c, turn) = spot(k); pin(c, Self.arrow(turn)) }
+            let (c, turn) = spot(0.6); pin(c, Self.arrow(turn), turn: true)
             if let dot { dot.coordinate = spot(at).0; map.addAnnotation(dot) }
         }
-        private func pin(_ c: CLLocationCoordinate2D, _ art: UIImage, first: Bool = false) { let p = Pin(); p.coordinate = c; p.art = art; p.first = first; map?.addAnnotation(p) }
+        private func pin(_ c: CLLocationCoordinate2D, _ art: UIImage, first: Bool = false, turn: Bool = false) { let p = Pin(); p.coordinate = c; p.art = art; p.first = first; p.turn = turn; map?.addAnnotation(p) }
 
         /// The place and direction at a part (0 to 1) of the way.
         private func spot(_ k: Double) -> (CLLocationCoordinate2D, Double) {
@@ -260,13 +269,13 @@ private struct RouteMap: UIViewRepresentable {
             if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = UIColor(red: 0.513, green: 0.381, blue: 0.38, alpha: 0.22); return r }
             guard let l = o as? MKPolyline else { return MKOverlayRenderer(overlay: o) }
             let r = MKPolylineRenderer(polyline: l), edge = l.title == "edge"
-            r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1); r.lineWidth = edge ? 7.5 : 5; r.lineCap = .round; r.lineJoin = .round
+            r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1); r.lineWidth = width(edge); r.lineCap = .round; r.lineJoin = .round
             return r
         }
         func mapView(_ m: MKMapView, viewFor a: any MKAnnotation) -> MKAnnotationView? {
             guard let p = a as? Pin else { return nil }
             let v = m.dequeueReusableAnnotationView(withIdentifier: "pin") ?? MKAnnotationView(annotation: a, reuseIdentifier: "pin")
-            v.annotation = a; v.image = p.art; v.isEnabled = false; v.displayPriority = .required; v.collisionMode = .none; v.zPriority = p.ahead ? .max : p.first ? .defaultSelected : .defaultUnselected; v.isAccessibilityElement = false
+            v.annotation = a; v.image = p.art; v.isHidden = p.turn && !big; v.isEnabled = false; v.displayPriority = .required; v.collisionMode = .none; v.zPriority = p.ahead ? .max : p.first ? .defaultSelected : .defaultUnselected; v.isAccessibilityElement = false
             return v
         }
 

@@ -148,7 +148,7 @@ struct BarIcon: View {
     init(_ name: String, _ size: CGFloat = 25.2) { self.name = name; self.size = size }
     var body: some View {
         // 24 wide, because the bar adds ten on each side and is 44 high: that makes a circle
-        if #available(iOS 26.0, *) { Icon(name, size).frame(width: 24, height: 24) } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
+        if #available(iOS 26.0, *) { Icon(name, size).frame(width: 24, height: 24).background { Circle().fill(.black.opacity(0.33)).frame(width: 44, height: 44) } } else { Icon(name, size).size(38).background(Color.white.opacity(0.07), in: Circle()) }
     }
 }
 

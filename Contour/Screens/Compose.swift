@@ -20,6 +20,7 @@ struct PostView: View {
     @State private var failed = false
     @State private var unread = false
     @FocusState private var typing: Bool
+    private var begun: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pictures.isEmpty || !picked.isEmpty }
     private var ready: Bool { !busy && !fetching && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
 
     var body: some View {
@@ -57,9 +58,9 @@ struct PostView: View {
             .alert("Some photos could not be read.", isPresented: $unread) {}
             .alert("Discard this post?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
             .onDisappear { if !picking { Kept.items = [:] } }
-            .interactiveDismissDisabled(ready || busy)
+            .interactiveDismissDisabled(begun || busy)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { if ready { leaving = true } else { dismiss() } } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close").disabled(busy) }
+                ToolbarItem(placement: .topBarLeading) { Button { if begun { leaving = true } else { dismiss() } } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close").disabled(busy) }
                 ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
             }
         }

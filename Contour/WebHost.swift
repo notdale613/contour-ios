@@ -132,7 +132,7 @@ final class WebHost: NSObject, ObservableObject {
         let r = await health.sync(
             workout: { [weak self] json, i, n in await self?.hand("add", json, i, n) ?? false },
             days: { [weak self] json in await self?.hand("days", json, 0, 0) ?? false })
-        if r.error == nil, r.missed == 0, !r.locked { LiveLink.shared.fullSyncDone() }
+        if r.error == nil, r.missed == 0, r.unfiled == 0, !r.locked { LiveLink.shared.fullSyncDone() }
         return String(decoding: try JSONEncoder().encode(r), as: UTF8.self)
     }
 

@@ -14,7 +14,7 @@ struct DetailView: View {
             LazyVStack(alignment: .leading, spacing: 14 * U) { content }.foregroundStyle(.white).padding(16 * U)
         }
         .background(.black).bar(title)
-        .sheet(item: $chosen) { e in EventSheet(event: e, edit: { chosen = nil; editing = e }, dismiss: { chosen = nil }).presentationDetents([.medium]) }
+        .sheet(item: $chosen) { e in EventSheet(event: e, edit: { chosen = nil; Task { try? await Task.sleep(for: .seconds(0.5)); editing = e } }, dismiss: { chosen = nil }).presentationDetents([.medium]) }
         .sheet(item: $editing) { EventForm(was: $0) { editing = nil } }
         .sheet(isPresented: $adding) { EventForm(was: nil) { adding = false } }
     }
@@ -23,7 +23,7 @@ struct DetailView: View {
     @ViewBuilder private var content: some View {
         switch what {
         case "race": race
-        case "streak": StreakTile(); months
+        case "streak": StreakTile(opens: false); months
         case "weeks": weeks
         case "best": best
         case "effort": effort

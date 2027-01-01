@@ -21,7 +21,7 @@ struct ActivityView: View {
 
     var body: some View {
         Group {
-            if let run { page(run) } else { Empty(art: "e-find", title: "Not here", text: "This activity was deleted.").frame(maxHeight: .infinity) }
+            if let run { page(run) } else { Empty(art: "e-find", title: "Not here", text: "This activity was deleted, or joined with the same one from your watch.").frame(maxHeight: .infinity) }
         }
         .background(Color.page.ignoresSafeArea())
         .navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
@@ -53,10 +53,10 @@ struct ActivityView: View {
         }
         .sheet(isPresented: $editing) { if let run { EditSheet(run: run) { editing = false } } }
         .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run) { choosing = false }.presentationDetents([.large]) } }
-        .fullScreenCover(isPresented: $more, onDismiss: { Task { try? await Task.sleep(for: .seconds(0.8)); if let run { await log.renew(run) } else { dismiss() } } }) { WebEditor(hash: "run-" + id) }
+        .fullScreenCover(isPresented: $more, onDismiss: { Task { try? await Task.sleep(for: .seconds(0.8)); await log.renew(id); if run == nil { dismiss() } } }) { WebEditor(hash: "run-" + id).task { if let run { await log.claim(run) } } }
         .confirmationDialog("Delete this activity?", isPresented: $dropping, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { stays = true } } }
-        } message: { Text("Its photos and comments go too. It stays in Apple Health, and Contour does not bring it back.") }
+        } message: { Text(id.hasPrefix("a") ? "Its photos and comments go too. It stays in Apple Health, and Contour does not bring it back." : "Its photos and comments go too. It is only in Contour, so this cannot be undone.") }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { if let run { places.want(run); if flat == nil { flat = run.line.isEmpty } } }
         .alert("Could not save. Try again.", isPresented: $failed) {}

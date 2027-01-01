@@ -70,6 +70,7 @@ final class LiveLink: ObservableObject {
         do { code = try await post(address, "erase", [String: String](), key: phone) } catch { throw Problem(errorDescription: "The mailbox could not be reached, so the online copy is still there. Try again, or turn the link off on this iPhone only.") }
         guard [200, 401, 404].contains(code) else { throw Problem(errorDescription: "The online copy could not be erased (\(code)). Try again, or turn the link off on this iPhone only.") }
         forget()
+        if code == 401 { throw Problem(errorDescription: "The link is off. The mailbox no longer knew this iPhone, so nothing was erased there. You can delete the mailbox itself at Cloudflare.") }
     }
 
     /// A new iPhone gets the address from its backup, but never the keys. Then it has to be connected again.

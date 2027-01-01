@@ -12,10 +12,11 @@ final class HealthSync {
         var error: String?
         /// Workouts that could not be read this time.
         var missed = 0
+        /// Workouts that were read but could not be filed this time.
+        var unfiled = 0
     }
 
     private let store = HKHealthStore()
-    private static let perMinute = HKUnit.count().unitDivided(by: .minute())
     private static let samples: [HKQuantityTypeIdentifier] = [
         .heartRate, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceDownhillSnowSports,
         .activeEnergyBurned, .stepCount, .runningPower, .cyclingPower, .restingHeartRate, .vo2Max, .heartRateVariabilitySDNN
@@ -40,9 +41,9 @@ final class HealthSync {
         get { Set(UserDefaults.standard.stringArray(forKey: "health.thin") ?? []) }
         set { UserDefaults.standard.set(Array(newValue), forKey: "health.thin") }
     }
-    private func lacks(_ w: HKWorkout, _ d: [String: Any]) -> Bool {
+    private nonisolated static func lacks(_ w: HKWorkout, _ d: [String: Any]) -> Bool {
         if (d["hr"] as? [Any])?.isEmpty ?? true { return true }
-        let out = ["run", "walk", "hike", "ride"].contains(Self.kind(w.workoutActivityType)) && (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) != true
+        let out = ["run", "walk", "hike", "ride"].contains(kind(w.workoutActivityType)) && (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) != true
         return out && ((d["route"] as? [Any])?.isEmpty ?? true)
     }
 
@@ -59,11 +60,11 @@ final class HealthSync {
             let todo = all.filter { !done.contains($0.uuid.uuidString) || $0.endDate > recent || again && bare.contains($0.uuid.uuidString) }
             for (i, w) in todo.enumerated() {
                 do {
-                    let d = try await detail(w), id = w.uuid.uuidString
-                    if await workout(try json(d), i + 1, todo.count) {
-                        done.insert(id); let less = lacks(w, d)
+                    let d = try await Self.whole(store, w), id = w.uuid.uuidString, less = d.less
+                    if await workout(d.text, i + 1, todo.count) {
+                        done.insert(id)
                         if less != thin.contains(id) { if less { thin.insert(id) } else { thin.remove(id) } }
-                    }
+                    } else { report.unfiled += 1 }
                 } catch let e as HKError where e.code == .errorDatabaseInaccessible { throw e
                 } catch { report.missed += 1 }
                 if i % 20 == 19 { remember() }
@@ -89,7 +90,7 @@ final class HealthSync {
         guard HKHealthStore.isHealthDataAvailable(),
               let all = try? await HKSampleQueryDescriptor(predicates: [.workout(since)], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 6).result(for: store) else { return nil }
         var out: [(id: String, json: String)] = []
-        for w in all { guard let d = try? await detail(w), let j = try? json(d) else { return nil }; out.append((w.uuid.uuidString, j)) }
+        for w in all { guard let d = try? await Self.whole(store, w) else { return nil }; out.append((w.uuid.uuidString, d.text)) }
         return out
     }
 
@@ -115,14 +116,14 @@ final class HealthSync {
         }
     }
 
-    private func json(_ o: [String: Any]) throws -> String {
+    private nonisolated static func json(_ o: [String: Any]) throws -> String {
         guard JSONSerialization.isValidJSONObject(o) else { throw CocoaError(.coderInvalidValue) }
         return String(decoding: try JSONSerialization.data(withJSONObject: o), as: UTF8.self)
     }
 
-    private func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
+    private nonisolated static func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
 
-    private func local(_ d: Date, _ format: String, _ zone: TimeZone = .current) -> String {
+    private nonisolated static func local(_ d: Date, _ format: String, _ zone: TimeZone = .current) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian)
         f.timeZone = zone; f.dateFormat = format
@@ -131,11 +132,17 @@ final class HealthSync {
 
     // MARK: One workout
 
-    private func detail(_ w: HKWorkout) async throws -> [String: Any] {
+    /// One workout as text, and whether something is missing from it. Away from the screen's thread: a long run has many thousands of readings.
+    private nonisolated static func whole(_ store: HKHealthStore, _ w: HKWorkout) async throws -> (text: String, less: Bool) {
+        let d = try await detail(store, w); return (try json(d), lacks(w, d))
+    }
+
+    private nonisolated static func detail(_ store: HKHealthStore, _ w: HKWorkout) async throws -> [String: Any] {
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
         let meta = w.metadata ?? [:]
         let zone = (meta[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) ?? .current
         var info: [String: Any] = [
-            "t0": ms(w.startDate), "t1": ms(w.endDate), "sec": w.duration, "kind": Self.kind(w.workoutActivityType),
+            "t0": ms(w.startDate), "t1": ms(w.endDate), "sec": w.duration, "kind": kind(w.workoutActivityType),
             "from": String(w.sourceRevision.source.name.prefix(60)),
             "day": local(w.startDate, "yyyy-MM-dd", zone), "time": local(w.startDate, "HH:mm", zone)
         ]
@@ -145,16 +152,16 @@ final class HealthSync {
         }
         put("cal", w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()))
         let beat = w.statistics(for: HKQuantityType(.heartRate))
-        put("hr", beat?.averageQuantity()?.doubleValue(for: Self.perMinute).rounded())
-        put("max", beat?.maximumQuantity()?.doubleValue(for: Self.perMinute).rounded())
+        put("hr", beat?.averageQuantity()?.doubleValue(for: perMinute).rounded())
+        put("max", beat?.maximumQuantity()?.doubleValue(for: perMinute).rounded())
         put("elev", (meta[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter()))
         put("temp", (meta[HKMetadataKeyWeatherTemperature] as? HKQuantity)?.doubleValue(for: .degreeCelsius()))
         put("hum", (meta[HKMetadataKeyWeatherHumidity] as? HKQuantity)?.doubleValue(for: .percent()))
 
-        let heart = try await series(.heartRate, w, Self.perMinute).map { [$0.a, $0.v.rounded()] }
-        let far = try await series(.distanceWalkingRunning, w, .meter()).map { [$0.a, $0.b, $0.v, $0.from] as [Any] }
-        let steps = try await series(.stepCount, w, .count()).map { [$0.a, $0.b, $0.v] }
-        let power = try await series(w.workoutActivityType == .cycling ? .cyclingPower : .runningPower, w, .watt()).filter { $0.v > 0 }.map { [$0.a, $0.v] }
+        let heart = try await series(store, .heartRate, w, perMinute).map { [$0.a, $0.v.rounded()] }
+        let far = try await series(store, .distanceWalkingRunning, w, .meter()).map { [$0.a, $0.b, $0.v, $0.from] as [Any] }
+        let steps = try await series(store, .stepCount, w, .count()).map { [$0.a, $0.b, $0.v] }
+        let power = try await series(store, w.workoutActivityType == .cycling ? .cyclingPower : .runningPower, w, .watt()).filter { $0.v > 0 }.map { [$0.a, $0.v] }
         let events = (w.workoutEvents ?? []).filter { $0.type == .lap || $0.type == .segment }.map {
             ["a": ms($0.dateInterval.start), "b": ms($0.dateInterval.end), "lap": $0.type == .lap] as [String: Any]
         }
@@ -162,13 +169,13 @@ final class HealthSync {
             guard let end = a.endDate, end > a.startDate else { return nil }
             return ["a": ms(a.startDate), "b": ms(end)]
         }
-        return ["info": info, "route": try await route(w), "hr": heart, "dist": far, "steps": steps, "pow": power, "ev": events, "legs": legs]
+        return ["info": info, "route": try await route(store, w), "hr": heart, "dist": far, "steps": steps, "pow": power, "ev": events, "legs": legs]
     }
 
     private struct Point { let a, b, v: Double; let from: String }
 
     /// Every reading, also the ones Apple Health has packed together into one sample.
-    private func series(_ id: HKQuantityTypeIdentifier, _ w: HKWorkout, _ unit: HKUnit) async throws -> [Point] {
+    private nonisolated static func series(_ store: HKHealthStore, _ id: HKQuantityTypeIdentifier, _ w: HKWorkout, _ unit: HKUnit) async throws -> [Point] {
         let during = HKQuery.predicateForSamples(withStart: w.startDate, end: w.endDate)
         let q = HKQuantitySeriesSampleQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(id), predicate: during), options: [.includeSample])
         var out: [Point] = []
@@ -179,7 +186,7 @@ final class HealthSync {
         return out
     }
 
-    private func route(_ w: HKWorkout) async throws -> [[Double]] {
+    private nonisolated static func route(_ store: HKHealthStore, _ w: HKWorkout) async throws -> [[Double]] {
         let found = try await HKSampleQueryDescriptor(predicates: [.workoutRoute(HKQuery.predicateForObjects(from: w))], sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store)
         var out: [[Double]] = []
         for r in found {
@@ -218,7 +225,7 @@ final class HealthSync {
         return (String(decoding: try JSONSerialization.data(withJSONObject: all), as: UTF8.self), all.filter { !(($0.value as? [Any])?.isEmpty ?? true) }.map(\.key))
     }
 
-    private static func kind(_ t: HKWorkoutActivityType) -> String {
+    private nonisolated static func kind(_ t: HKWorkoutActivityType) -> String {
         switch t {
         case .running: "run"
         case .walking: "walk"

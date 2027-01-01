@@ -189,6 +189,8 @@ final class ScreensTests: XCTestCase {
         let race = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tel Aviv'")).firstMatch
         if race.exists {
             race.tap(); sleep(1); tap("Save to My Events"); sleep(3); race.tap(); sleep(1); tap("Edit"); XCTAssertTrue(app.navigationBars["Edit Event"].waitForExistence(timeout: 10), "Edit did not open"); tap("Cancel"); sleep(2)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'View all'")).allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(2)
+            race.tap(); sleep(1); tap("Edit"); XCTAssertTrue(app.navigationBars["Edit Event"].waitForExistence(timeout: 10), "Edit did not open from View all"); tap("Cancel"); sleep(2); back()
             race.tap(); sleep(1); tap("Remove"); sleep(3); XCTAssertFalse(race.exists, "The race is still there")
         }
     }
