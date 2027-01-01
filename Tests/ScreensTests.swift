@@ -155,7 +155,7 @@ final class ScreensTests: XCTestCase {
     func testForms() {
         start()
         for i in 0..<3 {
-            tap("Add"); tap("Post"); sleep(1); app.typeText("Note \(i)"); tap("Publish"); sleep(3)
+            tap("Add"); tap("Post"); sleep(1); app.typeText("Note \(i)"); tap("Publish"); XCTAssertTrue(app.buttons["Publish"].waitForNonExistence(timeout: 30), "The post did not close"); sleep(2)
             tap("Add"); tap("Manual Activity"); XCTAssertTrue(app.buttons["Save Activity"].waitForExistence(timeout: 20), "The form did not open"); shot("form\(i)"); tap("Cancel"); sleep(1)
         }
     }

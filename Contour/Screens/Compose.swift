@@ -47,7 +47,8 @@ struct PostView: View {
                 }
                 .foregroundStyle(Color.hot).pad(.leading, 25).pad(.trailing, 16).frame(height: 64 * U).background(Color.raised).overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 0.5) }
             }
-            .bar("")
+            // while it is being saved nothing else may open over it, or the page could not close
+            .bar("").disabled(busy)
             .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 6, matching: .images)
             .task(id: picked) { await fetch() }
             .onAppear { if pickFirst { picking = true } else { typing = true } }
@@ -176,7 +177,7 @@ struct AddView: View {
                 Button { save() } label: { Text("Save Activity").font(.u(16, .semibold)).foregroundStyle(.white.opacity(ready ? 1 : 0.4)).wide(.center).frame(height: 47 * U).background(ready ? Color.hot : Color(hex: 0x5C210F), in: Capsule()) }
                     .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.top, 10).pad(.bottom, 5).background(Color.page)
             }
-            .bar("Add Activity")
+            .bar("Add Activity").disabled(busy)
             .task(id: picked) { await fetch() }
             .onDisappear { Kept.items = [:] }
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white) } }
