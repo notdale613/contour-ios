@@ -186,20 +186,23 @@ private struct SaveBar: ViewModifier {
     /// What is filled in now, as text. When it differs from how the page opened, leaving asks first.
     let title: String, now: String, save: @MainActor () async -> String?
     @State private var first: String?
+    @State private var open = false
     @State private var leaving = false
     @Environment(\.dismiss) private var dismiss
     @State private var problem = ""
     @State private var busy = false
     func body(content: Content) -> some View {
         content.navigationTitle(title).navigationBarTitleDisplayMode(.inline).scrollDismissesKeyboard(.interactively)
-            .task { if first == nil { try? await Task.sleep(for: .seconds(0.1)); first = now } }
+            // what the page fills in by itself while it opens is no change
+            .onChange(of: now, initial: true) { _, v in if !open { first = v } }
+            .task { try? await Task.sleep(for: .seconds(0.4)); open = true }
             .navigationBarBackButtonHidden(changed || busy)
             .alert("Leave without saving?", isPresented: $leaving) { Button("Leave", role: .destructive) { dismiss() }; Button("Keep Editing", role: .cancel) {} }
             .toolbar { if changed || busy { ToolbarItem(placement: .topBarLeading) { Button("Back", systemImage: "chevron.backward") { leaving = true }.disabled(busy) } } }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { busy = true; Task { if let p = await save() { problem = p } else { dismiss() }; busy = false } }.disabled(busy) } }
             .alert(problem, isPresented: Binding(get: { !problem.isEmpty }, set: { if !$0 { problem = "" } })) {}
     }
-    private var changed: Bool { first != nil && first != now }
+    private var changed: Bool { open && first != now }
 }
 private let notSaved = "Could not save. Try again."
 private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
