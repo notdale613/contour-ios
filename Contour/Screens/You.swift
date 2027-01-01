@@ -208,7 +208,7 @@ private struct ProgressPart: View {
         let from = Day.text(Day.add(.now, -30)), recent = log.runs.filter { $0.day > from }, names = Dictionary(grouping: recent) { $0.from.isEmpty ? "Typed in" : $0.from }.mapValues { $0.map(\.day).max() ?? "" }.sorted { $0.value > $1.value }.prefix(4)
         return Tile {
             Heading("Data Sources")
-            Text("Active sources from the last 30 days").font(.u(12.4)).foregroundStyle(Color.soft).pad(.top, 12).pad(.bottom, 18)
+            Text("Active sources from the last 30 days").font(.u(12.4)).foregroundStyle(Color.soft).pad(.top, 12).pad(.bottom, 15.5)
             ForEach(Array(names), id: \.key) { n in
                 let d = Calendar.current.dateComponents([.day], from: Day.date(n.value), to: Calendar.current.startOfDay(for: .now)).day ?? 0
                 Source(icon: n.key == "Typed in" ? "g-pen" : "g-dev", title: n.key, text: d < 1 ? "Last used today" : d < 2 ? "Last used yesterday" : "Last used \(d) days ago", go: false)
@@ -345,7 +345,7 @@ private struct WeeksCard: View {
             }
             .pad(.top, 15.6)
             VStack(alignment: .leading, spacing: 0) {
-                Text(at == 11 ? "This week" : Day.span(s.start)).font(.u(16.8, .bold)).frame(height: 21 * U).pad(.top, 21.4)
+                Text(at == 11 ? "This week" : Day.span(s.start)).font(.u(16.8, .bold)).frame(height: 21 * U).pad(.top, 20.4)
                 HStack(spacing: 24.6 * U) { if far { Num(name: "Distance", value: Units.distance(s.dist)) }; Num(name: "Time", value: Units.hours(s.sec)); if far { Num(name: "Elev Gain", value: Units.climb(s.climb)) } else { Num(name: "Activities", value: "\(s.n)") } }.pad(.top, 12.4)
                 Text("Past 12 weeks").font(.u(11)).frame(height: 15 * U).pad(.top, 18)
                 WeeksChart(values: w.map { far ? $0.dist / Units.length : $0.sec / 3600 }, starts: w.map(\.start), unit: far ? Units.short : "h", at: $at).frame(height: 140 * U).pad(.top, 13.4)
@@ -483,5 +483,5 @@ struct TrophyView: View {
 struct Badge: View {
     let art: String
     init(_ art: String) { self.art = art }
-    var body: some View { Icon(art, art.hasPrefix("e-c") ? 77.5 : 62.2).size(64) }
+    var body: some View { Icon(art, art.hasPrefix("e-c") ? 72.8 : 67.3).size(64) }
 }

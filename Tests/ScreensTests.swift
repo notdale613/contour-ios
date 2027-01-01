@@ -229,6 +229,7 @@ final class ScreensTests: XCTestCase {
         let best = app.buttons.matching(NSPredicate(format: "label CONTAINS '5K'")).firstMatch; XCTAssertTrue(best.exists, "No record"); best.tap(); sleep(3); XCTAssertTrue(app.buttons["Save Route"].exists || app.buttons["Bookmark"].exists || app.buttons["Remove from saved"].exists, "The record did not open"); back(); XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 8), "Not back in Statistics"); back()
         find("Restore a Backup"); tap("Restore a Backup"); tap("Make a Backup"); XCTAssertTrue(app.buttons["Save the Backup File"].waitForExistence(timeout: 30))
         tap("Restore From a File"); sees("already here"); shot("keeps-backup")
+        tap("Restore an Older Text Backup"); XCTAssertTrue(app.navigationBars["Older Backup"].waitForExistence(timeout: 10)); sleep(3); XCTAssertTrue(app.navigationBars["Older Backup"].exists && !app.navigationBars["Race Goal"].exists, "Another page came over it"); shot("keeps-older")
     }
 
     /// What was changed but not saved is still there after a look at another tab, and is not dropped without a question.
@@ -242,6 +243,10 @@ final class ScreensTests: XCTestCase {
         // another unit changes the numbers everywhere, and back
         find("Units of Measurement"); tap("Units of Measurement"); tap("Metric"); sleep(3); tap("Home"); sleep(3); find("Like"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' km'")).firstMatch.waitForExistence(timeout: 10), "Still miles"); shot("units")
         tap("You"); tap("Units of Measurement"); tap("Imperial"); sleep(2)
+        // without a race the plan leads to the race goal
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }; find("Your Race Goal"); tap("Your Race Goal"); sleep(1); app.switches["I have a race"].coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap(); sleep(1); tap("Save"); sleep(3)
+        find("Training Plans"); tap("Training Plans"); tap("Change plan"); let set = app.webViews.links["Set race day"].firstMatch; XCTAssertTrue(set.waitForExistence(timeout: 15), "No way to set a race"); set.tap()
+        XCTAssertTrue(app.navigationBars["Race Goal"].waitForExistence(timeout: 10), "The race goal did not open"); shot("plan-race")
     }
 
     /// The same screens on the widest iPhone.

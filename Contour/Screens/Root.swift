@@ -110,7 +110,7 @@ struct WebPage: View {
             .onChange(of: host.at) { _, now in
                 guard open else { return }
                 // the race goal has its own page here
-                if now == "set" { racing = true; return }
+                if now == "set", hash != "set" { racing = true; return }
                 if now != hash, own.contains(now) { if root { host.open(hash, bare: true) } else { dismiss() } } else { host.showTitle(now != hash) }
             }
     }

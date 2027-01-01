@@ -27,7 +27,7 @@ struct IconRow: View {
             Group { if icon == "g-heart-on" { Tinted(icon, 33, .white) } else { Icon(icon, size == 32 ? plain : size == 45 ? 42.5 : size) } }.size(38)
                 .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
             VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { Text(title).font(.u(size == 45 || size == 32 ? 15 : 14.6)).frame(height: 17.4 * U); Text(text).font(.u(11.7)).lineSpacing((big ? 1.9 : 1.5) * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
-                .frame(maxWidth: big ? 216 * U : nil, alignment: .leading).offset(y: size == 45 ? -2.7 * U : 0)
+                .frame(maxWidth: big ? 216 * U : nil, alignment: .leading).pad(.top, size == 45 ? 1.3 : 0).pad(.bottom, size == 45 ? 3.7 : 0)
             Spacer(minLength: 0)
             Group {
                 switch mark {
@@ -260,7 +260,7 @@ struct RaceView: View {
         }
         .modifier(SaveBar(title: "Race Goal", now: on ? "\(Day.text(day)) \(dist) \(h) \(m) \(s)" : "off") {
             let g = h * 3600 + m * 60 + s
-            if on, g > 0, dist / Double(g) > 6.6 { return "That goal is faster than the world record." }
+            if on, g > 0, dist / Double(g) > ([5000.0: 6.65, 10000: 6.4, 21097.5: 6.25][dist] ?? 5.9) { return "That goal is faster than the world record." }
             // the same limits as the plan uses
             let most = [5000.0: 3599, 10000: 7199, 21097.5: 17999][dist] ?? 35999
             if on, g > most { return "That goal time is too long for this distance. Check the hours and minutes." }
@@ -436,6 +436,8 @@ struct BackupView: View {
             if !note.isEmpty { Text(note) }
         }
         .navigationTitle("Backup").navigationBarTitleDisplayMode(.inline)
+        // a backup made earlier may miss what came in since
+        .onAppear { if !busy { file = nil } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in if case .success(let u) = r { restore(u) } else { note = "That file could not be opened. Try again." } }
     }
     private func make() {

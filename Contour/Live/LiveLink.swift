@@ -107,10 +107,10 @@ final class LiveLink: ObservableObject {
         // iOS gives a little extra time after the app is left. When that is over the rest waits for the next visit.
         over = false
         extra = UIApplication.shared.beginBackgroundTask { [weak self] in self?.over = true; self?.rest() }
-        defer { sending = false; rest(); if over, !pending.isEmpty { again() } }
+        defer { sending = false; rest(); if over || self.address != address, self.address != nil, !pending.isEmpty { again() } }
         var left = false
         defer { if left, problem == nil { problem = "The second by second detail of one very long activity is too large to send. Everything else is there." } }
-        while !pending.isEmpty, self.address != nil, !over {
+        while !pending.isEmpty, self.address == address, !over {
             // Activities first, so Claude sees the list before the second by second detail.
             let order = pending.keys.sorted { ($0.hasPrefix("tracks/") ? 1 : 0, $0) < ($1.hasPrefix("tracks/") ? 1 : 0, $1) }
             var set: [String: String] = [:], del: [String] = [], took: [String: Int] = [:], size = 0, large = false
@@ -124,7 +124,7 @@ final class LiveLink: ObservableObject {
             do {
                 let code = try await post(address, "sync", Batch(set: set, del: del), key: phone)
                 // turned off meanwhile: this answer says nothing any more
-                guard self.address != nil else { return }
+                guard self.address == address else { return }
                 guard code == 200 else {
                     problem = code == 401 ? "The mailbox no longer accepts this iPhone. Turn the link off and connect it again." : "The mailbox answered with a problem (\(code)). Contour tries again."
                     return again()

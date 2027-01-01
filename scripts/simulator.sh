@@ -31,7 +31,7 @@ ROOT="$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; p
 warm() { local T=$SECONDS; ( find "$1" -type f -size -2000k -print0 2>/dev/null | xargs -0 cat 2>/dev/null | wc -c ) > dist/warm.txt & local W=$!
   while kill -0 $W 2>/dev/null && [ $((SECONDS-T)) -lt 100 ]; do sleep 1; done
   if kill -0 $W 2>/dev/null; then say "reading $1 takes too long, going on"; pkill -P $W 2>/dev/null || true; else say "read $(tr -d ' ' < dist/warm.txt) bytes of $1 in $((SECONDS-T)) s"; fi; }
-warm "$ROOT/usr/share/icu"; warm "$ROOT/System/Library/Fonts"; for D in Frameworks PrivateFrameworks CoreServices; do warm "$ROOT/System/Library/$D"; done
+warm "$ROOT/usr/share/icu"; warm "$ROOT/System/Library/FeatureFlags"; warm "$ROOT/System/Library/Fonts"; for D in Frameworks PrivateFrameworks CoreServices; do warm "$ROOT/System/Library/$D"; done
 say "memory: $(vm_stat | awk '/free|inactive|wired|compressor/ {printf "%s ", $0}' | tr -s ' ')"
 xcrun simctl bootstatus "$ID"; say "the simulator is ready"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --batteryLevel 60 || true

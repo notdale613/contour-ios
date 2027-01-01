@@ -72,7 +72,7 @@ struct GroupsView: View {
             VStack(alignment: .leading, spacing: 16.5 * U) {
                 Text("Explore Local Events").font(.u(21.4, .bold))
                 Text("Keep the runs and races near you here, and turn plans into \(Units.metric ? "kilometers" : "miles").").font(.u(14.6)).lineSpacing(2.5 * U)
-                Button("See Your Events") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 5.5)
+                Button("See Your Events") { withAnimation { tab = 2 } }.buttonStyle(Pill(look: .fill, height: 34)).pad(.top, 3.5)
             }
             .pad(.horizontal, 16).pad(.top, 18).pad(.bottom, 24)
         }
@@ -84,7 +84,7 @@ struct GroupsView: View {
                     VStack(alignment: .leading, spacing: 6.5 * U) { Text("Your Running Club").font(.u(16, .bold)); HStack(spacing: 4 * U) { Icon("g-pin", 16); Text("Where you meet").font(.u(12.4)) }; Text("No clubs yet").font(.u(12.4)) }
                     Spacer(minLength: 0)
                 }
-                .pad(.horizontal, 16).pad(.top, 26).pad(.bottom, 19)
+                .pad(.horizontal, 16).pad(.top, 26).pad(.bottom, 18)
                 Button("Add Your Club") { form = .club(nil) }.buttonStyle(Pill(look: .fill)).pad(.horizontal, 16).pad(.bottom, 18)
             }
         }
