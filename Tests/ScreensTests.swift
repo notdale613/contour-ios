@@ -84,7 +84,7 @@ final class ScreensTests: XCTestCase {
     }
 
     func testGroups() {
-        start(); tap("Groups"); long("events", 1); for _ in 0..<2 { app.swipeDown() }; app.buttons["View all"].firstMatch.tap(); shot("set-events", wait: 2); back(); tap("Clubs"); long("clubs", 1); tap("Challenges"); long("challenges", 1)
+        start(); tap("Groups"); XCTAssertTrue(app.buttons["Clubs"].waitForExistence(timeout: 20)); long("events", 1); for _ in 0..<2 { app.swipeDown() }; app.buttons["View all"].firstMatch.tap(); shot("set-events", wait: 2); back(); tap("Clubs"); long("clubs", 1); tap("Challenges"); long("challenges", 1)
     }
 
     func testYou() {
@@ -115,10 +115,19 @@ final class ScreensTests: XCTestCase {
         start("-open", "week3b"); sleep(3); shot("run")
         pull(0.5, 0.9); XCTAssertTrue(app.buttons["3D"].waitForExistence(timeout: 3), "Pulling the page down did not open the map"); shot("map", wait: 3)
         if !app.buttons["3D"].exists { tap("Open the map"); sleep(2); shot("map") }
+        XCTAssertGreaterThan(light(), 36, "The map is black")
         pull(0.875, 0.98); shot("map-far", wait: 2)
         pull(0.93, 0.8); sleep(1); XCTAssertTrue(app.buttons["3D"].exists)
         tap("Save Route"); XCTAssertTrue(app.buttons["Remove from saved"].waitForExistence(timeout: 6)); tap("3D"); tap("Play the route"); shot("map-play", wait: 1); tap("3D"); tap("Show the activity"); sleep(2)
         XCTAssertFalse(app.buttons["3D"].exists)
+    }
+    /// How light the middle of the screen is, from 0 to 255.
+    private func light() -> Int {
+        let s = XCUIScreen.main.screenshot().image, f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let i = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8), format: f).image { _ in s.draw(in: CGRect(x: 0, y: -8, width: 8, height: 24)) }
+        guard let c = i.cgImage, let d = c.dataProvider?.data as Data?, c.bitsPerPixel == 32 else { return 255 }
+        var sum = 0, n = 0; for y in 0..<8 { for x in 0..<8 { for k in 0..<3 { sum += Int(d[y * c.bytesPerRow + x * 4 + k]); n += 1 } } }
+        return sum / n
     }
     private func pull(_ a: CGFloat, _ b: CGFloat) {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)), withVelocity: 400, thenHoldForDuration: 0.3); sleep(1)
