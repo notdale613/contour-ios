@@ -63,11 +63,18 @@ actor DocStore {
         watch?(path)
     }
 
-    struct Backup: Codable, Sendable { var contour = 2, phone: String? = nil, docs: [String: String] = [:] }
     /// A name for this installation, so a backup knows where it was made.
     static var phone: String {
         if let p = UserDefaults.standard.string(forKey: "phone.name") { return p }
         let p = UUID().uuidString; UserDefaults.standard.set(p, forKey: "phone.name"); return p
+    }
+    static let extra = "config/phone", choices = ["temp", "feedOrder", "highlight", "picture", "showBody"]
+    /// Puts back the choices that were not made on this iPhone yet.
+    static func choose(_ text: String) -> Int {
+        let was = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
+        let new = choices.filter { was[$0] is NSNumber || was[$0] is String }.filter { UserDefaults.standard.object(forKey: $0) == nil }
+        for k in new { UserDefaults.standard.set(was[k], forKey: k) }
+        return new.count
     }
     /// Writes every document into one file.
     func backup() throws -> URL {
@@ -85,6 +92,9 @@ actor DocStore {
                 }
             }
         }
+        // choices that live outside the documents
+        let mine = Self.choices.reduce(into: [String: Any]()) { o, k in if let v = UserDefaults.standard.object(forKey: k) { o[k] = v } }
+        if let d = try? JSONSerialization.data(withJSONObject: mine) { try h.write(contentsOf: Data((first ? "" : ",").utf8) + line(Self.extra) + Data(":".utf8) + line(String(decoding: d, as: UTF8.self))) }
         try h.write(contentsOf: Data("}}".utf8)); return out
     }
 

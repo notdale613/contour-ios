@@ -199,9 +199,9 @@ struct Tile<Content: View>: View {
 }
 
 struct Heading: View {
-    let text: String
-    init(_ t: String) { text = t }
-    var body: some View { Text(text).font(.u(12.4, .bold)).foregroundStyle(.white) }
+    let text: String, size: CGFloat
+    init(_ t: String, _ size: CGFloat = 12.4) { text = t; self.size = size }
+    var body: some View { Text(text).font(.u(size, .bold)).foregroundStyle(.white) }
 }
 
 /// The black strip with a small capital title, as in Settings.

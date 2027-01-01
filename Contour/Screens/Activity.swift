@@ -15,6 +15,7 @@ struct ActivityView: View {
     /// How the page began. A route that comes in while it is being read waits for the next visit, so the page stays where it is.
     @State private var flat: Bool?
     @State private var failed = false
+    @State private var stays = false
     @ObservedObject private var places = Places.shared
     private var run: Run? { log.runs.first { $0.id == id } }
 
@@ -35,7 +36,7 @@ struct ActivityView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     let on = log.saved(run)
                     Button { Task { if !(await log.bookmark(run, track)) { failed = true } } } label: {
-                        if map { HStack(spacing: 3 * U) { Icon(on ? "g-mark-on" : "g-mark-off", 25.2); Text(on ? "Saved" : "Save Route").font(.u(12.5, .bold)).foregroundStyle(.white) }.padding(.horizontal, 6 * U) } else { BarIcon(on ? "g-mark-on" : "g-mark-off") }
+                        if map { HStack(spacing: 3 * U) { Icon(on ? "g-mark-on" : "g-mark-off", 25.2); Text(on ? "Saved" : "Save Route").font(.u(12.5, .bold)).foregroundStyle(.white) }.padding(.horizontal, 9.5 * U) } else { BarIcon(on ? "g-mark-on" : "g-mark-off") }
                     }
                     .accessibilityLabel(on ? "Remove from saved" : run.line.isEmpty ? "Bookmark" : "Save Route")
                 }
@@ -52,13 +53,14 @@ struct ActivityView: View {
         }
         .sheet(isPresented: $editing) { if let run { EditSheet(run: run) { editing = false } } }
         .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run) { choosing = false }.presentationDetents([.large]) } }
-        .fullScreenCover(isPresented: $more) { WebEditor(hash: "run-" + id) }
+        .fullScreenCover(isPresented: $more, onDismiss: { Task { try? await Task.sleep(for: .seconds(0.8)); if run == nil { dismiss() } } }) { WebEditor(hash: "run-" + id) }
         .confirmationDialog("Delete this activity?", isPresented: $dropping, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { failed = true } } }
+            Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { stays = true } } }
         } message: { Text("Its photos and comments go too. It stays in Apple Health, and Contour does not bring it back.") }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { if let run { places.want(run); if flat == nil { flat = run.line.isEmpty } } }
         .alert("Could not save. Try again.", isPresented: $failed) {}
+        .alert("Could not delete it. Try again.", isPresented: $stays) {}
     }
     /// The recorded curves change only when the activity was cut or its length changed, not with its name.
     private var reload: String { "\(id) \(run?.sec ?? 0) \(run?.dist ?? 0) \(run?.line.count ?? 0) \(run?.hr ?? 0) \(run?.max ?? 0) \(run?.elev ?? 0) \(Units.metric)" }

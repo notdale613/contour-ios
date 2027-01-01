@@ -1583,7 +1583,7 @@ $('d-save').onclick = async () => {
   if (o.kind !== r.kind) o.kk = 1; if (o.shoe) delete o.ns; else if (r.shoe) o.ns = 1;
   if (await saveRun(o)) { closeEd(); say('Saved'); vRun(o.id); }
 };
-const drop = async id => { if (db) { for (const p of (runs.find(r => r.id === id) || {}).ph || []) await db.doc('photos/' + p).delete(); await db.doc('runs/' + id).delete(); await db.doc('tracks/' + id).delete(); if ((runs.find(r => r.id === id) || {}).cut) await db.doc('tracks/' + id + '-full').delete(); } if (id[0] === 'a') { const x = whole(runs.find(r => r.id === id) || {}); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day } : 1 }; await put('config/gone', { ids: gone }); } for (const g of segs) if (g.efforts && g.efforts[id]) { const e = { ...g.efforts }; delete e[id]; g.efforts = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } runs = runs.filter(r => r.id !== id); };
+const drop = async id => { if (db) { for (const p of (runs.find(r => r.id === id) || {}).ph || []) await db.doc('photos/' + p).delete(); await db.doc('runs/' + id).delete(); await db.doc('tracks/' + id).delete(); if ((runs.find(r => r.id === id) || {}).cut) await db.doc('tracks/' + id + '-full').delete(); if (window.contourHost) await db.doc('talk/' + id).delete(); } if (id[0] === 'a') { const x = whole(runs.find(r => r.id === id) || {}); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day } : 1 }; await put('config/gone', { ids: gone }); } for (const g of segs) if (g.efforts && g.efforts[id]) { const e = { ...g.efforts }; delete e[id]; g.efforts = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } runs = runs.filter(r => r.id !== id); };
 $('d-del').onclick = async () => {
   const b = $('d-del'); if (b.textContent !== 'Tap again to delete') { b.textContent = 'Tap again to delete'; return; }
   try { await drop(cur); location.hash = from; } catch (e) { say('Could not delete that run. Try again in a moment.'); }
@@ -2214,7 +2214,10 @@ async function saveRun1(r, last) {
 async function store(a, inbox) {
   const n = a.run, dead = Object.values(gone).some(x => x.ts && (C.same(x, n) || isMove(x) && isMove(n) && C.overlap(x, n) * Math.min(x.sec, n.sec) >= n.sec * .5)); if (gone[a.id] || dead) return ['dead', a.id];
   const one = r => r.id === a.id || C.same(whole(r), n), rough = r => (inbox || r.src === 'inbox' || r.src === 'timer') && isMove(r) && isMove(n) && C.overlap(whole(r), n) >= .5;
-  const old = runs.find(r => r.id === a.id) || runs.find(r => r.ts && one(r)) || runs.find(rough) || runs.find(one), beats = !!(a.track && a.track.h.some(Boolean));
+  // the list can be a moment behind what the app has written, so the stored activity counts
+  const now = async id => { if (!db || !window.contourHost) return null; const s = await db.doc('runs/' + id).get(); return s.exists ? { ...s.data(), id } : null; };
+  let old = runs.find(r => r.id === a.id) || runs.find(r => r.ts && one(r)) || runs.find(rough) || runs.find(one); { const q = await now(old ? old.id : a.id); if (q) { runs = old ? runs.map(r => r === old ? q : r) : runs.concat(q); old = q; } }
+  const beats = !!(a.track && a.track.h.some(Boolean));
   // calories and weather can arrive with a later import of a run that is otherwise complete
   const more = old ? ['cal', 'temp', 'hum'].filter(k => n[k] != null && (old[k] == null || k === 'temp' && old.tt) && !(old.cut && k === 'cal')) : [], top = async () => { if (!more.length) return ['skip', old.id]; const x = { ...old }; for (const k of more) { x[k] = n[k]; if (k === 'temp') delete x.tt; } if (db) await put('runs/' + x.id, strip(x)); runs = runs.map(r => r === old ? x : r); return ['up', old.id]; };
   if (old && old.cut) return top();          // shortened by hand: leave it that way
@@ -2225,6 +2228,8 @@ async function store(a, inbox) {
   const r = { ...n, id: a.id }; if (inbox) r.src = 'inbox';
   if (old) { r.title = old.title || r.title; for (const k of ['notes', 'shoe', 'rpe', 'fav', 'keep', 'ai', 'tag', 'ph', 'mus', 'kk', 'ns']) if (old[k]) r[k] = old[k]; if (old.kk) r.kind = old.kind; if (old.mv) for (const k of ['day', 'time', 'mv']) r[k] = old[k]; if (old.tt && r.temp == null) r.tt = 1; for (const k of ['cal', 'temp', 'hum']) if (r[k] == null && old[k] != null) r[k] = old[k]; for (const k of ['hr', 'max', 'elev', 'dist']) if (!r[k] && old[k]) r[k] = old[k]; }
   wear(r); if (a.track) { r.tr = 1; r.beats = beats ? 1 : 0; tracks.set(a.id, a.track); await put('tracks/' + a.id, a.track); }
+  // what the owner changed while the track was being written
+  if (old) { const q = await now(old.id); if (q) for (const k of ['title', 'notes', 'shoe', 'rpe', 'fav', 'keep', 'tag', 'ph', 'mus', 'kind', 'kk', 'ns', 'day', 'time', 'mv']) if (JSON.stringify(q[k]) !== JSON.stringify(old[k])) { if (q[k] == null) delete r[k]; else r[k] = q[k]; } }
   // a file can cover several pieces the phone had split up
   const drop = runs.filter(x => x.id !== r.id && (x === old || !inbox && x.src === 'inbox' && rough(x)));
   { const ph = [...new Set([...(r.ph || []), ...drop.flatMap(x => x.ph || [])])]; if (ph.length) r.ph = ph.slice(0, 6); if (db) for (const p of ph.slice(6)) await db.doc('photos/' + p).delete(); }

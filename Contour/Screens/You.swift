@@ -46,8 +46,8 @@ struct YouView: View {
                 VStack(alignment: .leading, spacing: 0) { Text(log.shownName).font(.u(19.6, .bold)).frame(height: 26 * U); Text("\(log.runs.count.formatted()) activit\(log.runs.count == 1 ? "y" : "ies")").font(.u(14.6)).frame(height: 27 * U) }
             }
             .pad(.top, 4)
-            HStack(spacing: 8 * U) { Tinted("g-flame", 16, .hot); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
-            HStack(spacing: 8 * U) { Text(Units.far(month.dist) + " this month"); Text("•").font(.u(9)); Text(Units.far(year.dist) + " this year") }.font(.u(14.6)).frame(height: 20 * U).pad(.top, 14.5)
+            HStack(spacing: 8 * U) { Tinted("g-flame", 14.6, .hot); Text("\(Text("\(log.streak)").bold()) week streak").font(.u(14.6)) }.frame(height: 23 * U).pad(.top, 10.5)
+            HStack(spacing: 8 * U) { Text(Units.far(month.dist) + " this month"); Text("•").font(.u(14)); Text(Units.far(year.dist) + " this year") }.font(.u(14.6)).frame(height: 20 * U).pad(.top, 14.5)
             HStack(spacing: 12 * U) {
                 Button("Edit profile") { naming = true }.buttonStyle(Pill())
                 ShareLink(item: "\(log.shownName) on Contour\n\(log.streak) week streak\n\(Units.far(month.dist)) this month, \(Units.far(year.dist)) this year") { Text("Share profile") }.buttonStyle(Pill())
@@ -129,7 +129,7 @@ private struct ProgressPart: View {
 
     private var predictions: some View {
         Tile {
-            Heading("Performance Predictions")
+            Heading("Performance Predictions", 11.7)
             if log.predict(5000) == nil { Text("Run 4 km or more to see your likely race times.").font(.u(11.7)).foregroundStyle(Color.soft).pad(.top, 10) } else {
                 Text("See your projected finish time for your next race.").font(.u(11.7)).foregroundStyle(Color.soft).pad(.top, 9)
                 ForEach([(5000.0, "e-r5k"), (10000.0, "e-r10k")], id: \.0) { PredictionRow(m: $0.0, art: $0.1).pad(.top, 11) }
@@ -140,7 +140,7 @@ private struct ProgressPart: View {
     @ViewBuilder private var best: some View {
         let n = ["5K", "1 mile", "1 km", "400 m"].first { !log.efforts($0).isEmpty }, list = n.map { Array(log.efforts($0).prefix(2)) } ?? []
         Tile {
-            Heading("Best Efforts")
+            Heading("Best Efforts", 11.7)
             if list.isEmpty { Text("Your fastest mile, 5K and more show up here after a run.").font(.u(11.7)).foregroundStyle(Color.soft).pad(.top, 10) }
             ForEach(Array(list.enumerated()), id: \.element.id) { i, e in
                 HStack(spacing: 12 * U) {
@@ -157,7 +157,7 @@ private struct ProgressPart: View {
         let s = log.settings, w = log.week(Day.monday(.now)).filter { $0.kind == "run" }, far = w.reduce(0) { $0 + $1.dist }
         let part = s.weekRuns > 0 ? Double(w.count) / Double(s.weekRuns) : s.week > 0 ? far / s.week : 0
         return Tile {
-            Heading("Goals")
+            Heading("Goals", 11.7)
             Ring(part: min(1, part), pieces: s.weekRuns > 1 && s.weekRuns < 9 ? s.weekRuns : 1).size(38).pad(.top, 19)
             Text("Weekly Goal").font(.u(14.6)).foregroundStyle(Color.soft).pad(.top, 13)
             Text(s.weekRuns > 0 ? "\(w.count)/\(s.weekRuns) runs" : s.week > 0 ? Units.far(far) + " of " + Units.far(s.week) : "Tap to set one").font(.u(10.8)).foregroundStyle(Color.dim).pad(.top, 5)
@@ -168,9 +168,9 @@ private struct ProgressPart: View {
     private var effort: some View {
         let m = Day.monday(.now), b = Day.add(m, -7), now = log.week(m).reduce(0) { $0 + log.load($1) }, was = log.week(b).reduce(0) { $0 + log.load($1) }
         return Tile {
-            Heading("Relative Effort")
-            Text("\(Int(now.rounded()))").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0xD01F4B)).pad(.top, 17); Text(Day.span(m)).font(.u(10.8)).pad(.top, 7)
-            Text("\(Int(was.rounded()))").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x7A35B8)).pad(.top, 16); Text(Day.span(b)).font(.u(10.8)).foregroundStyle(Color.dim).pad(.top, 7)
+            Heading("Relative Effort", 11.7)
+            Text("\(Int(now.rounded()))").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0xD01F4B)).pad(.top, 17); Text(Day.span(m)).font(.u(10.4)).pad(.top, 7)
+            Text("\(Int(was.rounded()))").font(.u(14.6, .bold)).foregroundStyle(Color(hex: 0x7A35B8)).pad(.top, 16); Text(Day.span(b)).font(.u(10.4)).foregroundStyle(Color.dim).pad(.top, 7)
             Spacer(minLength: 0)
         }
         .frame(height: 171 * U).background(Color.page, in: RoundedRectangle(cornerRadius: 14 * U, style: .continuous)).overlay(alignment: .bottomTrailing) { Go().padding(12 * U) }
@@ -178,9 +178,9 @@ private struct ProgressPart: View {
     private var week: some View {
         let m = Day.monday(.now), all = log.week(m), secs = (0..<7).map { i in all.filter { $0.day == Day.text(Day.add(m, i)) }.reduce(0) { $0 + $1.sec } }
         return Tile {
-            Heading("Training Log")
-            HStack { Text(Day.span(m)); Spacer(); Text(Units.hours(secs.reduce(0, +))) }.font(.u(11)).pad(.top, 16)
-            Bubbles(secs: secs).pad(.top, 23)
+            Heading("Training Log", 11.7)
+            HStack { Text(Day.span(m)); Spacer(); Text(Units.hours(secs.reduce(0, +))) }.font(.u(10.4)).pad(.top, 16)
+            Bubbles(secs: secs).pad(.top, 23).pad(.bottom, -3.5)
         }
         .overlay(alignment: .bottomTrailing) { Go().padding(12 * U) }
     }
@@ -212,7 +212,7 @@ private struct ProgressPart: View {
             }
             NavigationLink { DevicesView() } label: { Source(icon: "g-link", title: "Connect Apple Health", text: "Workouts come in by themselves") }.buttonStyle(Quiet())
             NavigationLink(value: Stop.claude) { Source(icon: "g-blocks", title: "Connect to Claude", text: "Chat about your own activities and training") }.buttonStyle(Quiet())
-            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.wide(.trailing).pad(.trailing, 8.9).pad(.top, 4)
+            NavigationLink { DevicesView() } label: { Text("Manage Apps & Devices").font(.u(12.3, .bold)).foregroundStyle(Color.hot).frame(height: 44 * U) }.padding(.vertical, -9 * U).wide(.trailing).pad(.trailing, 8.9).pad(.top, 4)
         }
     }
 }
@@ -278,12 +278,13 @@ struct Bubbles: View {
         let top = max(secs.max() ?? 0, 3600)
         HStack(alignment: .top, spacing: 0) {
             ForEach(0..<7, id: \.self) { i in
-                let w: CGFloat = secs[i] > 0 ? CGFloat(max(12.0, 42.0 * (secs[i] / top).squareRoot())) : 0
+                let w: CGFloat = secs[i] > 0 ? CGFloat(max(12.0, 50.0 * (secs[i] / top).squareRoot())) : 0
                 VStack(spacing: 8 * U) {
                     Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.u(11)).frame(height: 15 * U)
                     ZStack { if w > 0 { Circle().fill(LinearGradient(colors: [Color(hex: 0x6FA74D), Color(hex: 0x35552A)], startPoint: .top, endPoint: .bottom)).size(w); if w > 27 { Text(Units.hours(secs[i])).font(.u(8.6)).foregroundStyle(.black.opacity(0.75)) } } }.frame(height: 52 * U)
                 }
-                .wide(.center).accessibilityElement(children: .ignore).accessibilityLabel(secs[i] > 0 ? Units.hours(secs[i]) : "Rest day")
+                .frame(width: 24 * U).accessibilityElement(children: .ignore).accessibilityLabel(secs[i] > 0 ? Units.hours(secs[i]) : "Rest day")
+                if i < 6 { Spacer(minLength: 0) }
             }
         }
     }
@@ -454,8 +455,8 @@ struct MorePart: View {
             Band {
                 head("Trophy Case", t.count)
                 if t.isEmpty { none("Your first trophy comes with your first activity.") } else {
-                    NavigationLink(value: Stop.progress("trophies")) { HStack(alignment: .top, spacing: 0) { ForEach(t.prefix(4)) { TrophyView(item: $0).wide(.center) } }.pad(.horizontal, 20).tappable() }
-                    NavigationLink(value: Stop.progress("trophies")) { HStack { Text("All trophies").font(.u(14.6)); Spacer(); Go() }.pad(.horizontal, 16).frame(height: 62 * U).tappable() }.pad(.top, 14)
+                    NavigationLink(value: Stop.progress("trophies")) { HStack(alignment: .top, spacing: 0) { ForEach(t.prefix(4)) { TrophyView(item: $0).wide(.center) } }.pad(.horizontal, 20).pad(.top, 8).tappable() }
+                    NavigationLink(value: Stop.progress("trophies")) { HStack { Text("All trophies").font(.u(14.6)); Spacer(); Go() }.pad(.horizontal, 16).frame(height: 62 * U).tappable() }.pad(.top, 10)
                 }
             }
             Band { NavigationLink { HealthView() } label: { row("g-heart-off", "Health", "Heart, sleep and fitness") } }
@@ -465,7 +466,7 @@ struct MorePart: View {
     private func row(_ i: String, _ a: String, _ b: String) -> some View {
         HStack(spacing: 11.6 * U) { Icon(i, 25); VStack(alignment: .leading, spacing: 2.5 * U) { Text(a).font(.u(14.8)).frame(height: 20 * U); Text(b).font(.u(12.4)).foregroundStyle(Color.soft).lineLimit(1).frame(height: 18 * U) }; Spacer(minLength: 4); Go() }.pad(.horizontal, 16).frame(height: 64 * U).tappable()
     }
-    private func head(_ a: String, _ n: Int) -> some View { HStack { Text(a).font(.u(19, .bold)); Spacer(); Text("\(n)").font(.u(15.6)).foregroundStyle(Color.soft) }.pad(.horizontal, 16).frame(height: 64 * U) }
+    private func head(_ a: String, _ n: Int) -> some View { HStack { Text(a).font(.u(19, .bold)); Spacer(); Text("\(n)").font(.u(15.6)).foregroundStyle(Color.soft) }.offset(y: -3 * U).pad(.horizontal, 16).frame(height: 64 * U) }
     private func none(_ t: String) -> some View { Text(t).font(.u(13)).foregroundStyle(Color.dim).pad(.horizontal, 16).pad(.bottom, 16) }
 }
 

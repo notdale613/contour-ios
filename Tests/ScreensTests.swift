@@ -44,6 +44,11 @@ final class ScreensTests: XCTestCase {
             let text = try XCTUnwrap(t), any = try JSONSerialization.jsonObject(with: Data(text.utf8))
             return try XCTUnwrap(any as? [String: Any])
         }
+        let tricky = "a \"quoted\" \\\\ line\n{x},é 🏃"
+        func enc(_ t: String) throws -> String { String(decoding: try JSONEncoder().encode(t), as: UTF8.self) }
+        let file = try XCTUnwrap(BackupFile(Data((#"{"contour":2,"phone":"me", "docs": {"runs/a":"# + enc(tricky) + #","photos/p":"# + enc("x") + "}}").utf8)))
+        XCTAssertEqual(file.phone, "me"); XCTAssertEqual(file.names, ["photos/p", "runs/a"]); XCTAssertEqual(file["runs/a"], tricky); XCTAssertNil(file["no"])
+        XCTAssertNotNil(BackupFile(Data(#"{"docs":{},"contour":2}"#.utf8))); XCTAssertNil(BackupFile(Data(#"{"contour":2}"#.utf8))); XCTAssertNil(BackupFile(Data(#"{"docs":{"a":"b"#.utf8))); XCTAssertNil(BackupFile(Data("hello".utf8)))
         let here = #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"line":"1,1 2,2","title":"","hr":150}"#
         XCTAssertNil(Merge.fill("runs/a", here, here), "nothing is missing")
         let names = try o(Merge.fill("runs/a", here, #"{"day":"2026-12-01","time":"08:00","kind":"run","sec":3600,"dist":10000,"title":"Long one","notes":"Windy","shoe":"s1","ph":["p1"],"rpe":7}"#))
@@ -171,6 +176,31 @@ final class ScreensTests: XCTestCase {
         app.terminate(); start(); tap("Add"); tap("Manual Activity"); sleep(1); type(" Run", "Typed in"); above(); above(); shot("saved-typed"); tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); above(); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
         tap("Groups"); tap("Clubs"); tap("Create a Club"); sleep(1); type("Name", "Test Club"); tap("Save"); sees("Test Club"); shot("saved-club")
         tap("Events"); find("Add an Event or Race"); tap("Add an Event or Race"); sleep(1); type("Name", "Test Race"); tap("Save"); sleep(2); app.swipeDown(); sees("Test Race"); shot("saved-event")
+    }
+
+    /// What is set in Settings is still there when its page is opened again, and a real backup file can be read.
+    func testKeeps() {
+        func box(_ i: Int) -> XCUIElement { app.textFields.element(boundBy: i) }
+        func fill(_ i: Int, _ t: String) {
+            XCTAssertTrue(box(i).waitForExistence(timeout: 8)); box(i).coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap(); sleep(1)
+            box(i).typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + t)
+        }
+        func stays(_ page: String, _ values: [Int: String]) {
+            find(page); tap(page); for (i, v) in values.sorted(by: { $0.key < $1.key }) { fill(i, v) }; tap("Save"); sleep(3)
+            find(page); tap(page); XCTAssertTrue(box(0).waitForExistence(timeout: 8))
+            for (i, v) in values { XCTAssertEqual(box(i).value as? String, v, page) }
+            back()
+        }
+        start(); tap("You"); tap("Settings"); sleep(2)
+        find("Your Race Goal"); tap("Your Race Goal"); sleep(1); let on = app.switches.firstMatch
+        if on.value as? String == "0" { on.switches.firstMatch.exists ? on.switches.firstMatch.tap() : on.tap(); sleep(1) }
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "3 h"); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "42 min"); tap("Save"); sleep(3)
+        find("Your Race Goal"); tap("Your Race Goal"); sleep(2); XCTAssertEqual(app.pickerWheels.element(boundBy: 1).value as? String, "42 min"); shot("keeps-race"); back()
+        stays("Body Measurements", [0: "191", 2: "151"]); stays("Training Zones", [0: "112"])
+        find("Gear"); tap("Gear"); tap("Add"); sleep(1); type("Name of the pair", "Test Pair"); tap("Save"); sees("Test Pair"); shot("keeps-gear"); back()
+        stays("Weekly Goals", [0: "6", 1: "31"])
+        find("Restore a Backup"); tap("Restore a Backup"); tap("Make a Backup"); XCTAssertTrue(app.buttons["Save the Backup File"].waitForExistence(timeout: 30))
+        tap("Restore From a File"); sees("already here"); shot("keeps-backup")
     }
 
     /// The same screens on the widest iPhone.

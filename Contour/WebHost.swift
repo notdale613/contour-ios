@@ -84,14 +84,14 @@ final class WebHost: NSObject, ObservableObject {
     }
 
     /// Asks the page to do it. When it cannot, or does not answer within eight seconds, the app writes the file itself and the page starts again.
-    private func engine(_ code: String, _ with: [String: Any]) async -> Bool {
+    private func engine(_ code: String, _ with: [String: Any], _ most: Int = 8) async -> Bool {
         let once = Once()
         return await withCheckedContinuation { done in
             view.callAsyncJavaScript(code, arguments: with, in: nil, in: .page) { r in
                 guard once.first() else { return }
                 if case .success(let v) = r { done.resume(returning: v as? Bool ?? false) } else { done.resume(returning: false) }
             }
-            Task { try? await Task.sleep(for: .seconds(8)); if once.first() { Self.slow(); done.resume(returning: false) } }
+            Task { try? await Task.sleep(for: .seconds(most)); if once.first() { Self.slow(); done.resume(returning: false) } }
         }
     }
     @MainActor private final class Once { private var over = false; func first() -> Bool { defer { over = true }; return !over } }
@@ -103,8 +103,7 @@ final class WebHost: NSObject, ObservableObject {
 
     /// Deletes an activity with everything that belongs to it, and remembers that, so Apple Health does not bring it back.
     func drop(_ id: String) async -> Bool {
-        let r = try? await view.callAsyncJavaScript("return await contourHost.drop(id)", arguments: ["id": id], in: nil, contentWorld: .page)
-        return (r as? Bool) ?? false
+        await engine("return await contourHost.drop(id)", ["id": id], 20)
     }
 
     /// Opens the tools of an activity: cutting it, photos, shoes, date and kind.

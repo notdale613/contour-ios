@@ -1,5 +1,48 @@
 import Foundation
 
+/// A backup file, read one document at a time: with many photos the whole log would not fit in memory.
+struct BackupFile: @unchecked Sendable {
+    let phone: String?
+    let names: [String]
+    private let data: Data, places: [String: Range<Int>]
+
+    init?(_ d: Data) {
+        var phone: String?, places: [String: Range<Int>] = [:], good = false
+        d.withUnsafeBytes { (b: UnsafeRawBufferPointer) in
+            var i = 0; let n = b.count
+            func space() { while i < n, b[i] == 32 || b[i] == 10 || b[i] == 13 || b[i] == 9 { i += 1 } }
+            func eat(_ c: UInt8) -> Bool { space(); guard i < n, b[i] == c else { return false }; i += 1; return true }
+            func word() -> Range<Int>? {
+                space(); let a = i; guard i < n, b[i] == 34 else { return nil }; i += 1
+                while i < n, b[i] != 34 { i += b[i] == 92 ? 2 : 1 }
+                guard i < n else { return nil }; i += 1; return a..<i
+            }
+            func text(_ r: Range<Int>) -> String? { try? JSONDecoder().decode(String.self, from: Data(b[r])) }
+            guard eat(123) else { return }
+            repeat {
+                guard let k = word(), let key = text(k), eat(58) else { return }
+                space()
+                if key == "docs" {
+                    guard eat(123) else { return }
+                    if !eat(125) {
+                        repeat { guard let k = word(), let name = text(k), eat(58), let v = word() else { return }; places[name] = v } while eat(44)
+                        guard eat(125) else { return }
+                    }
+                    good = true
+                } else if i < n, b[i] == 34 { guard let v = word() else { return }; if key == "phone" { phone = text(v) } }
+                else { while i < n, b[i] != 44, b[i] != 125 { i += 1 } }
+            } while eat(44)
+            if !eat(125) { good = false }
+        }
+        guard good else { return nil }
+        self.phone = phone; self.places = places; data = d; names = places.keys.sorted()
+    }
+    subscript(_ name: String) -> String? {
+        guard let r = places[name] else { return nil }
+        return try? JSONDecoder().decode(String.self, from: data.subdata(in: data.startIndex + r.lowerBound..<data.startIndex + r.upperBound))
+    }
+}
+
 /// Putting a backup back onto what is already there. Also built into the tests.
 enum Merge {
     private static let cutKeys = ["sec", "dist", "hr", "max", "elev", "best", "line", "laps", "cad", "pow", "powm", "hz", "pp", "cal"]
@@ -42,7 +85,7 @@ enum Merge {
         if path.hasPrefix("runs/"), !same {
             // a corrected date, time or kind
             if empty(o["mv"]), !empty(b["mv"]) { for k in ["mv", "day", "time", "kk"] where !empty(b[k]) { o[k] = b[k] }; new = true }
-            if let was = b["kind"] as? String, was != o["kind"] as? String { o["kind"] = was; o["kk"] = 1; new = true }
+            if let was = b["kind"] as? String, was != o["kind"] as? String, empty(o["kk"]) { o["kind"] = was; o["kk"] = 1; new = true }
             // a trimmed activity: its numbers and its short line belong to the trimmed track
             if trimmed(o, b) { for k in ["cut", "beats"] + cutKeys { o[k] = empty(b[k]) ? nil : b[k] }; new = true }
         }

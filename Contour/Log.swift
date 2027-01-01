@@ -254,10 +254,10 @@ final class Log: ObservableObject {
     func keep(_ pictures: [UIImage]) async -> [String] {
         var out: [String] = []
         for (i, p) in pictures.prefix(6).enumerated() {
-            let id = "p\(Int(Date.now.timeIntervalSince1970 * 1000))\(i)", k = min(1, 1600 / Swift.max(p.size.width, p.size.height, 1)), s = CGSize(width: p.size.width * k, height: p.size.height * k)
-            let f = UIGraphicsImageRendererFormat(); f.scale = 1
-            guard let d = UIGraphicsImageRenderer(size: s, format: f).image(actions: { _ in p.draw(in: CGRect(origin: .zero, size: s)) }).jpegData(compressionQuality: 0.8) else { continue }
-            if await save("photos/" + id, ["d": "data:image/jpeg;base64," + d.base64EncodedString()]) { out.append(id) }
+            let id = "p\(Int(Date.now.timeIntervalSince1970 * 1000))\(i)"
+            // they were made small when they were chosen
+            guard let t = await Task.detached(priority: .userInitiated, operation: { p.jpegData(compressionQuality: 0.8).map { "data:image/jpeg;base64," + $0.base64EncodedString() } }).value else { continue }
+            if await save("photos/" + id, ["d": t]) { out.append(id) }
         }
         return out
     }

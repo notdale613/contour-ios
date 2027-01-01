@@ -304,6 +304,7 @@ struct EventForm: View {
     @State private var e = Event()
     @State private var day = Date.now
     @State private var problem = ""
+    @State private var busy = false
     static func others(_ id: String) async -> [[String: Any]] { await stored("events").filter { $0["id"] as? String != id } }
     static func store(_ o: [String: Any], _ log: Log) async -> Bool { await log.configure(["events": await others(o["id"] as? String ?? "") + [o]]) }
     var body: some View {
@@ -317,12 +318,14 @@ struct EventForm: View {
             }
             .navigationTitle(was == nil ? "Add Event" : "Edit Event").navigationBarTitleDisplayMode(.inline)
             .onAppear { if let was { e = was; day = was.date } else { e.id = "g\(Int(Date.now.timeIntervalSince1970 * 1000))" } }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(e.name.trimmingCharacters(in: .whitespaces).isEmpty) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(busy || e.name.trimmingCharacters(in: .whitespaces).isEmpty) } }
         }
     }
     private func save() {
         guard let link = web(e.link) else { problem = "That link does not look right."; return }
+        busy = true
         Task {
+            defer { busy = false }
             var o = await stored("events").first { $0["id"] as? String == e.id } ?? [:]
             for (k, v) in ["id": e.id, "type": e.type, "name": e.name, "day": Day.text(day)] { o[k] = v }
             o["place"] = e.place.isEmpty ? nil : e.place; o["link"] = link.isEmpty ? nil : link; o["rd"] = e.type == "race" && e.dist > 0 ? e.dist : nil; o["wk"] = e.type == "local" && e.weekly ? 1 : nil
@@ -331,7 +334,7 @@ struct EventForm: View {
             if let was, was.type == "race", was.day == log.settings.race {
                 var goal: [String: Any] = was.day != Day.text(day) ? ["race": Day.text(day)] : [:]
                 if e.dist > 0, e.dist != was.dist { goal["rd"] = e.dist == 42195 ? 0 : e.dist }
-                if !goal.isEmpty { _ = await log.configure(goal) }
+                if !goal.isEmpty, !(await log.configure(goal)) { problem = "The event is saved, but your race goal could not be changed. Try again."; return }
             }
             dismiss()
         }
@@ -346,6 +349,7 @@ struct ClubForm: View {
     @State private var place = ""
     @State private var link = ""
     @State private var problem = ""
+    @State private var busy = false
     var body: some View {
         NavigationStack {
             Form {
@@ -365,12 +369,13 @@ struct ClubForm: View {
                         let new = o
                         put { list in was == nil ? list + [new] : list.map { $0["id"] as? String == was?.id ? new : $0 } }
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
     }
     private func put(_ f: @escaping ([[String: Any]]) -> [[String: Any]]) {
-        Task { if await log.configure(["clubs": f(await stored("clubs"))]) { dismiss() } else { problem = "Could not save. Try again." } }
+        busy = true
+        Task { defer { busy = false }; if await log.configure(["clubs": f(await stored("clubs"))]) { dismiss() } else { problem = "Could not save. Try again." } }
     }
 }

@@ -304,6 +304,7 @@ struct ShoesView: View {
     @State private var name = ""
     @State private var start = ""
     @State private var failed = false
+    @State private var busy = false
     var body: some View {
         let all = log.settings.shoes
         List {
@@ -338,14 +339,15 @@ struct ShoesView: View {
             NavigationStack {
                 Form { TextField("Name of the pair", text: $name); Field(name: "Already worn", text: $start, hint: "0", unit: Units.short) }
                     .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { adding = false } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty) } }
             }
             .presentationDetents([.medium])
         }
     }
     private func add() {
         let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": max(0, number(start) ?? 0) * Units.length]
-        Task { if await log.configure(["shoes": await stored("shoes") + [o], "shoe": id]) { adding = false } else { unsaved = true } }
+        busy = true
+        Task { defer { busy = false }; if await log.configure(["shoes": await stored("shoes") + [o], "shoe": id]) { adding = false } else { unsaved = true } }
     }
     private func rewrite(_ more: [String: Any] = [:], _ f: @escaping ([[String: Any]]) -> [[String: Any]]) {
         Task { if !(await log.configure(more.merging(["shoes": f(await stored("shoes"))]) { $1 })) { failed = true } }
@@ -367,7 +369,7 @@ struct PrivacyView: View {
             Section("Who can see your activities") { Text("Only you. Contour has no accounts, no followers and no ads, and nothing is posted anywhere.") }
             Section("Where they are kept") { Text(live.connected ? "On this iPhone, in your iPhone’s own backup, and a copy in your private mailbox for Claude." : "On this iPhone, and in your iPhone’s own backup.") }
             Section { NavigationLink("Claude live link") { ClaudeView() } } footer: { Text("If you turn this on, a copy goes to your own private mailbox so Claude can read it. You can erase that copy at any time.") }
-            Section { Button("Open iPhone Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } } footer: { Text("To choose what Contour may read from Apple Health: Settings, Health, Data Access & Devices, Contour.") }
+            Section { Button("Open iPhone Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } } footer: { Text("To choose what Contour may read from Apple Health: Settings, Health (on newer iPhones under Apps), Data Access & Devices, Contour.") }
         }
         .navigationTitle("Privacy Controls").navigationBarTitleDisplayMode(.inline)
     }
@@ -377,7 +379,7 @@ struct HelpView: View {
     var body: some View {
         List {
             Section("My workout is missing") { Text("Open the Health app and check that the workout is there. Then tap Check Apple Health Now in Settings. The phone has to be unlocked.") }
-            Section("Nothing comes in at all") { Text("Open iPhone Settings, Health, Data Access & Devices, Contour, and turn everything on.") }
+            Section("Nothing comes in at all") { Text("Open iPhone Settings, Health (on newer iPhones under Apps), Data Access & Devices, Contour, and turn everything on.") }
             Section("Two of the same workout") { Text("Open one of them, tap the dots, then Delete.") }
             Section("Changing the muscles on a workout") { Text("Open a weight training and tap the body, then tap the muscles that worked.") }
             Section("Reading a graph") { Text("Hold the graph, or slide sideways over it, to see the numbers at that spot.") }
@@ -398,11 +400,17 @@ struct BackupView: View {
         List {
             Section {
                 if let file { ShareLink(item: file) { Label("Save the Backup File", systemImage: "square.and.arrow.up") } } else { Button { make() } label: { HStack { Label("Make a Backup", systemImage: "externaldrive"); if busy { Spacer(); ProgressView() } } }.disabled(busy) }
-            } footer: { Text("One file with all your activities, routes, heart rate, photos and settings. Save it to Files or iCloud.") }
+            } footer: { Text("One file with all your activities, routes, heart rate, photos and settings, but not the link to Claude. Save it to Files or iCloud.") }
             Section {
-                Button { picking = true } label: { Label("Restore From a File", systemImage: "arrow.counterclockwise") }.disabled(busy)
+                Button {
+                    #if DEBUG
+                    // the tests cannot use Apple's file chooser: they put back the backup that was just made
+                    if Demo.on, let file { return restore(file) }
+                    #endif
+                    picking = true
+                } label: { Label("Restore From a File", systemImage: "arrow.counterclockwise") }.disabled(busy)
                 NavigationLink { WebPage(hash: "set", title: "Older Backup", part: "x-in") } label: { Label("Restore an Older Text Backup", systemImage: "doc.plaintext") }
-            } footer: { Text("Only what is missing gets added. Nothing on this iPhone is overwritten.") }
+            } footer: { Text("What is missing gets added, and what you wrote on this iPhone stays. Activities you had trimmed or deleted before the backup are trimmed or deleted again.") }
             if !note.isEmpty { Text(note) }
         }
         .navigationTitle("Backup").navigationBarTitleDisplayMode(.inline)
@@ -420,15 +428,17 @@ struct BackupView: View {
         Task {
             defer { busy = false }
             let open = u.startAccessingSecurityScopedResource(); defer { if open { u.stopAccessingSecurityScopedResource() } }
-            guard let d = try? Data(contentsOf: u), let b = try? JSONDecoder().decode(DocStore.Backup.self, from: d) else { note = "That file is not a Contour backup."; return }
+            guard let b = await Task.detached(priority: .userInitiated, operation: { (try? Data(contentsOf: u, options: .mappedIfSafe)).flatMap { BackupFile($0) } }).value else { note = "That file is not a Contour backup."; return }
             // Tracks and photos go first, so an activity never points at something that is not there yet.
             let same = b.phone == DocStore.phone
-            var n = 0, bad = 0, short: Set<String> = []
-            for (p, t) in b.docs where !same && p.hasPrefix("runs/") && t.contains("\"cut\"") {
+            var n = 0, bad = 0, away = 0, short: Set<String> = []
+            for p in b.names where !same && p.hasPrefix("runs/") {
+                guard let t = b[p], t.contains("\"cut\"") else { continue }
                 if let have = try? await DocStore.shared.get(p), Merge.trimmed(have, t) { short.insert("tracks/" + p.dropFirst(5)) }
             }
-            for (p, t) in b.docs.sorted(by: { ($0.key.hasPrefix("runs/") ? 1 : 0, $0.key) < ($1.key.hasPrefix("runs/") ? 1 : 0, $1.key) }) {
-                guard let have = try? await DocStore.shared.get(p) else { bad += 1; continue }
+            for p in b.names.filter({ !$0.hasPrefix("runs/") }) + b.names.filter({ $0.hasPrefix("runs/") }) {
+                if p == DocStore.extra { n += DocStore.choose(b[p] ?? ""); continue }
+                guard let t = b[p], let have = try? await DocStore.shared.get(p) else { bad += 1; continue }
                 if !have.isEmpty, !short.contains(p) {
                     guard let more = Merge.fill(p, have, t, same: same) else { continue }
                     if await WebHost.shared.save(p, more) { n += 1 } else { bad += 1 }
@@ -437,12 +447,13 @@ struct BackupView: View {
                 if await WebHost.shared.save(p, t) { n += 1 } else { bad += 1 }
             }
             // what was deleted before the backup stays deleted, also when Apple Health brought it back in the meantime
-            if !same, let gone = b.docs["config/gone"] {
+            if !same, let gone = b["config/gone"] {
                 var here: [String: String] = [:]
                 for r in Log.shared.runs { if let t = try? await DocStore.shared.get("runs/" + r.id) { here[r.id] = t } }
-                for id in Merge.unwanted(gone: gone, runs: here, keep: Set(b.docs.keys.filter { $0.hasPrefix("runs/") }.map { String($0.dropFirst(5)) })) { if await Log.shared.drop(id) { n += 1 } else { bad += 1 } }
+                for id in Merge.unwanted(gone: gone, runs: here, keep: Set(b.names.filter { $0.hasPrefix("runs/") }.map { String($0.dropFirst(5)) })) { if await Log.shared.drop(id) { away += 1 } else { bad += 1 } }
             }
-            note = bad > 0 ? "\(n) items put back, \(bad) could not be saved. Try again." : n == 0 ? "Everything in that backup is already here." : "Done. \(n) items put back."
+            let gone = away > 0 ? " \(away) that you had deleted before \(away == 1 ? "is" : "are") gone again." : ""
+            note = bad > 0 ? "\(n) items put back, \(bad) could not be saved. Try again." : n == 0 && away == 0 ? "Everything in that backup is already here." : "Done. \(n) items put back." + gone
         }
     }
 }
@@ -472,7 +483,7 @@ struct ClaudeView: View {
         Section {
             TextField("Address ending in workers.dev", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
             Button { act { try await live.connect(address) } } label: { HStack { Text("Connect"); if live.busy { Spacer(); ProgressView() } } }.disabled(address.isEmpty || live.busy)
-        } header: { Text("Step 2") } footer: { Text("This sends a copy of your activities, routes, heart rate, sleep and plan to your own mailbox at Cloudflare, and keeps it up to date. Photos stay on this iPhone.") }
+        } header: { Text("Step 2") } footer: { Text("This sends a copy of your log to your own mailbox at Cloudflare, and keeps it up to date: activities, routes, heart rate, sleep, plan, posts, comments, your name, shoes, goals, clubs and events. Photos stay on this iPhone.") }
     }
 
     @ViewBuilder private var on: some View {

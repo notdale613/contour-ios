@@ -142,7 +142,7 @@ private struct Streak: View {
             HStack {
                 Text("Your streak").font(.u(12.4, .bold)); Spacer()
                 ShareLink(item: "\(log.streak) week streak in Contour") {
-                    HStack(spacing: 6 * U) { Icon("g-share", 16); Text("Share").font(.u(10.9, .bold)) }
+                    HStack(spacing: 4 * U) { Icon("g-share", 16); Text("Share").font(.u(10.9, .bold)) }
                         .frame(width: 73 * U, height: 31 * U).overlay { Capsule().strokeBorder(.white.opacity(0.42), lineWidth: 0.9) }.contentShape(Capsule())
                 }
             }
@@ -392,7 +392,7 @@ struct TalkView: View {
         let list = log.talk[id] ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 18 * U) {
-                if list.isEmpty { Empty(art: "e-find", title: "No comments yet", text: "Write down how it went. Only you can see this.") }
+                if list.isEmpty { Empty(art: "e-find", title: "No comments yet", text: "Write down how it went. Only you can see this, and Claude if you connected it.") }
                 ForEach(list) { r in
                     HStack(alignment: .top, spacing: 12 * U) {
                         Face(size: 36)

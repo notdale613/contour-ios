@@ -8,6 +8,7 @@ import SwiftUI
 struct RouteStage<Page: View>: View {
     let run: Run, track: Track?
     @Binding var open: Bool
+    @EnvironmentObject private var log: Log
     @ViewBuilder let page: Page
     @AppStorage("picture") private var look = "standard"
     @State private var tilt = false
@@ -61,7 +62,13 @@ struct RouteStage<Page: View>: View {
     /// Dark rounds on the map, just under the glass buttons of the bar, so they are dark on every map.
     private func shade(_ w: CGFloat) -> some View {
         let top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 50
-        return ForEach(open ? [38, w - 38] : [38, w - 94, w - 38], id: \.self) { x in Circle().fill(Color.page.opacity(0.82)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.allowsHitTesting(false).accessibilityHidden(true)
+        return ForEach(open ? [38, w - 38] : [38, w - 94, w - 38], id: \.self) { x in Circle().fill(Color.page.opacity(0.82)).frame(width: 44, height: 44).position(x: x, y: top + 22) }.overlay {
+            if open {
+                // as wide as the button above it: its icon, its word and the room around them
+                let word = (log.saved(run) ? "Saved" : "Save Route") as NSString, wide = word.size(withAttributes: [.font: UIFont.systemFont(ofSize: 12.5 * U, weight: .bold)]).width + 47.2 * U + 19
+                Capsule().fill(Color(hex: 0x1B202B).opacity(0.9)).frame(width: wide, height: 44).position(x: w - 72 - wide / 2, y: top + 22)
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
     private func set(_ on: Bool) { withAnimation(.spring(duration: 0.42, bounce: 0.06)) { open = on; pull = 0; deep = false; if !on { tilt = false } } }
 
@@ -248,7 +255,7 @@ private struct RouteMap: UIViewRepresentable {
         private var reported = -1.0
 
         func mapView(_ m: MKMapView, rendererFor o: any MKOverlay) -> MKOverlayRenderer {
-            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = UIColor(red: 0.17, green: 0.18, blue: 0.225, alpha: 0.42); return r }
+            if let p = o as? MKPolygon { let r = MKPolygonRenderer(polygon: p); r.fillColor = UIColor(red: 0.25, green: 0.245, blue: 0.295, alpha: 0.5); return r }
             guard let l = o as? MKPolyline else { return MKOverlayRenderer(overlay: o) }
             let r = MKPolylineRenderer(polyline: l), edge = l.title == "edge"
             r.strokeColor = edge ? UIColor(white: 0.08, alpha: 0.85) : UIColor(red: 0.98, green: 0.28, blue: 0.01, alpha: 1); r.lineWidth = edge ? 7.5 : 5; r.lineCap = .round; r.lineJoin = .round

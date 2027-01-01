@@ -22,7 +22,7 @@ jobs:
           import json, os, re
           said = os.environ["SAID"]
           parts = [{"part": "one", "tests": "testBackup testHome testGroups testMuscles"}, {"part": "two", "tests": "testYou testSettings"},
-                   {"part": "three", "tests": "testMap testActivityPage testScrolling testMapStays"}, {"part": "four", "tests": "testForms testSaves"}, {"part": "wide", "tests": "testWide", "phone": "iPhone-16-Pro-Max"}]
+                   {"part": "three", "tests": "testMap testActivityPage testScrolling testMapStays"}, {"part": "four", "tests": "testForms testSaves"}, {"part": "wide", "tests": "testWide testKeeps", "phone": "iPhone-16-Pro-Max"}]
           only = re.search(r"\[only((?: test\w+)+)\]", said)
           if only: parts = [{"part": "only", "tests": only[1].strip(), **({"phone": "iPhone-16-Pro-Max"} if only[1].strip() == "testWide" else {})}]
           print("parts=" + json.dumps(parts))

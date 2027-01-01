@@ -1,3 +1,4 @@
+import ImageIO
 import PhotosUI
 import SwiftUI
 
@@ -56,9 +57,9 @@ struct PostView: View {
             .alert("Some photos could not be read.", isPresented: $unread) {}
             .alert("Discard this post?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
             .onDisappear { if !picking { Kept.items = [:] } }
-            .interactiveDismissDisabled(ready)
+            .interactiveDismissDisabled(ready || busy)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { if ready { leaving = true } else { dismiss() } } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close") }
+                ToolbarItem(placement: .topBarLeading) { Button { if ready { leaving = true } else { dismiss() } } label: { BarIcon("g-close", 29) }.accessibilityLabel("Close").disabled(busy) }
                 ToolbarItem(placement: .topBarTrailing) { PublishButton(ready: ready) { send() } }
             }
         }
@@ -98,8 +99,17 @@ private enum Kept {
 @MainActor
 func load(_ items: [PhotosPickerItem]) async -> [UIImage] {
     var out: [UIImage] = []
-    for i in items { if let p = Kept.items[i] { out.append(p) } else if let d = try? await i.loadTransferable(type: Data.self), let p = UIImage(data: d) { Kept.items[i] = p; out.append(p) } }
+    for i in items { if let p = Kept.items[i] { out.append(p) } else if let d = try? await i.loadTransferable(type: Data.self), let p = await small(d) { Kept.items[i] = p; out.append(p) } }
     return out
+}
+
+/// The picture at the size it is kept in, made away from the screen, so photos of any size never hold up the app.
+private func small(_ d: Data) async -> UIImage? {
+    await Task.detached(priority: .userInitiated) {
+        guard let s = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let c = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary) else { return nil }
+        return UIImage(cgImage: c)
+    }.value
 }
 
 /// Chosen pictures, each with a button to leave it out.
@@ -175,17 +185,18 @@ struct AddView: View {
             .background(Color.page).buttonStyle(Quiet()).scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .bottom) {
                 Button { save() } label: { Text("Save Activity").font(.u(16, .semibold)).foregroundStyle(.white.opacity(ready ? 1 : 0.4)).wide(.center).frame(height: 47 * U).background(ready ? Color.hot : Color(hex: 0x5C210F), in: Capsule()) }
+                    .overlay(alignment: .top) { if !ready, !busy, !fetching { Text(sec == 0 ? far ? "Add the time and the distance to save it" : "Add the time to save it" : "Add the distance to save it").font(.u(11)).foregroundStyle(Color.soft).offset(y: -18 * U) } }
                     .buttonStyle(Quiet()).disabled(!ready).pad(.horizontal, 16).pad(.top, 10).pad(.bottom, 5).background(Color.page)
             }
             .bar("Add Activity").disabled(busy)
             .task(id: picked) { await fetch() }
             .onDisappear { Kept.items = [:] }
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white) } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white).disabled(busy) } }
             .alert("Discard this activity?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
         }
     }
     private var clock: String { let c = Calendar.current.dateComponents([.hour, .minute], from: at); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
-    private var part: String { let h = Calendar.current.component(.hour, from: at); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening" }
+    private var part: String { let h = Calendar.current.component(.hour, from: at); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : h < 21 ? "Evening" : "Night" }
     private func hint(_ t: String) -> Text { Text(t).foregroundStyle(Color(hex: 0x8A8A86)) }
     private func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".")) }
     private func drop(_ t: String, grey: Bool = false, @ViewBuilder icon: () -> some View) -> some View {
