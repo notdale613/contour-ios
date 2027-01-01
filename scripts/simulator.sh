@@ -39,17 +39,24 @@ xcrun simctl status_bar "$ID" override --time 9:41 --batteryState discharging --
   done ) & WATCH=$!; trap 'kill $WATCH 2>/dev/null || true' EXIT
 try() {
 TEST_RUNNER_SHOTS="$SHOTS" xcodebuild test-without-building -project Contour.xcodeproj -scheme Contour -configuration Debug \
-  -destination "id=$ID" ${ONLY[@]+"${ONLY[@]}"} -derivedDataPath dist/sim > "$SHOTS/log.txt" 2>&1 && CODE=0 || CODE=$?
+  -destination "id=$ID" ${ONLY[@]+"${ONLY[@]}"} -derivedDataPath dist/sim > "$SHOTS/log.txt" 2>&1 & X=$!
+# A Mac that has not begun after seven minutes never will, and one that says nothing for eight is stuck.
+( set +e; WAS=-1; STILL=0; BEGUN=0; while sleep 20 && kill -0 $X 2>/dev/null; do
+    NOW=$(wc -c < "$SHOTS/log.txt"); if [ "$NOW" = "$WAS" ]; then STILL=$((STILL+20)); else STILL=0; fi; WAS=$NOW
+    grep -q "Test Case .* started" "$SHOTS/log.txt" && BEGUN=480 || BEGUN=420
+    if [ $STILL -ge $BEGUN ]; then echo "stopped: nothing happened for $STILL s" >> "$SHOTS/log.txt"; kill $X; sleep 10; kill -9 $X 2>/dev/null; fi
+  done ) & GUARD=$!
+wait $X && CODE=0 || CODE=$?; kill $GUARD 2>/dev/null || true
 }
 try
 # a simulator that was not ready yet has tested nothing
-if [ "$CODE" != 0 ] && grep -q "failed to initialize for UI testing" "$SHOTS/log.txt"; then say "once more, the simulator was not ready"; try; fi
+if [ "$CODE" != 0 ] && { grep -q "failed to initialize for UI testing" "$SHOTS/log.txt" || ! grep -q "Test Case .* started" "$SHOTS/log.txt"; }; then say "once more, the simulator was not ready"; try; fi
 code "$SHOTS/log.txt"; say "tapped"
 # what the app said when it stopped by itself
 if grep -q "Lost connection to the application" "$SHOTS/log.txt"; then for i in 1 2 3 4 5 6 7 8; do [ -n "$(find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" 2>/dev/null)" ] && break; sleep 10; done; fi
 find ~/Library/Logs/DiagnosticReports -name "Contour*.ips" -exec cp {} "$SHOTS/" \; 2>/dev/null || true
 # the app's own notes about a freeze
-find ~/Library/Developer/CoreSimulator/Devices/"$ID"/data/Containers/Data -name contour-frozen.txt -size +0 -exec cat {} \; > "$SHOTS/frozen.txt" 2>/dev/null || true
+find ~/Library/Developer/CoreSimulator/Devices/"$ID"/data/Containers/Data -name contour-frozen.txt -size +0 -exec head -c 3000000 {} \; > "$SHOTS/frozen.txt" 2>/dev/null || true
 if [ -s "$SHOTS/frozen.txt" ]; then echo "== frozen"; cut -c1-210 "$SHOTS/frozen.txt" | head -420; fi
 # what the test was doing when it failed, and what the app was busy with
 if [ "$CODE" != 0 ]; then
