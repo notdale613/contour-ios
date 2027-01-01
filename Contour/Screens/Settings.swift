@@ -81,7 +81,7 @@ struct SettingsView: View {
             .buttonStyle(Quiet())
         }
         .background(Color.page).bar("Settings", solid: false)
-        .sheet(isPresented: $naming) { NameSheet().presentationDetents([.medium]) }
+        .sheet(isPresented: $naming) { NameSheet { naming = false }.presentationDetents([.medium]) }
         .alert("Could not save. Try again.", isPresented: $failed) {}
     }
 

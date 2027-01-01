@@ -1,10 +1,13 @@
 import PhotosUI
 import SwiftUI
 
+// A page with its own NavigationStack must not ask the environment for "dismiss": that can draw it again without end and freeze the app.
+// Whoever opens it hands over how to close it.
+
 /// Writing something for the own feed.
 struct PostView: View {
     var pickFirst = false
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @EnvironmentObject private var log: Log
     @State private var text = ""
     @State private var talk = true
@@ -122,7 +125,7 @@ struct Pictures: View {
 
 /// Typing in an activity that no watch recorded.
 struct AddView: View {
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @EnvironmentObject private var log: Log
     @State private var title = ""
     @State private var notes = ""

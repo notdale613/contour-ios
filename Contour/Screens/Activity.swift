@@ -50,8 +50,8 @@ struct ActivityView: View {
                 }
             }
         }
-        .sheet(isPresented: $editing) { if let run { EditSheet(run: run) } }
-        .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run).presentationDetents([.large]) } }
+        .sheet(isPresented: $editing) { if let run { EditSheet(run: run) { editing = false } } }
+        .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run) { choosing = false }.presentationDetents([.large]) } }
         .fullScreenCover(isPresented: $more) { WebEditor(hash: "run-" + id) }
         .confirmationDialog("Delete this activity?", isPresented: $dropping, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { failed = true } } }
@@ -221,7 +221,7 @@ private struct BestList: View {
 struct MuscleSheet: View {
     let run: Run
     @EnvironmentObject private var log: Log
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @State private var on: [String] = []
     @State private var failed = false
     private func flip(_ m: String) { withAnimation(.easeOut(duration: 0.18)) { if on.contains(m) { on.removeAll { $0 == m } } else { on.append(m) } } }
@@ -256,7 +256,7 @@ struct MuscleSheet: View {
 private struct EditSheet: View {
     let run: Run
     @EnvironmentObject private var log: Log
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @State private var title = ""
     @State private var notes = ""
     @State private var failed = false

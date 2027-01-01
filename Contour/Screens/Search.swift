@@ -26,7 +26,7 @@ struct SearchView: View {
             }
             .foregroundStyle(.white)
         }
-        .background(Color.page).bar("Search").sheet(item: $club) { ClubForm(was: $0) }.scrollDismissesKeyboard(.immediately)
+        .background(Color.page).bar("Search").sheet(item: $club) { ClubForm(was: $0) { club = nil } }.scrollDismissesKeyboard(.immediately)
     }
 
     private var sorts: some View {

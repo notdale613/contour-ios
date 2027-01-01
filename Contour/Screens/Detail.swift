@@ -14,9 +14,9 @@ struct DetailView: View {
             LazyVStack(alignment: .leading, spacing: 14 * U) { content }.foregroundStyle(.white).padding(16 * U)
         }
         .background(.black).bar(title)
-        .sheet(item: $chosen) { e in EventSheet(event: e) { chosen = nil; editing = e }.presentationDetents([.medium]) }
-        .sheet(item: $editing) { EventForm(was: $0) }
-        .sheet(isPresented: $adding) { EventForm(was: nil) }
+        .sheet(item: $chosen) { e in EventSheet(event: e, edit: { chosen = nil; editing = e }, dismiss: { chosen = nil }).presentationDetents([.medium]) }
+        .sheet(item: $editing) { EventForm(was: $0) { editing = nil } }
+        .sheet(isPresented: $adding) { EventForm(was: nil) { adding = false } }
     }
     private var title: String { ["race": "Performance Predictions", "streak": "Streak", "weeks": "Your Progress", "best": "Best Efforts", "effort": "Relative Effort", "log": "Training Log", "month": "Month In Sport", "trophies": "Trophy Case", "events-local": "Local Events", "events-race": "Races"][what] ?? "" }
 

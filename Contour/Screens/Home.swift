@@ -56,7 +56,7 @@ struct HomeView: View {
             .overlay(alignment: .top) { if !note.isEmpty { Text(note).font(.u(12.6)).foregroundStyle(.white).multilineTextAlignment(.center).padding(.horizontal, 16 * U).padding(.vertical, 10 * U).background(Color.raised, in: RoundedRectangle(cornerRadius: 18 * U)).padding(12 * U).transition(.opacity) } }
             .task(id: note) { if !note.isEmpty { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { withAnimation { note = "" } } } }
             .fullScreenCover(item: $making) { m in
-                switch m { case .post: PostView(); case .photos: PostView(pickFirst: true); case .manual: AddView() }
+                switch m { case .post: PostView { making = nil }; case .photos: PostView(pickFirst: true) { making = nil }; case .manual: AddView { making = nil } }
             }
             #if DEBUG
             .onAppear { let a = ProcessInfo.processInfo.arguments; if Demo.on, path.isEmpty, !opened, let i = a.firstIndex(of: "-open"), i + 1 < a.count { opened = true; path.append(Stop.run(a[i + 1])) } }

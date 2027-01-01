@@ -21,8 +21,8 @@ struct GroupsView: View {
             .onChange(of: tab) { reader.scrollTo("top", anchor: .top) }
             }
             .background(.black).bar("Groups").stops()
-            .sheet(item: $form) { f in switch f { case .club(let c): ClubForm(was: c); case .event(let e): EventForm(was: e) } }
-            .sheet(item: $chosen) { e in EventSheet(event: e) { chosen = nil; form = .event(e) }.presentationDetents([.medium]) }
+            .sheet(item: $form) { f in switch f { case .club(let c): ClubForm(was: c) { form = nil }; case .event(let e): EventForm(was: e) { form = nil } } }
+            .sheet(item: $chosen) { e in EventSheet(event: e, edit: { chosen = nil; form = .event(e) }, dismiss: { chosen = nil }).presentationDetents([.medium]) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { NavigationLink(value: Stop.search) { BarIcon("g-search", 27.4) }.accessibilityLabel("Search") }
                 ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: Stop.claude) { BarIcon("g-chat") }.accessibilityLabel("Claude") }
@@ -246,7 +246,7 @@ struct EventSheet: View {
     let event: Event, edit: () -> Void
     @State private var hiding = false
     @EnvironmentObject private var log: Log
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @State private var failed = false
     private var raw: [String: Any] {
         var o: [String: Any] = ["id": event.id, "type": event.type, "name": event.name, "day": event.day]
@@ -300,7 +300,7 @@ private func web(_ s: String) -> String? {
 struct EventForm: View {
     let was: Event?
     @EnvironmentObject private var log: Log
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @State private var e = Event()
     @State private var day = Date.now
     @State private var problem = ""
@@ -341,7 +341,7 @@ struct EventForm: View {
 struct ClubForm: View {
     let was: Club?
     @EnvironmentObject private var log: Log
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @State private var name = ""
     @State private var place = ""
     @State private var link = ""

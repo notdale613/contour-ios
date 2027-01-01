@@ -27,8 +27,8 @@ struct YouView: View {
             .scrolled { y in let now = y > 44 * U; if now != small { withAnimation(.easeOut(duration: 0.18)) { small = now } } }
             }
             .background(.black).bar(small ? log.shownName : "").stops()
-            .sheet(isPresented: $naming) { NameSheet().presentationDetents([.medium]) }
-            .fullScreenCover(isPresented: $making) { AddView() }
+            .sheet(isPresented: $naming) { NameSheet { naming = false }.presentationDetents([.medium]) }
+            .fullScreenCover(isPresented: $making) { AddView { making = false } }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { making = true } label: { BarIcon("g-plus", 30) }.accessibilityLabel("Add activity") }
                 ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: Stop.search) { BarIcon("g-search", 27.4) }.accessibilityLabel("Search") }
@@ -75,7 +75,7 @@ struct YouView: View {
 
 struct NameSheet: View {
     @EnvironmentObject private var log: Log
-    @Environment(\.dismiss) private var dismiss
+    let dismiss: () -> Void
     @State private var name = ""
     @State private var failed = false
     var body: some View {

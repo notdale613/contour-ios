@@ -2,30 +2,21 @@
 import UIKit
 
 private enum Freeze {
-    nonisolated(unsafe) static let steps = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 400)
-    nonisolated(unsafe) static let main = pthread_self()
     static let file = open(FileManager.default.temporaryDirectory.appending(path: "contour-frozen.txt").path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
 }
 
 /// An invented log for tests and screenshots: start the app with "-demo". It lives in a temporary folder and never touches Apple Health.
 enum Demo {
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
-    /// A test that freezes the app says where: the steps of the main thread go to a file, and after 45 seconds the app stops.
+    /// A test that freezes the app stops after a minute. The crash report then says where the main thread was.
     static func guardFreezes() {
         guard on else { return }
-        _ = Freeze.steps; _ = Freeze.main; _ = Freeze.file
-        signal(SIGUSR2) { _ in
-            let n = backtrace(Freeze.steps, 400)
-            backtrace_symbols_fd(Freeze.steps, n, Freeze.file); _ = write(Freeze.file, "----\n", 5)
-        }
         Thread.detachNewThread {
             while true {
                 let answer = DispatchSemaphore(value: 0)
                 DispatchQueue.main.async { answer.signal() }
-                if answer.wait(timeout: .now() + 15) == .success { Thread.sleep(forTimeInterval: 1); continue }
-                var back = false
-                for _ in 0..<6 where !back { pthread_kill(Freeze.main, SIGUSR2); back = answer.wait(timeout: .now() + 5) == .success }
-                if !back { fatalError("The app was frozen") }
+                if answer.wait(timeout: .now() + 60) != .success { fatalError("The app was frozen") }
+                Thread.sleep(forTimeInterval: 1)
             }
         }
     }
