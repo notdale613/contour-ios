@@ -24,7 +24,7 @@ struct IconRow: View {
     private var plain: CGFloat { icon == "g-dev" ? 36 : big ? 31 : 33 }
     var body: some View {
         HStack(alignment: big ? .top : .center, spacing: big ? 5 * U : size == 32 ? 17.8 * U : 14 * U) {
-            Group { if icon == "g-heart-on" { Tinted(icon, 31, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
+            Group { if icon == "g-heart-on" { Tinted(icon, 33, .white) } else { Icon(icon, size == 32 ? plain : size) } }.size(38)
                 .pad(.leading, big ? 5 : 0).offset(y: big ? -1 * U : 0)
             VStack(alignment: .leading, spacing: (big ? 5.7 : 2.7) * U) { Text(title).font(.u(14.6)); Text(text).font(.u(11.7)).lineSpacing(1.5 * U).foregroundStyle(Color.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
                 .frame(maxWidth: big ? 216 * U : nil, alignment: .leading)

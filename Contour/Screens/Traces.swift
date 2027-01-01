@@ -25,6 +25,15 @@ struct Traces: Sendable {
         func thin(_ v: [Double?]) -> [Double?] {
             (0..<bins).map { b in let a = v[(b * n / bins)..<max(b * n / bins + 1, (b + 1) * n / bins)].compactMap { $0 }; return a.isEmpty ? nil : a.reduce(0, +) / Double(a.count) }
         }
+        // Whole beats would draw a staircase: every point leans a little on its neighbours. The numbers beside the curve stay exact.
+        func soft(_ v: [Double?]) -> [Double?] {
+            v.indices.map { i in
+                guard let m = v[i] else { return nil }
+                var sum = m * 3, parts = 3.0
+                for (o, w) in [(-2, 1.0), (-1, 2.0), (1, 2.0), (2, 1.0)] where v.indices.contains(i + o) { if let x = v[i + o] { sum += x * w; parts += w } }
+                return sum / parts
+            }
+        }
         let time = thin(t.map { $0 / end }).map { $0 ?? 0 }, far = long > 100 ? thin(d.map { min(1, max(0, $0 / long)) }).map { $0 ?? 0 } : []
         let rise = (track.e ?? []).count == n ? thin(track.e ?? []) : [], real = rise.compactMap { $0 }, floor = real.min() ?? 0, span = max((real.max() ?? 0) - floor, 15)
         let hills = real.isEmpty ? [] : rise.map { (($0 ?? floor) - floor) / span }
@@ -32,7 +41,7 @@ struct Traces: Sendable {
         func add(_ kind: Trace.Kind, _ v: [Double?], hill: Bool = true, zero: Bool = false) {
             let all = v.compactMap { $0 }.sorted(); guard v.count == n, all.count > 2 else { return }
             let lo = zero ? 0 : all[all.count / 50], hi = all[all.count - 1 - all.count / 100], room = max((hi - lo) * 0.12, 0.05)
-            list.append(Trace(kind: kind, y: thin(v), far: far, time: time, hills: hill ? hills : [], low: zero ? 0 : lo - room, high: hi + room, average: all.reduce(0, +) / Double(all.count), top: all[all.count - 1]))
+            list.append(Trace(kind: kind, y: kind == .heart ? soft(thin(v)) : thin(v), far: far, time: time, hills: hill ? hills : [], low: zero ? 0 : lo - room, high: hi + room, average: all.reduce(0, +) / Double(all.count), top: all[all.count - 1]))
         }
         if long > 100 { add(.pace, speeds(t, d)) }
         add(.heart, (track.h ?? []).map { ($0 ?? 0) > 0 ? $0 : nil })

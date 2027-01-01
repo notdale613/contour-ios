@@ -62,7 +62,7 @@ struct YouView: View {
         HStack(spacing: 0) {
             ForEach(Array([("Progress", "g-progress"), ("Activities", "g-waves"), ("Gallery", "g-grid"), ("More", "g-list")].enumerated()), id: \.offset) { i, x in
                 Button { part = i } label: {
-                    VStack(spacing: 1.6 * U) { Icon(x.1, 26).opacity(part == i ? 1 : 0.76); Text(x.0).font(.u(10.5, .bold)).foregroundStyle(part == i ? .white : Color(hex: 0xC2C2BD)).frame(height: 14 * U) }
+                    VStack(spacing: 1.6 * U) { Icon(x.1, x.0 == "Gallery" ? 24.9 : 26).frame(height: 26 * U).opacity(part == i ? 1 : 0.76); Text(x.0).font(.u(10.5, .bold)).foregroundStyle(part == i ? .white : Color(hex: 0xC2C2BD)).frame(height: 14 * U) }
                         .pad(.top, 9.8).frame(width: 81.8 * U, height: 55.4 * U, alignment: .top).overlay(alignment: .bottom) { if part == i { Rectangle().fill(Color.hot).frame(height: 2 * U) } }.tappable()
                 }
                 .buttonStyle(Quiet()).accessibilityAddTraits(part == i ? .isSelected : [])

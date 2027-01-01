@@ -1,8 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-// A page with its own NavigationStack must not ask the environment for "dismiss": that can draw it again without end and freeze the app.
-// Whoever opens it hands over how to close it.
+// Whoever opens one of these pages hands over how to close it, so they need nothing from the environment for that.
 
 /// Writing something for the own feed.
 struct PostView: View {
