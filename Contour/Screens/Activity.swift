@@ -53,7 +53,7 @@ struct ActivityView: View {
         }
         .sheet(isPresented: $editing) { if let run { EditSheet(run: run) { editing = false } } }
         .sheet(isPresented: $choosing) { if let run { MuscleSheet(run: run) { choosing = false }.presentationDetents([.large]) } }
-        .fullScreenCover(isPresented: $more, onDismiss: { Task { try? await Task.sleep(for: .seconds(0.8)); if run == nil { dismiss() } } }) { WebEditor(hash: "run-" + id) }
+        .fullScreenCover(isPresented: $more, onDismiss: { Task { try? await Task.sleep(for: .seconds(0.8)); if let run { await log.renew(run) } else { dismiss() } } }) { WebEditor(hash: "run-" + id) }
         .confirmationDialog("Delete this activity?", isPresented: $dropping, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { stays = true } } }
         } message: { Text("Its photos and comments go too. It stays in Apple Health, and Contour does not bring it back.") }
@@ -267,6 +267,10 @@ private struct EditSheet: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var failed = false
+    @State private var leaving = false
+    @State private var busy = false
+    @State private var ready = false
+    private var changed: Bool { ready && (title != run.title || notes != run.notes) }
     var body: some View {
         NavigationStack {
             Form {
@@ -274,12 +278,14 @@ private struct EditSheet: View {
                 Section("Notes") { TextField("How did it go?", text: $notes, axis: .vertical).lineLimit(4...12) }
             }
             .navigationTitle("Edit Activity").navigationBarTitleDisplayMode(.inline)
-            .onAppear { title = run.title; notes = run.notes }
+            .onAppear { if !ready { title = run.title; notes = run.notes; ready = true } }
+            .interactiveDismissDisabled(changed || busy)
+            .alert("Discard your changes?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
             .alert("Could not save. Try again.", isPresented: $failed) {}
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if changed { leaving = true } else { dismiss() } }.disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { if await log.edit(run.id, ["title": title.trimmingCharacters(in: .whitespacesAndNewlines), "notes": notes]) { dismiss() } else { failed = true } } }
+                    Button("Save") { busy = true; Task { defer { busy = false }; if await log.edit(run.id, ["title": title.trimmingCharacters(in: .whitespacesAndNewlines), "notes": notes]) { dismiss() } else { failed = true } } }.disabled(busy)
                 }
             }
         }

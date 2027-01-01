@@ -120,7 +120,7 @@ struct SettingsView: View {
         choice("Temperature", "", temp.isEmpty ? (log.settings.metric ? "c" : "f") : temp, [("f", "Fahrenheit"), ("c", "Celsius")]) { temp = $0 }
         choice("Default Highlight Image", "Highlight the map or a photo to represent your activities in the feed.", highlight, [("map", "Map"), ("photo", "Photo")]) { highlight = $0 }
         Toggle(isOn: $showBody) { Text("Show Muscle Map").font(.u(14.6)).foregroundStyle(.white) }.tint(.hot).pad(.trailing, 2).pad(.horizontal, 16).frame(height: 48 * U)
-        choice("Default Maps", "", picture, [("standard", "Standard"), ("satellite", "Satellite")]) { picture = $0 }
+        choice("Default Maps", "For the feed and your activities", picture, [("standard", "Standard"), ("satellite", "Satellite")]) { picture = $0 }
         choice("Feed Ordering", "Change how activities are ordered in your feed", order, [("new", "Latest"), ("old", "Oldest"), ("long", "Longest")]) { order = $0 }
         NavigationLink { ZonesView() } label: { SetRow("Training Zones", "Customize your training zones") }
         NavigationLink { ShoesView() } label: { SetRow("Gear") }
@@ -128,7 +128,7 @@ struct SettingsView: View {
         NavigationLink { StatsView() } label: { SetRow("Statistics") }
         NavigationLink { DetailView(what: "trophies") } label: { SetRow("Trophies") }
         NavigationLink { HealthView() } label: { SetRow("Health Data") }
-        NavigationLink { NoticesView() } label: { SetRow("Notifications") }
+        NavigationLink { NoticesView() } label: { SetRow("Notifications", "What happened lately, nothing is sent to you") }
         NavigationLink { ClaudeView() } label: { SetRow("Claude Live Link") }
         NavigationLink { BackupView() } label: { SetRow("Restore a Backup") }
     }
@@ -479,7 +479,7 @@ struct ClaudeView: View {
     @ViewBuilder private var off: some View {
         Section {
             Link(destination: make) { Label("Make my private mailbox", systemImage: "arrow.up.forward.app.fill") }
-        } header: { Text("Step 1") } footer: { Text("Opens Cloudflare, which is free. Sign in and tap Deploy. When it is done, copy the address that ends in workers.dev.") }
+        } header: { Text("Step 1") } footer: { Text("Opens Cloudflare, which is free. Sign in and tap Deploy. It may ask for a GitHub account, which is free too. When it is done, copy the address that ends in workers.dev.") }
         Section {
             TextField("Address ending in workers.dev", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
             Button { act { try await live.connect(address) } } label: { HStack { Text("Connect"); if live.busy { Spacer(); ProgressView() } } }.disabled(address.isEmpty || live.busy)
@@ -496,6 +496,7 @@ struct ClaudeView: View {
             Button(copied ? "Copied" : "Copy my Claude link", systemImage: copied ? "checkmark" : "doc.on.doc.fill") {
                 if let l = live.claudeLink { UIPasteboard.general.setItems([["public.utf8-plain-text": l]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)]); copied = true }
             }
+            if let l = live.claudeLink { ShareLink(item: l) { Label("Send it to my computer", systemImage: "square.and.arrow.up") } }
         } header: { Text("Step 3") } footer: { Text("In Claude, add a custom connector and paste this link. Keep it private: anyone who has it can read your training.") }
         Section {
             Button("Replace the Claude link") { replacing = true }

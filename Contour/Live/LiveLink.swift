@@ -149,8 +149,11 @@ final class LiveLink: ObservableObject {
         guard let address else { return true }
         guard let phone = Vault.get("phone"), let list = await HealthSync.shared.recent() else { return false }
         var set: [String: String] = [:]
+        let gone = (try? await DocStore.shared.get("config/gone")) ?? ""
         for w in list {
             guard let a = await Maths.shared.activity(w.json) else { continue }
+            // what the owner deleted does not go out again
+            if !Merge.unwanted(gone: gone, runs: [w.id: a.run], keep: []).isEmpty { continue }
             set["fresh/" + w.id] = a.run
             if let t = a.track, t.utf8.count < 1_900_000 { set["freshtracks/" + w.id] = t }
         }

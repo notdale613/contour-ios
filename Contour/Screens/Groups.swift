@@ -22,7 +22,7 @@ struct GroupsView: View {
             }
             .background(.black).bar("Groups").stops()
             .sheet(item: $form) { f in switch f { case .club(let c): ClubForm(was: c) { form = nil }; case .event(let e): EventForm(was: e) { form = nil } } }
-            .sheet(item: $chosen) { e in EventSheet(event: e, edit: { chosen = nil; form = .event(e) }, dismiss: { chosen = nil }).presentationDetents([.medium]) }
+            .sheet(item: $chosen) { e in EventSheet(event: e, edit: { chosen = nil; Task { try? await Task.sleep(for: .seconds(0.5)); form = .event(e) } }, dismiss: { chosen = nil }).presentationDetents([.medium]) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { NavigationLink(value: Stop.search) { BarIcon("g-search", 27.4) }.accessibilityLabel("Search") }
                 ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: Stop.claude) { BarIcon("g-chat") }.accessibilityLabel("Claude") }
@@ -264,8 +264,10 @@ struct EventSheet: View {
                         Menu("Make It My Race Goal") { ForEach([(5000.0, "5K"), (10000, "10K"), (21097.5, "Half Marathon"), (42195, "Marathon")], id: \.0) { m, n in Button(n) { done { await goal(m) } } } }
                     }
                     if let u = URL(string: event.link), !event.link.isEmpty { Link("Open Its Page", destination: u) }
-                    if event.saved { Button("Edit", action: edit); Button("Remove", role: .destructive) { done {
+                    if event.saved { Button("Edit", action: edit); Button(log.settings.race == event.day && event.type == "race" ? "Remove, With Its Race Goal" : "Remove", role: .destructive) { done {
                         var c: [String: Any] = ["events": await EventForm.others(event.id)]
+                        // one of the suggested events would come straight back as a suggestion
+                        if Event.known.contains(where: { $0.id == event.id }) { c["hidden"] = log.settings.hidden.filter { $0 != event.id } + [event.id] }
                         if event.type == "race", log.settings.race == event.day { c["race"] = "" }
                         return await log.configure(c)
                     } } }

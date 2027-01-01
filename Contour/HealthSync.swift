@@ -10,6 +10,8 @@ final class HealthSync {
         var found = 0
         var locked = false
         var error: String?
+        /// Workouts that could not be read this time.
+        var missed = 0
     }
 
     private let store = HKHealthStore()
@@ -63,7 +65,7 @@ final class HealthSync {
                         if less != thin.contains(id) { if less { thin.insert(id) } else { thin.remove(id) } }
                     }
                 } catch let e as HKError where e.code == .errorDatabaseInaccessible { throw e
-                } catch { report.error = report.error ?? error.localizedDescription }
+                } catch { report.missed += 1 }
                 if i % 20 == 19 { remember() }
             }
             remember()

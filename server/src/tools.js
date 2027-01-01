@@ -23,9 +23,9 @@ const brief = (r, [u, m]) => clean({
 });
 // a workout sent in the background is replaced once the app has read it fully
 const activities = S => {
-  const L = S.all('runs').filter(r => r.day && r.kind), gone = S.get('config/gone')?.ids || {}, T = L.filter(r => r.ts);
+  const L = S.all('runs').filter(r => r.day && r.kind), gone = S.get('config/gone')?.ids || {}, when = Object.values(gone).map(g => g?.ts).filter(Boolean), T = L.filter(r => r.ts);
   const over = f => T.some(r => Math.min(r.ts + r.sec, f.ts + f.sec) - Math.max(r.ts, f.ts) > f.sec * .5);
-  return L.concat(S.all('fresh').filter(f => f.day && f.kind && !over(f) && !gone[f.id]).map(f => ({ ...f, fresh: 1 }))).sort((a, b) => (b.day + (b.time || '')).localeCompare(a.day + (a.time || '')));
+  return L.concat(S.all('fresh').filter(f => f.day && f.kind && !over(f) && !gone[f.id] && !when.some(t => Math.abs(t - f.ts) < 60)).map(f => ({ ...f, fresh: 1 }))).sort((a, b) => (b.day + (b.time || '')).localeCompare(a.day + (a.time || '')));
 };
 const one = (S, id) => { const r = activities(S).find(r => r.id === id); if (!r) throw Error('There is no activity with that id. Ids come from list_activities.'); return r; };
 const monday = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };

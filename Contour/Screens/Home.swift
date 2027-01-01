@@ -312,30 +312,32 @@ struct PhotoPages: View {
 struct Shot: View {
     let id: String
     var whole = false
-    /// In the gallery: a small copy, given back when it scrolls away.
+    /// In the gallery: a smaller copy than in the feed. Only a photo over the whole screen is read in full, and every copy is given back when it scrolls away.
     var small = false
     @State private var image: UIImage?
-    private static let thumbs: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 150; return c }()
-    private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 30; return c }()
+    private static let thumbs: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 150; c.totalCostLimit = 60_000_000; return c }()
+    private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 30; c.totalCostLimit = 80_000_000; return c }()
+    private var side: Int { small ? 480 : 900 }
     var body: some View {
-        (whole ? Color.black : Color.raised).overlay { if let image = image ?? (small ? Self.thumbs.object(forKey: id as NSString) : nil) { Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill) } }.clipped()
-            .task(id: id) { if let i = small ? await Self.thumb(id) : await Self.load(id) { image = i } }
-            .onDisappear { if small { image = nil } }
+        (whole ? Color.black : Color.raised).overlay { if let image = image ?? (whole ? nil : Self.thumbs.object(forKey: "\(id) \(side)" as NSString)) { Image(uiImage: image).resizable().aspectRatio(contentMode: whole ? .fit : .fill) } }.clipped()
+            .task(id: id) { if let i = whole ? await Self.load(id) : await Self.thumb(id, side), !Task.isCancelled { image = i } }
+            .onDisappear { image = nil }
             .accessibilityLabel("Photo")
     }
     static func load(_ id: String) async -> UIImage? {
         if let have = cache.object(forKey: id as NSString) { return have }
         guard let t = try? await DocStore.shared.get("photos/" + id), let made = await Task.detached(operation: { read(t) }).value else { return nil }
-        cache.setObject(made, forKey: id as NSString); return made
+        cache.setObject(made, forKey: id as NSString, cost: Int(made.size.width * made.size.height * made.scale * made.scale) * 4); return made
     }
-    private static func thumb(_ id: String) async -> UIImage? {
-        if let have = thumbs.object(forKey: id as NSString) { return have }
+    private static func thumb(_ id: String, _ side: Int) async -> UIImage? {
+        let key = "\(id) \(side)" as NSString
+        if let have = thumbs.object(forKey: key) { return have }
         guard let t = try? await DocStore.shared.get("photos/" + id), let made = await Task.detached(operation: { () -> UIImage? in
             guard let d = bytes(t), let s = CGImageSourceCreateWithData(d as CFData, nil),
-                  let c = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 480] as CFDictionary) else { return nil }
+                  let c = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: side] as CFDictionary) else { return nil }
             return UIImage(cgImage: c)
         }).value else { return nil }
-        thumbs.setObject(made, forKey: id as NSString); return made
+        thumbs.setObject(made, forKey: key, cost: Int(made.size.width * made.size.height) * 4); return made
     }
     private nonisolated static func bytes(_ t: String) -> Data? {
         guard let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any], let s = o["d"] as? String, let c = s.firstIndex(of: ",") else { return nil }

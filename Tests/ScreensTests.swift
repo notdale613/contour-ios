@@ -176,6 +176,12 @@ final class ScreensTests: XCTestCase {
         app.terminate(); start(); tap("Add"); tap("Manual Activity"); sleep(1); type(" Run", "Typed in"); above(); above(); shot("saved-typed"); tap("00:00:00"); sleep(1); app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 min"); above(); type("Distance (mi)", "3"); shot("saved-form"); tap("Save Activity"); sees("Typed in"); shot("saved-activity")
         tap("Groups"); tap("Clubs"); tap("Create a Club"); sleep(1); type("Name", "Test Club"); tap("Save"); sees("Test Club"); shot("saved-club")
         tap("Events"); find("Add an Event or Race"); tap("Add an Event or Race"); sleep(1); type("Name", "Test Race"); tap("Save"); sleep(2); app.swipeDown(); sees("Test Race"); shot("saved-event")
+        // one of the suggested races: saved, opened to edit, and gone after Remove
+        let race = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tel Aviv'")).firstMatch
+        if race.exists {
+            race.tap(); sleep(1); tap("Save to My Events"); sleep(3); race.tap(); sleep(1); tap("Edit"); XCTAssertTrue(app.navigationBars["Edit Event"].waitForExistence(timeout: 10), "Edit did not open"); tap("Cancel"); sleep(2)
+            race.tap(); sleep(1); tap("Remove"); sleep(3); XCTAssertFalse(race.exists, "The race is still there")
+        }
     }
 
     /// What is set in Settings is still there when its page is opened again, and a real backup file can be read.
@@ -198,6 +204,8 @@ final class ScreensTests: XCTestCase {
         stays("Body Measurements", [0: "191", 2: "151"]); stays("Training Zones", [0: "112"])
         find("Gear"); tap("Gear"); tap("Add"); sleep(1); type("Name of the pair", "Test Pair"); tap("Save"); sees("Test Pair"); shot("keeps-gear"); back()
         stays("Weekly Goals", [0: "6", 1: "31"])
+        find("Statistics"); tap("Statistics"); for _ in 0..<3 { app.swipeUp(velocity: .slow) }; sleep(1)
+        let best = app.buttons.matching(NSPredicate(format: "label CONTAINS '5K'")).firstMatch; XCTAssertTrue(best.exists, "No record"); best.tap(); sleep(3); XCTAssertTrue(app.buttons["Save Route"].exists || app.buttons["Bookmark"].exists || app.buttons["Remove from saved"].exists, "The record did not open"); back(); XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 8), "Not back in Statistics"); back()
         find("Restore a Backup"); tap("Restore a Backup"); tap("Make a Backup"); XCTAssertTrue(app.buttons["Save the Backup File"].waitForExistence(timeout: 30))
         tap("Restore From a File"); sees("already here"); shot("keeps-backup")
     }

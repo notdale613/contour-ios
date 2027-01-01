@@ -164,7 +164,7 @@ struct StatsView: View {
             Section("All time") { rows(log.sum(.distantPast, .distantFuture, kind)) }
             if kind == "run", !bests.isEmpty {
                 Section("Personal records") {
-                    ForEach(bests, id: \.name) { b in NavigationLink(value: Stop.run(b.run.id)) { LabeledContent { Text(Units.clock(b.sec)).monospacedDigit() } label: { Text(b.name); Text(b.run.date.formatted(date: .abbreviated, time: .omitted)) } } }
+                    ForEach(bests, id: \.name) { b in NavigationLink { ActivityView(id: b.run.id) } label: { LabeledContent { Text(Units.clock(b.sec)).monospacedDigit() } label: { Text(b.name); Text(b.run.date.formatted(date: .abbreviated, time: .omitted)) } } }
                 }
             }
         }

@@ -81,20 +81,20 @@
   } finally { sharing--; } });
 
   // ---------- Apple Health ----------
-  let app = null, ready = false, state = 'Contour has not looked yet.', running = false, tally = null;
+  let app = null, ready = false, state = 'Contour has not looked yet.', running = false, more = false, tally = null;
   const show = t => { state = t; call('status', { text: t }).catch(() => {}); const e = document.getElementById('hk-m'); if (e) e.textContent = t; };
   const sync = async loud => {
-    if (!app || running) return; running = true; tally = { neu: [], up: 0, bad: 0, open: false }; const b = document.getElementById('hk-go'); if (b) b.disabled = true;
+    if (running && loud) { more = true; show('Looking in Apple Health…'); } if (!app || running) return; running = true; tally = { neu: [], up: 0, bad: 0, open: false }; const b = document.getElementById('hk-go'); if (b) b.disabled = true;
     if (loud) show('Looking in Apple Health…');
     try {
-      const r = JSON.parse(await call('sync')), n = tally.neu.length;
+      const r = JSON.parse(await call('sync')), n = tally.neu.length; tally.bad += r.missed || 0;
       show(r.locked ? 'Unlock your iPhone and open Contour again. Apple Health is locked while the phone is.'
         : r.error ? 'Apple Health could not be read. ' + r.error
         : !r.found ? 'No workouts found. If you have some, open Settings, Health, Data Access & Devices, Contour, and turn everything on.'
         : (n ? `${n} new ${n === 1 ? 'activity' : 'activities'} added.` : tally.up ? 'Your latest workout was updated.' : 'Up to date.') + (tally.bad ? ` ${tally.bad} could not be read. Contour tries again next time.` : ''));
       if (n) app.say(app.added(tally.neu));
     } catch (e) { show('Apple Health could not be read. Close Contour and open it again.'); }
-    finally { app.redraw(); running = false; if (b) b.disabled = false; }
+    finally { app.redraw(); running = false; if (b) b.disabled = false; if (more) { more = false; setTimeout(sync, 1000); } }
   };
   window.contourHost = {
     ready(a) { app = a; first.then(() => { ready = true; sync(); }); },
@@ -110,6 +110,10 @@
     async days(text) { try { await app.days(toDays(JSON.parse(text))); return true; } catch (e) { return false; } },
     // the native screens change a document through here, so both sides stay the same
     async save(p, t) { await db.doc(p).set(JSON.parse(t)); return true; },
+    async edit(p, t) {
+      const s = await db.doc(p).get(); if (!s.exists) return false; const o = { ...s.data() }, c = JSON.parse(t); for (const k in c) if (c[k] === null) delete o[k]; else o[k] = c[k];
+      await db.doc(p).set(o); return true;
+    },
     async remove(p) { await db.doc(p).delete(); return true; },
     // the owner's comments go along when an activity continues under another name
     async talk(from, to) {
@@ -140,7 +144,7 @@
     },
     async look() { await sync(true); return true; },
     // the app came back to the front
-    wake() { if (ready) sync(); }
+    wake() { if (running) more = true; else if (ready) sync(); }
   };
   document.documentElement.classList.add('native');
   addEventListener('hashchange', () => call('at', { text: location.hash.slice(1) || 'runs' }).catch(() => {}));

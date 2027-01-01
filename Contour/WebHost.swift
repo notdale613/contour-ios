@@ -77,6 +77,17 @@ final class WebHost: NSObject, ObservableObject {
         load(); return true
     }
 
+    /// Changes only these fields, on what is stored at that very moment (NSNull removes one).
+    func edit(_ path: String, _ change: [String: Any]) async -> Bool {
+        guard let d = try? JSONSerialization.data(withJSONObject: change) else { return false }
+        if await engine("return await contourHost.edit(p, t)", ["p": path, "t": String(decoding: d, as: UTF8.self)]) { return true }
+        guard let was = try? await docs.get(path), var o = (try? JSONSerialization.jsonObject(with: Data(was.utf8))) as? [String: Any] else { return false }
+        for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
+        guard let new = try? JSONSerialization.data(withJSONObject: o) else { return false }
+        do { try await docs.set(path, String(decoding: new, as: UTF8.self)) } catch { return false }
+        load(); return true
+    }
+
     func remove(_ path: String) async -> Bool {
         if await engine("return await contourHost.remove(p)", ["p": path]) { return true }
         do { try await docs.delete(path) } catch { return false }
@@ -121,7 +132,7 @@ final class WebHost: NSObject, ObservableObject {
         let r = await health.sync(
             workout: { [weak self] json, i, n in await self?.hand("add", json, i, n) ?? false },
             days: { [weak self] json in await self?.hand("days", json, 0, 0) ?? false })
-        if r.error == nil, !r.locked { LiveLink.shared.fullSyncDone() }
+        if r.error == nil, r.missed == 0, !r.locked { LiveLink.shared.fullSyncDone() }
         return String(decoding: try JSONEncoder().encode(r), as: UTF8.self)
     }
 

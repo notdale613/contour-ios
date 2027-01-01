@@ -89,7 +89,7 @@ const phone = () => {
   await p.evaluate(() => { document.querySelector('#d-kind').value = 'hike'; document.querySelector('#d-time').value = '07:00'; document.querySelector('#d-save').click(); }); await p.waitForTimeout(1500);
   const hike = (await disk())['runs/' + late];
   // the title is written by the app at the very moment the route comes in
-  await p.evaluate(async id => { const o = JSON.parse(fake.S['runs/' + id]); o.title = 'Typed just now'; await contourHost.save('runs/' + id, JSON.stringify(o)); }, late);
+  await p.evaluate(id => contourHost.edit('runs/' + id, '{"title":"Typed just now","nothing":null}'), late);
   await p.evaluate(async () => { const w = JSON.parse(fake.w); for (let i = 0; i < 1200; i++) w.route.push([w.info.t0 + i * 1000, 51.6 + i * 1.4 / 111195, -0.1, 20]); await contourHost.add(JSON.stringify(w), 1, 1); });
   s = await disk(); const now = s['runs/' + late];
   ok('and a title typed at that moment', now && now.title === 'Typed just now', now);

@@ -125,6 +125,8 @@ final class Log: ObservableObject {
     @Published private(set) var talk: [String: [Remark]] = [:]
     /// Saved routes: the line of each, by its id.
     @Published private(set) var routes: [String: String] = [:]
+    /// The activity each saved route came from.
+    private(set) var origins: [String: String] = [:]
     @Published private(set) var loaded = false
     @Published private(set) var today = Day.text(.now)
     /// Changes when what is on a card reads differently although the activity is the same: a new day, other units.
@@ -156,7 +158,7 @@ final class Log: ObservableObject {
         timer = Task { try? await Task.sleep(for: .seconds(wait)); guard !Task.isCancelled else { return }; timer = nil; await load(); lastLoad = .now }
     }
 
-    private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings(), posts: [Post] = [], talk: [String: [Remark]] = [:], routes: [String: String] = [:] }
+    private struct All: Sendable { var runs: [Run] = [], health: [HealthDay] = [], plan: [Planned] = [], settings = Settings(), posts: [Post] = [], talk: [String: [Remark]] = [:], routes: [String: String] = [:], origins: [String: String] = [:] }
 
     /// Shows the owner's own change without waiting for the next look at everything.
     private func now() async { timer?.cancel(); timer = nil; await load(); lastLoad = .now }
@@ -176,7 +178,7 @@ final class Log: ObservableObject {
         // Tell the screens only about what really changed, so nothing on them is redrawn for no reason.
         if runs != a.runs { streakKept = nil; runs = a.runs }
         if health != a.health { health = a.health }; if plan != a.plan { plan = a.plan }; if settings != a.settings { settings = a.settings }
-        if posts != a.posts { posts = a.posts }; if talk != a.talk { talk = a.talk }; if routes != a.routes { routes = a.routes }; if !loaded { loaded = true }
+        if posts != a.posts { posts = a.posts }; if talk != a.talk { talk = a.talk }; origins = a.origins; if routes != a.routes { routes = a.routes }; if !loaded { loaded = true }
     }
 
     private nonisolated static func read(_ text: String) -> All {
@@ -202,7 +204,7 @@ final class Log: ObservableObject {
                 a.settings.clubs = (o["clubs"] as? [[String: Any]] ?? []).map { Club(id: s($0, "id"), name: s($0, "name"), place: s($0, "place"), link: s($0, "link")) }
                 a.settings.events = (o["events"] as? [[String: Any]] ?? []).map { Event(id: s($0, "id"), type: s($0, "type"), name: s($0, "name"), day: s($0, "day"), time: s($0, "time"), place: s($0, "place"), by: s($0, "by"), link: s($0, "link"), dist: n($0, "rd") ?? 0, weekly: (n($0, "wk") ?? 0) != 0) }
             case "posts": if let d = o["day"] as? String { a.posts.append(Post(id: id, day: d, time: o["time"] as? String ?? "", text: o["text"] as? String ?? "", photos: o["ph"] as? [String] ?? [], talk: (o["talk"] as? NSNumber)?.boolValue ?? true)) }
-            case "routes": if let l = o["line"] as? String { a.routes[id] = l }
+            case "routes": if let l = o["line"] as? String { a.routes[id] = l; if let r = o["run"] as? String { a.origins[id] = r } }
             case "talk": a.talk[id] = (o["list"] as? [[String: Any]] ?? []).enumerated().map { i, x in Remark(id: "\(i)", text: x["text"] as? String ?? "", at: Date(timeIntervalSince1970: n(x, "at") ?? 0)) }
             default: break
             }
@@ -225,10 +227,8 @@ final class Log: ObservableObject {
         writing = mine; return await mine.value
     }
     private func editNow(_ id: String, _ change: [String: Any]) async -> Bool {
-        guard let t = try? await DocStore.shared.get("runs/" + id), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { return false }
-        for (k, v) in change { if v is NSNull { o[k] = nil } else { o[k] = v } }
-        guard let d = try? JSONSerialization.data(withJSONObject: o) else { return false }
-        guard await WebHost.shared.save("runs/" + id, String(decoding: d, as: UTF8.self)) else { return false }
+        guard await WebHost.shared.edit("runs/" + id, change) else { return false }
+        guard let t = try? await DocStore.shared.get("runs/" + id), let o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { return false }
         // Shown at once. A look at everything that began before this is out of date; the next one is on its way.
         loads += 1
         if let r = Run(id: id, o), let i = runs.firstIndex(where: { $0.id == id }) { runs[i] = r }
@@ -311,12 +311,25 @@ final class Log: ObservableObject {
         return n > 0 ? n : nil
     }
 
-    func saved(_ r: Run) -> Bool { r.line.isEmpty ? r.keep : routes.values.contains(r.line) }
+    func saved(_ r: Run) -> Bool { r.line.isEmpty ? r.keep : !marks(r).isEmpty }
+    /// Its saved routes. One whose line changed, because the activity was cut, is still its own.
+    private func marks(_ r: Run) -> [String] { routes.filter { $0.value == r.line || origins[$0.key] == r.id }.map(\.key) }
     /// Saves the route of an activity under Maps, or takes it out again. One without a route only gets a mark.
     func bookmark(_ r: Run, _ track: Track?) async -> Bool {
         if r.line.isEmpty { return await edit(r.id, ["keep": r.keep ? NSNull() as Any : 1 as Any]) }
-        let old = routes.filter { $0.value == r.line }.map(\.key)
+        let old = marks(r)
         if !old.isEmpty { for k in old { if !(await WebHost.shared.remove("routes/" + k)) { return false } }; await now(); return true }
+        return await save("routes/rt\(Int(Date.now.timeIntervalSince1970 * 1000))", route(r, track))
+    }
+    /// After an activity was cut its saved route follows, under the name it had.
+    func renew(_ r: Run) async {
+        for k in marks(r) where routes[k] != r.line && !r.line.isEmpty {
+            guard let t = try? await DocStore.shared.get("routes/" + k), var o = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else { continue }
+            for (n, v) in route(r, await track(r.id)) where n != "name" { o[n] = v }
+            _ = await save("routes/" + k, o)
+        }
+    }
+    private func route(_ r: Run, _ track: Track?) -> [String: Any] {
         var path = r.line
         if let a = track?.la, let b = track?.lo, a.count == b.count, a.count > 1 {
             let step = Swift.max(1, a.count / 600), e = track?.e
@@ -329,7 +342,7 @@ final class Log: ObservableObject {
             }
             path = points.joined(separator: " ")
         }
-        return await save("routes/rt\(Int(Date.now.timeIntervalSince1970 * 1000))", ["name": String(r.name.prefix(60)), "kind": r.kind, "day": r.day, "dist": Int(r.dist.rounded()), "elev": Int((r.elev ?? 0).rounded()), "line": r.line, "path": path])
+        return ["run": r.id, "name": String(r.name.prefix(60)), "kind": r.kind, "day": r.day, "dist": Int(r.dist.rounded()), "elev": Int((r.elev ?? 0).rounded()), "line": r.line, "path": path]
     }
 
     // MARK: Totals

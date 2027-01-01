@@ -43,15 +43,19 @@ struct RoutePicture: View {
     let run: Run
     var height: CGFloat = 249
     @State private var image: UIImage?
-    private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; return c }()
+    private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; c.totalCostLimit = 90_000_000; return c }()
+    @AppStorage("picture") private var look = "standard"
 
+    private func key(_ w: CGFloat) -> NSString { "\(run.id) \(run.line.count) \(Int(w)) \(look)" as NSString }
     var body: some View {
         GeometryReader { g in
             ZStack {
                 Color(.tertiarySystemBackground)
-                if let image { Image(uiImage: image).resizable().scaledToFill() }
+                if let image = image ?? Self.cache.object(forKey: key(g.size.width)) { Image(uiImage: image).resizable().scaledToFill() }
             }
-            .task(id: run.line) { await draw(g.size) }
+            .task(id: look + run.line) { await draw(g.size) }
+            // given back when it scrolls away, the newest ones stay in the cache
+            .onDisappear { image = nil }
         }
         .frame(height: height * U)
         .clipped()
@@ -59,19 +63,22 @@ struct RoutePicture: View {
     }
 
     private func draw(_ size: CGSize) async {
-        let path = run.path, key = "\(run.id) \(run.line.count) \(Int(size.width)) \(UserDefaults.standard.string(forKey: "picture") ?? "")" as NSString
-        guard path.count > 1, size.width > 10 else { return }
+        guard size.width > 10 else { return }
+        let key = key(size.width), run = run, calm = look != "satellite"
         if let have = Self.cache.object(forKey: key) { image = have; return }
+        let path = await Task.detached(priority: .userInitiated) { run.path }.value
+        guard path.count > 1, !Task.isCancelled else { return }
         let o = MKMapSnapshotter.Options()
         let line = MKPolyline(coordinates: path, count: path.count), b = line.boundingMapRect
         let pad = max(b.width, b.height, 800) * 0.2
         o.mapRect = b.insetBy(dx: -pad, dy: -pad); o.size = size
-        if UserDefaults.standard.string(forKey: "picture") == "satellite" { o.preferredConfiguration = MKHybridMapConfiguration() } else { o.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted) }
+        if !calm { o.preferredConfiguration = MKHybridMapConfiguration() } else { o.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted) }
         o.traitCollection = UITraitCollection(userInterfaceStyle: .dark)
         o.pointOfInterestFilter = .excludingAll
         guard let shot = try? await MKMapSnapshotter(options: o).start(), !Task.isCancelled else { return }
-        let calm = UserDefaults.standard.string(forKey: "picture") != "satellite"
-        let made = UIGraphicsImageRenderer(size: size).image { _ in
+        let sharp = UIGraphicsImageRendererFormat.preferred()
+        // painted away from the screen, so the feed keeps moving
+        let made = await Task.detached(priority: .userInitiated) { UIGraphicsImageRenderer(size: size, format: sharp).image { _ in
             shot.image.draw(at: .zero)
             // calmer colours, like the map of the activity itself
             if calm { UIColor(white: 0.5, alpha: 0.4).setFill(); UIRectFillUsingBlendMode(CGRect(origin: .zero, size: size), .saturation); UIColor(red: 0.067, green: 0.039, blue: 0.055, alpha: 1).setFill(); UIRectFillUsingBlendMode(CGRect(origin: .zero, size: size), .plusLighter) }
@@ -80,8 +87,9 @@ struct RoutePicture: View {
             p.lineCapStyle = .round; p.lineJoinStyle = .round
             p.lineWidth = 4; UIColor(white: 0.08, alpha: 0.85).setStroke(); p.stroke()
             p.lineWidth = 2.4; UIColor(red: 0.84, green: 0.25, blue: 0.03, alpha: 1).setStroke(); p.stroke()
-        }
-        Self.cache.setObject(made, forKey: key); image = made
+        } }.value
+        Self.cache.setObject(made, forKey: key, cost: Int(made.size.width * made.size.height * made.scale * made.scale) * 4)
+        if !Task.isCancelled { image = made }
     }
 }
 

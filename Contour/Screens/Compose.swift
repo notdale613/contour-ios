@@ -191,7 +191,7 @@ struct AddView: View {
             .bar("Add Activity").disabled(busy)
             .task(id: picked) { await fetch() }
             .onDisappear { Kept.items = [:] }
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white).disabled(busy) } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cancel") { if sec > 0 || !title.isEmpty || !notes.isEmpty || !pictures.isEmpty || !dist.isEmpty || !climb.isEmpty || !beats.isEmpty { leaving = true } else { dismiss() } }.foregroundStyle(.white).disabled(busy) } }
             .alert("Discard this activity?", isPresented: $leaving) { Button("Discard", role: .destructive) { dismiss() }; Button("Keep Writing", role: .cancel) {} }
         }
     }

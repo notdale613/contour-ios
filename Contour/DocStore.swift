@@ -79,7 +79,7 @@ actor DocStore {
     /// Writes every document into one file.
     func backup() throws -> URL {
         // Written piece by piece: with many photos the whole log would not fit in memory.
-        let fm = FileManager.default, day = Date.now.formatted(.iso8601.year().month().day()), out = fm.temporaryDirectory.appending(path: "Contour backup \(day).json")
+        let fm = FileManager.default, day = Day.text(.now), out = fm.temporaryDirectory.appending(path: "Contour backup \(day).json")
         try Data().write(to: out); let h = try FileHandle(forWritingTo: out); defer { try? h.close() }
         func line(_ t: String) throws -> Data { try JSONEncoder().encode(t) }
         try h.write(contentsOf: Data(#"{"contour":2,"phone":"#.utf8) + line(Self.phone) + Data(#","docs":{"#.utf8))
