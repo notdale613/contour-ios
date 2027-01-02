@@ -79,8 +79,8 @@ nav a[aria-current]{color:var(--mag);font-weight:600}nav img{width:34px;height:3
  <div class="il"><div class="lr"><label for="d-shoe">Shoes</label><select id="d-shoe"></select></div><div class="lr"><label for="d-tag">Mark as</label><select id="d-tag"><option value="">Not marked</option><option value="race">Race</option><option value="long">Long run</option><option value="workout">Workout</option></select></div><div class="lr"><label for="d-rpe">How hard it felt</label><select id="d-rpe"><option value="">Not set</option><option value="1">1, barely anything</option><option>2</option><option value="3">3, easy</option><option>4</option><option value="5">5, moderate</option><option>6</option><option value="7">7, hard</option><option>8</option><option value="9">9, very hard</option><option value="10">10, all out</option></select></div></div>
  <div class="il"><div class="lr"><label for="d-day">Date</label><input type="date" id="d-day"></div><div class="lr"><label for="d-time">Start time</label><input type="time" id="d-time"></div><div class="lr" id="d-tw"><label for="d-temp">Temperature (<span id="d-tu"></span>)</label><input id="d-temp" placeholder="Not set" autocomplete="off"></div><div class="lr"><label for="d-kind">Type</label><select id="d-kind"><option value="run">Run</option><option value="walk">Walk</option><option value="hike">Hike</option><option value="ride">Ride</option><option value="swim">Swim</option><option value="soccer">Soccer</option><option value="strength">Strength</option><option value="other">Other</option></select></div><div id="d-man"><div class="lr"><label for="d-dist">Distance (<span class="u"></span>)</label><input id="d-dist" inputmode="decimal"></div><div class="lr"><label for="d-dur">Time</label><input id="d-dur" placeholder="h:mm:ss"></div></div></div>
  <div class="il pht"><div class="lr"><span>Photos</span><div id="d-ph"></div></div></div><p class="s ft">Up to six. They are made smaller and kept in your private log.</p><input type="file" id="d-pf" accept="image/*" multiple hidden aria-label="Choose a photo">
- <div class="il" id="d-x2"><button class="lr pn" id="d-pic"><span>Save a picture</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-cut" aria-expanded="false" aria-controls="d-tr"><span>Cut the start or end</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-full"><span>Bring back the full run</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-rt"><span>Save route</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-out"><span>Save as a file</span><img src="img/g-go.webp" alt="" width="16" height="16"></button></div>
-<div class="il trp" id="d-tr" hidden><div id="tr-p"></div><p id="tr-n" aria-live="polite"></p><label for="tr-a"><span>Cut from the start</span><output id="tr-ao"></output></label><input type="range" id="tr-a" min="0" max="1000" value="0"><label for="tr-b"><span>Cut from the end</span><output id="tr-bo"></output></label><input type="range" id="tr-b" min="0" max="1000" value="0"><div class="act"><button id="tr-s">Save the shorter run</button><button class="q" id="tr-c">Cancel</button></div><p class="s ft">The full run is kept, so you can bring it back.</p></div>
+ <div class="il" id="d-x2"><button class="lr pn" id="d-pic"><span>Save a picture</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-cut" aria-expanded="false" aria-controls="d-tr"><span>Cut the start or end</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-full"><span>Bring back the full activity</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-rt"><span>Save route</span><img src="img/g-go.webp" alt="" width="16" height="16"></button><button class="lr pn" id="d-out"><span>Save as a file</span><img src="img/g-go.webp" alt="" width="16" height="16"></button></div>
+<div class="il trp" id="d-tr" hidden><div id="tr-p"></div><p id="tr-n" aria-live="polite"></p><label for="tr-a"><span>Cut from the start</span><output id="tr-ao"></output></label><input type="range" id="tr-a" min="0" max="1000" value="0"><label for="tr-b"><span>Cut from the end</span><output id="tr-bo"></output></label><input type="range" id="tr-b" min="0" max="1000" value="0"><div class="act"><button id="tr-s">Save the shorter activity</button><button class="q" id="tr-c">Cancel</button></div><p class="s ft">The full activity is kept, so you can bring it back.</p></div>
 <div class="act"><button class="pn rd" id="d-del">Delete run</button></div></div></section>
 </main>
 
@@ -1312,7 +1312,7 @@ function vMark() { const r = runs.find(x => x.id === cur), b = $('d-sh'); if (!r
 $('d-sh').onclick = () => { const r = runs.find(x => x.id === cur); if (r && r.line) { const w = markOf(r); if (w) return rtSheet(w.id); return $('d-rt').onclick(); } if (r) { let on = 0; tapRun(r.id, o => { if (o.keep) delete o.keep; else on = o.keep = 1; }).then(ok => { if (ok) { vMark(); say(on ? 'Saved. Find it under Activities, Saved.' : 'Removed from saved.'); } }); vMark(); } };
 $('d-back').onclick = () => { trail.pop(); location.hash = trail.length ? 'run-' + trail.at(-1) : from; };
 let edWas = null;
-function fillEd(r) { edWas = { ...r }; $('d-name').value = r.title || ''; $('d-notes').value = r.notes || ''; $('d-rpe').value = r.rpe || ''; $('d-tag').value = r.tag || ''; $('d-err').textContent = ''; $('d-day').value = r.day; $('d-time').value = r.time || ''; $('d-kind').value = r.kind; $('d-tw').hidden = r.temp != null && !r.tt; $('d-tu').textContent = inC() ? '°C' : '°F'; $('d-temp').value = r.temp == null ? '' : parseInt(tempT(r.temp)); $('d-man').hidden = !!r.line; $('d-dist').value = r.dist ? dist(r.dist) : ''; $('d-dur').value = clock(r.sec); $('d-shoe').innerHTML = '<option value="">None</option>' + (cfg.shoes || []).filter(x => !x.gone || x.id === r.shoe).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''); $('d-shoe').value = r.shoe || ''; $('d-del').textContent = 'Delete run'; $('d-save').textContent = 'Save'; document.querySelectorAll('#d-ed .u').forEach(e => e.textContent = un()); fillX(r); fillPh(r); }
+function fillEd(r) { edWas = { ...r }; $('d-name').value = r.title || ''; $('d-notes').value = r.notes || ''; $('d-rpe').value = r.rpe || ''; $('d-tag').value = r.tag || ''; $('d-err').textContent = ''; $('d-day').value = r.day; $('d-time').value = r.time || ''; $('d-kind').value = r.kind; $('d-tw').hidden = r.temp != null && !r.tt; $('d-tu').textContent = inC() ? '°C' : '°F'; $('d-temp').value = r.temp == null ? '' : parseInt(tempT(r.temp)); $('d-man').hidden = !!r.line; $('d-dist').value = r.dist ? dist(r.dist) : ''; $('d-dur').value = clock(r.sec); $('d-shoe').innerHTML = '<option value="">None</option>' + (cfg.shoes || []).filter(x => !x.gone || x.id === r.shoe).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''); $('d-shoe').value = r.shoe || ''; $('d-del').textContent = window.contourHost ? 'Delete activity' : 'Delete run'; $('d-save').textContent = 'Save'; document.querySelectorAll('#d-ed .u').forEach(e => e.textContent = un()); fillX(r); fillPh(r); }
 // ---------- cutting the start or end off a run ----------
 // ---------- photos on a run ----------
 const pics = new Map(), photo = async i => { if (pics.has(i)) return pics.get(i); if (!db) return null; const s = await db.doc('photos/' + i).get(), d = s.exists ? s.data().d : null, ok = typeof d === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d) ? d : null; if (ok) { pics.set(i, ok); if (pics.size > 12) pics.delete(pics.keys().next().value); } return ok; };
@@ -1362,7 +1362,7 @@ function trShow() {
 }
 $('d-cut').onclick = async () => {
   const r = runs.find(x => x.id === cur), p = $('d-tr'); if (!r) return; if (!p.hidden) { p.hidden = true; $('d-cut').setAttribute('aria-expanded', 'false'); return; }
-  let f = null; try { f = await fullDoc(r.id); } catch (e) { $('d-err').textContent = 'Could not load the full run. Try again.'; return; } if (cur !== r.id) return;
+  let f = null; try { f = await fullDoc(r.id); } catch (e) { $('d-err').textContent = 'Could not load the full activity. Try again.'; return; } if (cur !== r.id) return;
   tw = f ? { k: f, r: { ...r, ...f.o } } : { k: tracks.get(r.id), r: whole(r) }; tw.from = r; delete tw.r.cut; const k = tw.k, end = k.t.at(-1), inv = s => Math.round(Math.sqrt(Math.max(0, Math.min(1, s / (end - 60)))) * 1000);
   $('tr-a').value = r.cut ? inv(r.cut.a) : 0; $('tr-b').value = r.cut ? inv(end - r.cut.b) : 0;
   const N = 100, V = Array.from({ length: N }, () => [0, 0]); for (let i = 1; i < k.t.length; i++) { const b = V[Math.min(N - 1, Math.floor(k.t[i] / end * N))]; if (k.d) { b[0] += k.d[i] - k.d[i - 1]; b[1] += k.t[i] - k.t[i - 1]; } else if (k.h[i]) { b[0] += k.h[i]; b[1]++; } }
@@ -1373,13 +1373,18 @@ $('d-cut').onclick = async () => {
 $('tr-a').oninput = $('tr-b').oninput = e => { const T = tw.k.t, o = e.target.id === 'tr-a' ? 'tr-b' : 'tr-a'; for (let n = 0; n < 60; n++) { const [i, j] = cutAt(); if (T[j] - T[i] >= 60) break; $(o).value = Math.max(0, $(o).value - 25); } trShow(); };
 $('tr-c').onclick = () => { $('d-tr').hidden = true; $('d-cut').setAttribute('aria-expanded', 'false'); };
 const reSeg = async (r, k) => { for (const g of segs) if (g.efforts && g.efforts[r.id] || !g.kind || g.kind === r.kind) { const e = C.segTimes(k, g), was = (g.efforts || {})[r.id]; if (!e.length && !was || JSON.stringify(e) === JSON.stringify(was)) continue; g.efforts = { ...g.efforts }; if (e.length) g.efforts[r.id] = e; else delete g.efforts[r.id]; const { id, ...body } = g; await put('segs/' + id, body); } };
-const cutFail = e => { $('d-err').textContent = e.code === 'quota_exceeded' ? 'Your log is full. Delete some old activities first.' : 'Could not save. Check your connection and try again.'; };
+const cutFail = e => { $('d-err').textContent = e.code === 'quota_exceeded' ? 'Your log is full. Delete some old activities first.' : window.contourHost ? 'Could not save. Try again.' : 'Could not save. Check your connection and try again.'; };
 const reopen = (id, t) => { closeEd(); cur = null; vRun(id); say(t); };
-// While a run is being shortened its name is kept. When the app was closed halfway, the full track goes back the next time.
+// While a run is being shortened or made whole its name is kept. When that stopped halfway, the next start makes the track fit the run again.
 const trimmed = () => db.doc('config/trim').delete().catch(() => {});
 const mend = async () => {
   const s = await db.doc('config/trim').get(); if (!s.exists) return; const { id } = s.data(), r = await stored(id);
-  if (r && !r.cut) { const f = await fullDoc(id); if (f) { const { o, ...k } = f; await put('tracks/' + id, k); tracks.delete(id); await db.doc('tracks/' + id + '-full').delete(); } }
+  const f = r && await fullDoc(id);
+  if (f) {
+    const { o, ...k } = f, at = s => k.t.reduce((b, t, i) => Math.abs(t - s) < Math.abs(k.t[b] - s) ? i : b, 0);
+    await put('tracks/' + id, r.cut ? C.trim({ ...r, ...o }, k, at(r.cut.a), at(r.cut.b)).track : k); tracks.delete(id);
+    if (!r.cut) await db.doc('tracks/' + id + '-full').delete();
+  }
   await trimmed();
 };
 $('tr-s').onclick = async () => {
@@ -1388,17 +1393,17 @@ $('tr-s').onclick = async () => {
     const cutWas = tracks.get(r.id), { i, j, k, r: base } = tw, { run, track } = C.trim(base, k, i, j), o = {}; for (const f of TF) if (base[f] != null) o[f] = base[f];
     if (base.time) { const d = new Date(base.day + 'T' + base.time); d.setSeconds(k.t[i]); run.time = C.localTime(d); } run.cut = { a: k.t[i], b: k.t[j], o }; run.beats = track.h.some(Boolean) ? 1 : 0;
     // the full run is safe before anything shorter is written
-    await put('tracks/' + r.id + '-full', { ...k, o }); if (!r.cut) await put('config/trim', { id: r.id }); await put('tracks/' + r.id, track); tracks.set(r.id, track); if (await saveRun(run, tw.from)) { await reSeg(run, track); reopen(r.id, 'Saved the shorter run'); }
+    await put('tracks/' + r.id + '-full', { ...k, o }); await put('config/trim', { id: r.id }); await put('tracks/' + r.id, track); tracks.set(r.id, track); if (await saveRun(run, tw.from)) { await trimmed(); await reSeg(run, track); reopen(r.id, 'Saved the shorter activity'); }
     // the run itself did not save, so its old detail goes back
-    else { const was = cutWas || k; tracks.set(r.id, was); try { await put('tracks/' + r.id, was); if (!r.cut) await db.doc('tracks/' + r.id + '-full').delete(); } catch (e) { } }
-  } catch (e) { cutFail(e); } await trimmed(); b.disabled = false;
+    else { const was = cutWas || k; tracks.set(r.id, was); try { await put('tracks/' + r.id, was); if (!r.cut) await db.doc('tracks/' + r.id + '-full').delete(); await trimmed(); } catch (e) { } }
+  } catch (e) { cutFail(e); } b.disabled = false;
 };
 $('d-full').onclick = async () => {
   const r = runs.find(x => x.id === cur), b = $('d-full'); if (!r || !r.cut || b.disabled) return; b.disabled = true;
   try {
     const f = await fullDoc(r.id); if (!f) throw Error('gone'); const { o, ...k } = f, n = { ...r }, cutWas = tracks.get(r.id); for (const x of TF) if (o[x] != null) n[x] = o[x]; else delete n[x]; delete n.cut; n.beats = k.h.some(Boolean) ? 1 : 0;
-    await put('tracks/' + r.id, k); tracks.set(r.id, k); if (await saveRun(n, r)) { await db.doc('tracks/' + r.id + '-full').delete(); await reSeg(n, k); reopen(r.id, 'The full run is back'); }
-    else if (cutWas) { tracks.set(r.id, cutWas); try { await put('tracks/' + r.id, cutWas); } catch (e) { } }
+    await put('config/trim', { id: r.id }); await put('tracks/' + r.id, k); tracks.set(r.id, k); if (await saveRun(n, r)) { await trimmed(); await db.doc('tracks/' + r.id + '-full').delete(); await reSeg(n, k); reopen(r.id, 'The full activity is back'); }
+    else if (cutWas) { tracks.set(r.id, cutWas); try { await put('tracks/' + r.id, cutWas); await trimmed(); } catch (e) { } }
   } catch (e) { cutFail(e); } b.disabled = false;
 };
 // ---------- one run as a file ----------
@@ -1588,6 +1593,7 @@ $('d-save').onclick = async () => {
   const at = q => +new Date(q.day + 'T' + (q.time || '12:00')); if (r.ts && r.time && o.time && at(o) !== at(r)) o.mv = (r.mv || 0) + (at(o) - at(r)) / 1000;
   // what the owner corrected stays when the watch sends the rest of the activity later
   if (o.kind !== r.kind) o.kk = 1; if (o.shoe) delete o.ns; else if (r.shoe) o.ns = 1;
+  if (r.ts) { if (o.dist !== r.dist) o.dk = 1; if (o.sec !== r.sec) o.sk = 1; }
   if (await saveRun(o)) { closeEd(); say('Saved'); vRun(o.id); }
 };
 // What was deleted is written down first, so it can not come back from Apple Health, and everything about it is read before the list forgets it.
@@ -1719,7 +1725,7 @@ const aimed = () => { const p = recent(); return C.aim(cfg.goal, p ? predT(p) : 
 const planOpts = keep => { const p = recent(); return { today: today(), race: cfg.race, dist: rc().m, goal: cfg.goal, runs, z: cfg.z, U: U(), u: un(), th: thrP(p), pred: p ? predT(p) : 0, longDay: cfg.lday ?? undefined, days: cfg.rdays || undefined, keep }; };
 const mi1 = m => dist(m, 1).replace(/\.0$/, ''), DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], dots = (id, t) => `<button class="rb gl wm" data-wi="${esc(id)}" aria-label="Change ${esc(t)}"><img src="img/g-dots.webp" alt="" width="21" height="21"></button>`;
 // a saved plan keeps the words it was made with, so its distances and paces are turned into the unit in use now
-const inU = s => { const km = cfg.unit === 'km', f = MI / 1000, h = n => Math.max(.5, Math.round(n * 2) / 2), p = t => { const [m, c] = t.split(':'), v = Math.round((m * 60 + +c) * (km ? 1 / f : f) / 5) * 5; return clock(v); };
+const inU = s => { const km = cfg.unit === 'km', f = MI / 1000, h = n => Math.round(n * 10) / 10, p = t => { const [m, c] = t.split(':'), v = Math.round((m * 60 + +c) * (km ? 1 / f : f) / 5) * 5; return clock(v); };
   s = s.replace(km ? /(\d+:\d\d)(?: to (\d+:\d\d))? a mile/g : /(\d+:\d\d)(?: to (\d+:\d\d))? a km/g, (_, a, b) => p(a) + (b ? ' to ' + p(b) : '') + (km ? ' a km' : ' a mile'));
   return km ? s.replace(/x half mile/g, 'x 800 m').replace(/x quarter mile/g, 'x 400 m').replace(/(\d+(?:\.\d+)?) miles?\b/g, (_, n) => h(n * f) + ' km') : s.replace(/x 800 m\b/g, 'x half mile').replace(/x 400 m\b/g, 'x quarter mile').replace(/(\d+(?:\.\d+)?) km\b/g, (_, n) => { const v = h(n / f); return v + (v === 1 ? ' mile' : ' miles'); }); };
 const wT = x => x.auto || x.note ? inU(x.title) : x.title, wN = x => inU(x.note || '');
@@ -2224,7 +2230,9 @@ async function tapRun(id, f) {
   if (await saveRun(o, r)) return true;
   if (!lineUp.has(id)) runs = runs.map(x => x.id === id ? r : x); return false;
 }
-async function saveRun1(r, last, from) {
+const turn = (id, f) => window.contourHost ? contourHost.turn('runs/' + id, f) : f();
+const saveRun1 = (r, last, from) => turn(r.id, () => saveRun2(r, last, from));
+async function saveRun2(r, last, from) {
   try {
     const now = from && await stored(r.id), same = k => JSON.stringify(r[k]) === JSON.stringify(from[k]);
     if (now) { r = { ...r }; for (const k of new Set([...Object.keys(now), ...Object.keys(from)])) if (same(k)) { if (now[k] === undefined) delete r[k]; else r[k] = now[k]; } }
@@ -2241,17 +2249,18 @@ async function store(a, inbox) {
   let old = runs.find(r => r.id === a.id) || runs.find(r => r.ts && one(r)) || runs.find(rough) || runs.find(one); { const q = await now(old ? old.id : a.id); if (q) { runs = old ? runs.map(r => r.id === old.id ? q : r) : runs.concat(q); old = q; } }
   const beats = !!(a.track && a.track.h.some(Boolean));
   // calories and weather can arrive with a later import of a run that is otherwise complete
-  const more = old ? ['cal', 'temp', 'hum'].filter(k => n[k] != null && (old[k] == null || k === 'temp' && old.tt) && !(old.cut && k === 'cal')) : [], top = async () => { if (!more.length) return ['skip', old.id]; const x = { ...old }; for (const k of more) { x[k] = n[k]; if (k === 'temp') delete x.tt; } if (db) await put('runs/' + x.id, strip(x)); runs = runs.map(r => r.id === old.id ? x : r); return ['up', old.id]; };
+  const more = old ? ['cal', 'temp', 'hum'].filter(k => n[k] != null && (old[k] == null || k === 'temp' && old.tt) && !(old.cut && k === 'cal')) : [], top = async () => { if (!more.length) return ['skip', old.id]; await turn(old.id, async () => { const x = { ...await now(old.id) || old }; for (const k of more) { x[k] = n[k]; if (k === 'temp') delete x.tt; } if (db) await put('runs/' + x.id, strip(x)); runs = runs.map(r => r.id === old.id ? x : r); }); return ['up', old.id]; };
   if (old && old.cut) return top();          // shortened by hand: leave it that way
   if (old) {
-    const typed = !old.tr && (!old.ts || old.src === 'timer'), better = inbox ? typed || old.src === 'inbox' && (n.dist > old.dist * 1.03 || !!n.hr && !old.hr && n.dist > old.dist * .95) : !a.track ? false : old.line && !n.line ? false : n.dist > old.dist * 1.1 && n.sec > old.sec * 1.1 || !old.tr || !old.line && !!n.line || old.src === 'inbox' || beats && old.beats === 0 || !!n.laps && !old.laps || !!n.cad && !old.cad || !!n.pow && !old.pow;
+    const typed = !old.tr && (!old.ts || old.src === 'timer'), better = inbox ? typed || old.src === 'inbox' && (n.dist > old.dist * 1.03 || !!n.hr && !old.hr && n.dist > old.dist * .95) : !a.track ? false : old.line && !n.line ? false : !old.dk && !old.sk && n.dist > old.dist * 1.1 && n.sec > old.sec * 1.1 || !old.tr || !old.line && !!n.line || old.src === 'inbox' || beats && old.beats === 0 || !!n.laps && !old.laps || !!n.cad && !old.cad || !!n.pow && !old.pow;
     if (!better) return top();
   }
   const r = { ...n, id: a.id }; if (inbox) r.src = 'inbox';
-  if (old) { r.title = old.title || r.title; for (const k of ['notes', 'shoe', 'rpe', 'fav', 'keep', 'ai', 'tag', 'ph', 'mus', 'kk', 'ns']) if (old[k]) r[k] = old[k]; if (old.kk) r.kind = old.kind; if (old.mv) for (const k of ['day', 'time', 'mv']) r[k] = old[k]; if (old.tt && r.temp == null) r.tt = 1; for (const k of ['cal', 'temp', 'hum']) if (r[k] == null && old[k] != null) r[k] = old[k]; for (const k of ['hr', 'max', 'elev', 'dist']) if (!r[k] && old[k]) r[k] = old[k]; }
+  if (old) { r.title = old.title || r.title; for (const k of ['notes', 'shoe', 'rpe', 'fav', 'keep', 'ai', 'tag', 'ph', 'mus', 'kk', 'ns', 'dk', 'sk']) if (old[k]) r[k] = old[k]; if (old.kk) r.kind = old.kind; if (old.dk) r.dist = old.dist; if (old.sk) r.sec = old.sec; if (old.mv) for (const k of ['day', 'time', 'mv']) r[k] = old[k]; if (old.tt && r.temp == null) r.tt = 1; for (const k of ['cal', 'temp', 'hum']) if (r[k] == null && old[k] != null) r[k] = old[k]; for (const k of ['hr', 'max', 'elev', 'dist']) if (!r[k] && old[k]) r[k] = old[k]; }
   wear(r); if (a.track) { r.tr = 1; r.beats = beats ? 1 : 0; tracks.set(a.id, a.track); await put('tracks/' + a.id, a.track); }
+  return turn(old ? old.id : r.id, async () => {
   // what the owner changed while the track was being written
-  if (old) { const q = await now(old.id); if (q) for (const k of ['title', 'notes', 'shoe', 'rpe', 'fav', 'keep', 'tag', 'ph', 'mus', 'kind', 'kk', 'ns', 'day', 'time', 'mv']) if (JSON.stringify(q[k]) !== JSON.stringify(old[k])) { if (q[k] == null) delete r[k]; else r[k] = q[k]; } }
+  if (old) { const q = await now(old.id); if (q) for (const k of ['title', 'notes', 'shoe', 'rpe', 'fav', 'keep', 'tag', 'ph', 'mus', 'kind', 'kk', 'ns', 'day', 'time', 'mv', 'dk', 'sk', ...(q.dk ? ['dist'] : []), ...(q.sk ? ['sec'] : [])]) if (JSON.stringify(q[k]) !== JSON.stringify(old[k])) { if (q[k] == null) delete r[k]; else r[k] = q[k]; } }
   // a file can cover several pieces the phone had split up
   const drop = runs.filter(x => x.id !== r.id && (old && x.id === old.id || !inbox && x.src === 'inbox' && rough(x)));
   { const ph = [...new Set([...(r.ph || []), ...drop.flatMap(x => x.ph || [])])]; if (ph.length) r.ph = ph.slice(0, 6); if (db) for (const p of ph.slice(6)) await db.doc('photos/' + p).delete(); }
@@ -2259,6 +2268,7 @@ async function store(a, inbox) {
   runs = runs.filter(x => x.id !== r.id && !drop.some(y => y.id === x.id)).concat(r); order();
   if (a.track) for (const g of segs) if (!g.kind || g.kind === n.kind) { const e = C.segTimes(a.track, g), stale = drop.some(x => g.efforts && g.efforts[x.id]); if (e.length || stale) { g.efforts = { ...g.efforts }; for (const x of drop) delete g.efforts[x.id]; if (e.length) g.efforts[a.id] = e; const { id: gid, ...body } = g; await put('segs/' + gid, body); } }
   return [old ? 'up' : 'new', a.id];
+  });
 }
 let busy = false, late = null, onRuns = null;
 // a change that arrived while saving is looked at a moment later, once our own writes are in it

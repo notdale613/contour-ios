@@ -32,7 +32,7 @@ const phone = () => {
   const op = {
     all: () => JSON.stringify(Object.fromEntries(Object.entries(S).filter(([k]) => !k.startsWith('tracks/') && !k.startsWith('photos/')))),
     get: m => S[m.path] || '',
-    set: m => { if (!/^[A-Za-z0-9_-]{1,120}\/[A-Za-z0-9_-]{1,120}$/.test(m.path)) throw Error('path ' + m.path); S[m.path] = m.text; keep(); return true; },
+    set: m => { if (fake.full && fake.full(m.path)) throw Error('full'); if (!/^[A-Za-z0-9_-]{1,120}\/[A-Za-z0-9_-]{1,120}$/.test(m.path)) throw Error('path ' + m.path); S[m.path] = m.text; keep(); return true; },
     del: m => { delete S[m.path]; keep(); return true; },
     copy: m => { fake.clip = m.text; return true; },
     at: m => { fake.at = m.text; return true; }, status: () => true,
@@ -43,7 +43,7 @@ const phone = () => {
       if (fake.none) return JSON.stringify({ found: 0, locked: false });
       let i = 0; for (const w of W) fake.log.push(await contourHost.add(JSON.stringify(w), ++i, W.length));
       const d = W[0].info.day, a = W[0].info.t0, H = 36e5, n = new Date(d + 'T12:00Z'), e = new Date(n - 24 * H).toISOString().slice(0, 10);
-      fake.log.push(await contourHost.days(JSON.stringify({ rhr: [[d, 52]], vo2: [[d, 47.33]], hrv: [[d, 60], [d, 70]], sleep: [[a - 9 * H, a - 2 * H, d], [a - 8 * H, a - 3 * H, d], [a - 32 * H, a - 30 * H, e]], from: d })));
+      fake.log.push(await contourHost.days(JSON.stringify({ rhr: [[d, 52]], vo2: [[d, 47.33]], hrv: [[d, 60], [d, 70]], sleep: [[a - 9 * H - 16 * 6e4, a - 2 * H, d], [a - 8 * H, a - 3 * H, d], [a - 32 * H, a - 30 * H, e]], from: d })));
       return JSON.stringify({ found: W.length, locked: false });
     }
   };
@@ -69,7 +69,7 @@ const phone = () => {
   ok('weight training', by('strength').length === 1 && by('strength')[0].cal === 360, by('strength'));
   ok('other sports', by('other').length === 1);
   const h = Object.values(s).find(v => v.days), d = h && Object.values(h.days).find(x => x.sleep);
-  ok('daily numbers, sleep not counted twice', d && d.rhr === 52 && d.vo2 === 47.3 && d.hrv === 65 && d.sleep === 7, h);
+  ok('daily numbers, sleep not counted twice', d && d.rhr === 52 && d.vo2 === 47.3 && d.hrv === 65 && Math.round(d.sleep * 60) === 436, h);
   ok('a night cut off by the window is left as it was', h && Object.values(h.days).filter(x => x.sleep).length === 1, h);
   const open = await p.evaluate(() => { const q = Core.plan({ today: '2027-01-04', race: '2027-04-04', dist: 42195, goal: 0, runs: [], z: [120, 145, 160, 175] }); return { ok: q.ok, n: q.items.length, text: q.items.map(x => x.title + ' ' + x.note).join(' '), level: q.level, last: q.items.at(-1).note }; });
   ok('a race without a goal time gets a plan with real paces', open.ok && open.n > 20 && !/\b0:00|NaN|Infinity/.test(open.text) && /^No goal time yet/.test(open.last), open);
@@ -128,6 +128,19 @@ const phone = () => {
   await p.evaluate(id => contourHost.tools(id), rid); await p.evaluate(() => document.querySelector('#d-full').click()); await p.waitForTimeout(900);
   s = await disk(); ok('and whole again', !s['runs/' + rid].cut && s['runs/' + rid].sec === both.sec && s['runs/' + rid].title === 'While shortening' && !s['tracks/' + rid + '-full'], s['runs/' + rid]);
   await p.evaluate(() => contourHost.drop(Object.keys(fake.S).filter(k => k.startsWith('runs/')).sort((a, b) => JSON.parse(fake.S[a]).ts - JSON.parse(fake.S[b]).ts)[0].slice(5))); await p.waitForTimeout(300);
+  // a distance and time the owner corrected stay, also when Apple Health hands the workout over again
+  const mill = t.k.slice(5); await p.evaluate(id => { location.hash = 'run-' + id; }, mill); await p.evaluate(id => contourHost.tools(id), mill); await p.waitForTimeout(200);
+  await p.evaluate(() => { document.querySelector('#d-dist').value = '2'; document.querySelector('#d-dur').value = '20:00'; document.querySelector('#d-save').click(); }); await p.waitForTimeout(700);
+  await p.evaluate(() => contourHost.look()); await p.waitForTimeout(1200); s = await disk(); const fixed = s['runs/' + mill];
+  ok('a corrected distance and time stay', fixed.sec === 1200 && Math.abs(fixed.dist - 3219) < 2 && s['tracks/' + mill], fixed);
+  // a title written at any moment while a better copy comes in: both stay
+  const torn2 = await p.evaluate(async () => {
+    const out = []; for (let i = 0; i < 14; i++) {
+      const w = fake.work('walk', 60 + i, 5, { move: 1, v: 1.4 }); await contourHost.add(JSON.stringify(w), 1, 1); const id = Object.keys(fake.S).filter(k => k.startsWith('runs/')).map(k => k.slice(5)).find(k => Math.abs(+k.slice(1) * 1000 - w.info.t0) < 2000);
+      for (let n = 0; n < 300; n++) w.route.push([w.info.t0 + n * 1000, 51.5 + n * 1.4 / 111195, -0.12, 20]); fake.slow = 4; const more = contourHost.add(JSON.stringify(w), 1, 1); await new Promise(r => setTimeout(r, i * 1.5)); const said = await contourHost.edit('runs/' + id, '{"title":"Now"}'); await more; fake.slow = 0;
+      const o = JSON.parse(fake.S['runs/' + id]); if (!said || o.title !== 'Now' || !o.line) out.push([i, said, o.title, !!o.line]); await contourHost.drop(id);
+    } return out; });
+  ok('neither a title nor a route gets lost', !torn2.length, torn2); await p.evaluate(id => { location.hash = 'run-' + id; }, rid); await p.waitForTimeout(300);
   // a phone that is slow to answer must not forget what was deleted, nor leave parts of it behind
   await p.evaluate(async id => { for (const x of ['photos/p1', 'photos/p2', 'tracks/' + id + '-full']) fake.S[x] = '{}'; await contourHost.edit('runs/' + id, '{"ph":["p1","p2"],"cut":1}'); }, rid); await p.waitForTimeout(300);
   await p.evaluate(() => { fake.slow = 35; });
@@ -147,9 +160,15 @@ const phone = () => {
   const torn = await p.evaluate(() => { const S = fake.S, id = Object.keys(S).find(k => k.startsWith('tracks/')).slice(7), k = JSON.parse(S['tracks/' + id]); S['tracks/' + id + '-full'] = JSON.stringify({ ...k, o: {} }); S['tracks/' + id] = JSON.stringify({ ...k, t: k.t.slice(0, 50), h: k.h.slice(0, 50) }); S['config/trim'] = JSON.stringify({ id }); localStorage.disk = JSON.stringify(S); return { id, n: k.t.length }; });
   await p.reload(); await p.waitForTimeout(1500); s = await disk();
   ok('a half shortened run is whole again', s['tracks/' + torn.id].t.length === torn.n && !s['tracks/' + torn.id + '-full'] && !s['config/trim'], torn);
+  // and one where the phone was full: neither the run nor its old track could be saved
+  const ful = await p.evaluate(() => { const id = Object.keys(fake.S).filter(k => k.startsWith('runs/') && JSON.parse(fake.S[k]).kind === 'run').map(k => k.slice(5)).find(k => fake.S['tracks/' + k]); return { id, n: JSON.parse(fake.S['tracks/' + id]).t.length }; });
+  await p.evaluate(id => { location.hash = 'run-' + id; }, ful.id); await p.waitForTimeout(400); await p.evaluate(id => contourHost.tools(id), ful.id); await p.evaluate(() => document.querySelector('#d-cut').click()); await p.waitForTimeout(300);
+  await p.evaluate(() => { let n = 0; fake.full = x => x.startsWith('runs/') || /^tracks\/[^-]*$/.test(x) && n++ > 0; const e = document.querySelector('#tr-a'); e.value = 400; e.oninput({ target: e }); document.querySelector('#tr-s').click(); }); await p.waitForTimeout(700);
+  s = await disk(); const half = s['tracks/' + ful.id].t.length; await p.reload(); await p.waitForTimeout(1500); s = await disk();
+  ok('a full phone leaves nothing half shortened', half < ful.n && s['tracks/' + ful.id].t.length === ful.n && !s['tracks/' + ful.id + '-full'] && !s['config/trim'], { ful, half, now: s['tracks/' + ful.id].t.length });
   // deleted workouts can come back when the owner asks for it
   ok('what was deleted is remembered', Object.keys(s['config/gone'].ids).length > 0);
-  await p.evaluate(() => document.querySelector('#x-gone').click()); await p.waitForTimeout(2500); s = await disk();
+  await p.evaluate(() => contourHost.revive()); await p.waitForTimeout(2500); s = await disk();
   ok('and comes back when asked', await p.evaluate(() => fake.forgot) && Object.entries(s).some(([k, v]) => k.startsWith('runs/') && v.kind === 'run' && Math.abs(v.ts - +rid.slice(1)) < 300), s['config/gone']);
   ok('no page errors', !errs.length, errs);
   await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

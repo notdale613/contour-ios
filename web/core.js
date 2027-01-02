@@ -169,7 +169,7 @@ globalThis.Core = (() => {
     const night = () => { if (sum) { const o = days[wake] || (days[wake] = {}); o._s = (o._s || 0) + sum; } sum = 0; };
     for (const [a, b, d] of sleep) { if (end && a - end > 108e5) night(); const add = b - Math.max(a, end); if (add > 0) { sum += add; end = b; wake = d; } }
     night();
-    for (const d of Object.values(days)) { if (d._s) d.sleep = Math.round(d._s / 36e4) / 10; delete d._s; delete d._h; delete d._n; }
+    for (const d of Object.values(days)) { if (d._s) d.sleep = Math.round(d._s / 3600) / 1000; delete d._s; delete d._h; delete d._n; }
     for (const d in days) if (d < first) delete days[d];
     // Heart rate has to be in time order for the lookups below.
     let ok = true; for (let i = 1; i < n; i++) if (T[i] < T[i - 1]) { ok = false; break; }

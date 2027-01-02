@@ -319,6 +319,7 @@ struct ShoesView: View {
     @State private var renaming: Shoe?
     @State private var dropping: Shoe?
     @State private var unsaved = false
+    @State private var unclear = false
     @State private var nameless = false
     @State private var name = ""
     @State private var start = ""
@@ -357,7 +358,7 @@ struct ShoesView: View {
         .sheet(isPresented: $adding) {
             NavigationStack {
                 Form { TextField("Name of the pair", text: $name); Field(name: "Already worn", text: $start, hint: "0", unit: Units.short) }
-                    .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}.alert("Give the pair a name first.", isPresented: $nameless) {}
+                    .navigationTitle("Add Shoes").navigationBarTitleDisplayMode(.inline).alert(notSaved, isPresented: $unsaved) {}.alert("Give the pair a name first.", isPresented: $nameless) {}.alert("Write the distance already worn as a number, like 120.", isPresented: $unclear) {}
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if begun { leaving = true } else { adding = false } } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: add).disabled(busy) } }
                     .interactiveDismissDisabled(begun || busy).alert("Discard these shoes?", isPresented: $leaving) { Button("Discard", role: .destructive) { adding = false }; Button("Keep Editing", role: .cancel) {} }
             }
@@ -367,7 +368,8 @@ struct ShoesView: View {
     private var begun: Bool { !name.isEmpty || !start.isEmpty }
     private func add() {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { nameless = true; return }
-        let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": max(0, number(start) ?? 0) * Units.length]
+        let worn = number(start); guard start.trimmingCharacters(in: .whitespaces).isEmpty || (worn ?? -1) >= 0 else { unclear = true; return }
+        let id = "s\(Int(Date.now.timeIntervalSince1970 * 1000))", o: [String: Any] = ["id": id, "name": name.trimmingCharacters(in: .whitespaces), "since": Day.text(.now), "start": (worn ?? 0) * Units.length]
         busy = true
         Task { defer { busy = false }; if await log.rewrite("shoes", ["shoe": id], { $0 + [o] }) { adding = false } else { unsaved = true } }
     }
@@ -403,6 +405,7 @@ struct HelpView: View {
             Section("My workout is missing") { Text("Open the Health app and check that the workout is there. Then tap Check Apple Health Now in Settings. The phone has to be unlocked.") }
             Section("Nothing comes in at all") { Text("Open iPhone Settings, Health (on newer iPhones under Apps), Data Access & Devices, Contour, and turn everything on.") }
             Section("Two of the same workout") { Text("Open one of them, tap the dots, then Delete.") }
+            Section("I deleted a workout by mistake") { Text("In Settings, open Restore a Backup, then tap Bring Back Deleted Workouts.") }
             Section("Changing the muscles on a workout") { Text("Open a weight training and tap the body, then tap the muscles that worked.") }
             Section("Reading a graph") { Text("Hold the graph, or slide sideways over it, to see the numbers at that spot.") }
         }
@@ -414,6 +417,7 @@ struct HelpView: View {
 
 /// Everything in one file. Putting it back only adds what is missing.
 struct BackupView: View {
+    @State private var reviving = false
     @State private var file: URL?
     @State private var busy = false
     @State private var note = ""
@@ -433,6 +437,10 @@ struct BackupView: View {
                 } label: { Label("Restore From a File", systemImage: "arrow.counterclockwise") }.disabled(busy)
                 NavigationLink { WebPage(hash: "set", title: "Older Backup", part: "x-in") } label: { Label("Restore an Older Text Backup", systemImage: "doc.plaintext") }
             } footer: { Text("What is missing gets added, and what you wrote on this iPhone stays. Activities you had trimmed or deleted before the backup are trimmed or deleted again.") }
+            Section {
+                Button { reviving = true } label: { Label("Bring Back Deleted Workouts", systemImage: "arrow.uturn.backward") }.disabled(busy)
+                    .confirmationDialog("Every workout you deleted that is still in Apple Health comes back, without its photos and comments.", isPresented: $reviving, titleVisibility: .visible) { Button("Bring Them Back") { revive() } }
+            }
             if !note.isEmpty { Text(note) }
         }
         .navigationTitle("Backup").navigationBarTitleDisplayMode(.inline)
@@ -441,6 +449,10 @@ struct BackupView: View {
         // a backup made earlier may miss what came in since
         .onAppear { if !busy { file = nil } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in if case .success(let u) = r { restore(u) } else { note = "That file could not be opened. Try again." } }
+    }
+    private func revive() {
+        busy = true; note = ""
+        Task { note = await WebHost.shared.revive() ? "Done. They come in again from Apple Health in a moment." : "Could not save. Try again."; busy = false }
     }
     private func make() {
         busy = true; note = ""

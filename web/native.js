@@ -23,7 +23,7 @@
     const hv = {}; for (const [d, v] of q.hrv || []) (hv[d] ||= []).push(v); for (const d in hv) day(d).hrv = Math.round(hv[d].reduce((a, b) => a + b, 0) / hv[d].length);
     let end = 0, sum = 0, wake = ''; const S = {}, night = () => { if (sum) S[wake] = (S[wake] || 0) + sum; sum = 0; };
     for (const [a, b, d] of (q.sleep || []).slice().sort((a, b) => a[0] - b[0])) { if (end && a - end > 108e5) night(); const add = b - Math.max(a, end); if (add > 0) { sum += add; end = b; wake = d; } }
-    night(); for (const d in S) if (!q.from || d >= q.from) day(d).sleep = Math.round(S[d] / 36e4) / 10;
+    night(); for (const d in S) if (!q.from || d >= q.from) day(d).sleep = Math.round(S[d] / 3600) / 1000;
     return days;
   };
 
@@ -86,6 +86,7 @@
   let app = null, ready = false, state = 'Contour has not looked yet.', running = false, more = false, tally = null;
   const show = t => { state = t; call('status', { text: t }).catch(() => {}); const e = document.getElementById('hk-m'); if (e) e.textContent = t; };
   const sync = async loud => {
+    if (!app && loud) show('Looking in Apple Health…');
     if (running && loud) { more = true; show('Looking in Apple Health…'); } if (!app || running) return; running = true; tally = { neu: [], up: 0, bad: 0, open: false }; const b = document.getElementById('hk-go'); if (b) b.disabled = true;
     if (loud) show('Looking in Apple Health…');
     try {
@@ -98,7 +99,11 @@
     } catch (e) { show('Apple Health could not be read. Close Contour and open it again.'); }
     finally { app.redraw(); running = false; if (b) b.disabled = false; if (more) { more = false; setTimeout(sync, 1000); } }
   };
+  // what reads a document, changes it and writes it back goes one after the other, so no change is written over another
+  const turns = new Map();
+  const turn = (p, f) => { const t = (turns.get(p) || Promise.resolve()).catch(() => {}).then(f); turns.set(p, t); const end = () => { if (turns.get(p) === t) turns.delete(p); }; t.then(end, end); return t; };
   window.contourHost = {
+    turn,
     ready(a) { app = a; first.then(async () => { await app.mend().catch(() => {}); ready = true; sync(); }); },
     // called by the app for each workout, newest first. Answers true once it is saved.
     async add(text, i, n) {
@@ -112,10 +117,10 @@
     async days(text) { try { await app.days(toDays(JSON.parse(text))); return true; } catch (e) { return false; } },
     // the native screens change a document through here, so both sides stay the same
     async save(p, t) { await db.doc(p).set(JSON.parse(t)); return true; },
-    async edit(p, t) {
+    edit: (p, t) => turn(p, async () => {
       const s = await db.doc(p).get(); if (!s.exists) return false; const o = { ...s.data() }, c = JSON.parse(t); for (const k in c) if (c[k] === null) delete o[k]; else o[k] = c[k];
       await db.doc(p).set(o); return true;
-    },
+    }),
     async remove(p) { await db.doc(p).delete(); return true; },
     // the owner's comments go along when an activity continues under another name
     async talk(from, to) {
@@ -148,6 +153,7 @@
     },
     // reads every workout again, for those that were deleted before
     async again() { await call('again'); sync(true); },
+    async revive() { await db.doc('config/gone').set({ ids: {} }); await this.again(); return true; },
     async look() { await sync(true); return true; },
     // the app came back to the front
     wake() { if (running) more = true; else if (ready) sync(); }

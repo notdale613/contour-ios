@@ -73,12 +73,13 @@ final class HealthSync {
                 if i % 20 == 19 { remember() }
             }
             remember()
+            // (The name was "health.days" while sleep was kept in tenths of an hour: a new name reads the older nights once more, to the minute.)
             // All of it now and then, in between only the last weeks: older days hardly change.
-            let keep = UserDefaults.standard, last = keep.object(forKey: "health.days") as? Date ?? .distantPast, known = Set(keep.stringArray(forKey: "health.kinds") ?? [])
+            let keep = UserDefaults.standard, last = keep.object(forKey: "health.minutes") as? Date ?? .distantPast, known = Set(keep.stringArray(forKey: "health.kinds") ?? [])
             var whole = again || Date.now.timeIntervalSince(last) > 14 * 86400, read = try await Self.daily(store, back: whole ? 400 : 21)
             // a kind that was switched off before, like sleep, is read from the start
             if !whole, !Set(read.kinds).isSubset(of: known) { whole = true; read = try await Self.daily(store, back: 400) }
-            if await days(read.text), whole { keep.set(Date.now, forKey: "health.days"); keep.set(read.kinds, forKey: "health.kinds") }
+            if await days(read.text), whole { keep.set(Date.now, forKey: "health.minutes"); keep.set(read.kinds, forKey: "health.kinds") }
         } catch let e as HKError where e.code == .errorDatabaseInaccessible {
             remember(); report.locked = true
         } catch {

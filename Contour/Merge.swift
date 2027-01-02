@@ -85,6 +85,8 @@ enum Merge {
         if path.hasPrefix("runs/"), !same {
             // a corrected date, time or kind
             if empty(o["mv"]), !empty(b["mv"]) { for k in ["mv", "day", "time", "kk"] where !empty(b[k]) { o[k] = b[k] }; new = true }
+            // a distance or time the owner corrected
+            for (k, mark) in [("dist", "dk"), ("sec", "sk")] where empty(o[mark]) && !empty(b[mark]) && !empty(b[k]) { o[k] = b[k]; o[mark] = 1; new = true }
             if let was = b["kind"] as? String, was != o["kind"] as? String, empty(o["kk"]) { o["kind"] = was; o["kk"] = 1; new = true }
             // a trimmed activity: its numbers and its short line belong to the trimmed track
             if trimmed(o, b) { for k in ["cut", "beats"] + cutKeys { o[k] = empty(b[k]) ? nil : b[k] }; new = true }
@@ -115,7 +117,7 @@ enum PlanWords {
             let q = t.split(separator: ":").compactMap { Double($0) }; guard q.count == 2 else { return String(t) }
             let s: Double = (q[0] * 60 + q[1]) * (km ? 1 / f : f); let n = Int((s / 5).rounded() * 5); return String(format: "%d:%02d", n / 60, n % 60)
         }
-        func far(_ t: Substring) -> Double { max(0.5, ((Double(t) ?? 0) * (km ? f : 1 / f) * 2).rounded() / 2) }
+        func far(_ t: Substring) -> Double { ((Double(t) ?? 0) * (km ? f : 1 / f) * 10).rounded() / 10 }
         func said(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
         let paces = try? Regex(#"(\d+:\d\d)(?: to (\d+:\d\d))? a "# + (km ? "mile" : "km"), as: (Substring, Substring, Substring?).self)
         let lengths = try? Regex(km ? #"(\d+(?:\.\d+)?) miles?\b"# : #"(\d+(?:\.\d+)?) km\b"#, as: (Substring, Substring).self)

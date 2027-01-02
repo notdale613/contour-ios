@@ -71,6 +71,9 @@ final class WebHost: NSObject, ObservableObject {
 
     func lookNow() { health.thorough = true; view.evaluateJavaScript("window.contourHost && void contourHost.look()", completionHandler: nil) }
 
+    /// Deleted workouts that are still in Apple Health come in again.
+    func revive() async -> Bool { await engine("return await contourHost.revive()", [:], 20) }
+
     /// Changes a document through the page, so both sides stay the same.
     func save(_ path: String, _ text: String) async -> Bool {
         if await engine("return await contourHost.save(p, t)", ["p": path, "t": text]) { return true }
