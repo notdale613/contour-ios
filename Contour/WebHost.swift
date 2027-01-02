@@ -81,6 +81,9 @@ final class WebHost: NSObject, ObservableObject {
         load(); return true
     }
 
+    /// While a backup is put back, workouts from Apple Health wait. Without a word for a minute they go on by themselves.
+    func hold(_ on: Bool) async { _ = await engine("return await contourHost.hold(on)", ["on": on], 20) }
+
     /// Writes a document only when it is still what was read before.
     func swap(_ path: String, _ was: String, _ text: String) async -> Bool {
         if await engine("return await contourHost.swap(p, w, t)", ["p": path, "w": was, "t": text], 20) { return true }

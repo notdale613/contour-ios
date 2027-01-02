@@ -1381,7 +1381,14 @@ const reopen = (id, t) => { closeEd(); cur = null; vRun(id); say(t); };
 // While a run is being shortened or made whole its name is kept. When that stopped halfway, the next start makes the track fit the run again.
 const trimmed = () => db.doc('config/trim').delete().catch(() => {});
 const mend = async () => {
-  const s = await db.doc('config/trim').get(); if (!s.exists) return; const { id } = s.data(), r = await stored(id);
+  const s = await db.doc('config/trim').get(); if (!s.exists) return; const m = s.data(), { id } = m, r = await stored(id);
+  if (m.q) { // a corrected distance or time
+    if (r && (r.dist !== m.dist || r.sec !== m.sec)) for (const [p, e, o] of [['tracks/' + id, m.q], ['tracks/' + id + '-full', m.f, m.o]]) {
+      const g = e && await db.doc(p).get(); if (!g || !g.exists) continue; const k = g.data(), t = k.t.at(-1), d = k.d ? k.d.at(-1) : 0;
+      if (Math.abs(t - e[0]) > 1 || Math.abs(d - e[1]) > 2) await put(p, { ...C.fit({ dist: d, sec: t }, k, e[1] || d, e[0] || t).track, ...(o ? { o } : {}) });
+    }
+    tracks.delete(id); return trimmed();
+  }
   const f = r && await fullDoc(id);
   if (f) {
     const { o, ...k } = f, at = s => k.t.reduce((b, t, i) => Math.abs(t - s) < Math.abs(k.t[b] - s) ? i : b, 0);
@@ -1389,6 +1396,17 @@ const mend = async () => {
     if (!r.cut) await db.doc('tracks/' + id + '-full').delete();
   }
   await trimmed();
+};
+// Older versions changed a corrected distance without its track. That is put right once.
+const agree = async () => {
+  if ((await db.doc('config/agreed').get()).exists) return;
+  for (const { id } of runs.filter(r => r.tr && !r.line && !r.cut && r.dist > 0)) {
+    await hkFree(); const r = await stored(id), s = r && await db.doc('tracks/' + id).get(), k = s && s.exists && s.data(), L = k && k.d ? k.d.at(-1) : 0;
+    if (!(L > 0) || Math.abs(L - r.dist) < r.dist * .08) continue;
+    const q = C.fit(r, k, r.dist, r.sec), o = { ...r }; if (q.run.best) o.best = q.run.best; else delete o.best;
+    await put('tracks/' + id, q.track); tracks.delete(id); await saveRun(o, r);
+  }
+  await put('config/agreed', { v: 1 });
 };
 $('tr-s').onclick = async () => {
   let r = runs.find(x => x.id === cur); const b = $('tr-s'); if (!r || !tw || b.disabled) return; if (!db) { $('d-err').textContent = 'Saving is not available here.'; return; } b.disabled = true; $('d-err').textContent = '';
@@ -1590,8 +1608,8 @@ for (const i of ['heat', 'd-map']) { $(i).addEventListener('click', e => { const
 document.querySelectorAll('.why').forEach(p => { const h = p.previousElementSibling, d = document.createElement('div'), b = document.createElement('button'); d.className = 'ih'; b.className = 'nf'; b.setAttribute('aria-label', 'About ' + h.textContent); b.setAttribute('aria-expanded', 'false'); b.innerHTML = '<img src="img/g-info.webp" alt="" width="24" height="24">'; h.before(d); d.append(h, b); p.hidden = true; b.onclick = () => { p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }; });
 const span = t => { const p = t.trim().split(':').map(Number); return p.length < 2 || p.length > 3 || p.some((x, i) => !(x >= 0) || i && x >= 60) ? 0 : p.reduce((a, b) => a * 60 + b, 0); };
 // one check for typed-in and edited activities
-const wrong = r => !r.day ? 'Pick a date.' : Number.isNaN(r.dist) ? 'Write the distance as a number, like 3.1.' : Number.isNaN(r.sec) ? 'Write the time like 45:00 or 1:30:00.' : Number.isNaN(r.hr) ? 'Write the heart rate as a number, like 148.' : Number.isNaN(r.elev) ? 'Write the climb as a number, or leave it empty.' : r.day > today() ? 'That date is in the future. Planned workouts go under You, Workouts.' : !(r.sec > 0) ? 'Enter how long it took, like 45:00 or 1:30:00.' : r.sec > 4 * 86400 ? 'That time looks too long.' : r.kind !== 'strength' && r.kind !== 'other' && r.kind !== 'soccer' && !(r.dist > 0) ? 'Enter the distance.' : r.dist / r.sec > (r.kind === 'ride' ? 28 : 10.5) ? 'That pace is faster than possible. Check the distance and time.' : r.hr && (r.hr < 35 || r.hr > 230) ? 'Check the heart rate.' : r.elev < 0 || r.elev > 9000 ? 'Check the climb.' : '';
-const unfit = async (id, { q, f }) => { tracks.set(id, q); try { await put('tracks/' + id, q); if (f) await put('tracks/' + id + '-full', f); } catch (e) { } };
+const wrong = r => !r.day ? 'Pick a date.' : Number.isNaN(r.dist) ? 'Write the distance as a number, like 3.1.' : Number.isNaN(r.sec) ? 'Write the time like 45:00 or 1:30:00.' : Number.isNaN(r.hr) ? 'Write the heart rate as a number, like 148.' : Number.isNaN(r.elev) ? 'Write the climb as a number, or leave it empty.' : r.day > today() ? 'That date is in the future. Planned workouts go under You, More, Training Plan.' : !(r.sec > 0) ? 'Enter how long it took, like 45:00 or 1:30:00.' : r.sec > 4 * 86400 ? 'That time looks too long.' : r.kind !== 'strength' && r.kind !== 'other' && r.kind !== 'soccer' && !(r.dist > 0) ? 'Enter the distance.' : r.dist / r.sec > (r.kind === 'ride' ? 28 : 10.5) ? 'That pace is faster than possible. Check the distance and time.' : r.hr && (r.hr < 35 || r.hr > 230) ? 'Check the heart rate.' : r.elev < 0 || r.elev > 9000 ? 'Check the climb.' : '';
+const unfit = async (id, { q, f }) => { tracks.set(id, q); try { await put('tracks/' + id, q); if (f) await put('tracks/' + id + '-full', f); await trimmed(); } catch (e) { } };
 const saveEd = async () => {
   const r = runs.find(x => x.id === cur); if (!r) { closeEd(); say('This run was deleted on another page.'); location.hash = 'runs'; return false; }
   // the fields are compared with what the sheet opened with: a better copy can have come in since
@@ -1611,12 +1629,15 @@ const saveEd = async () => {
       const q = (await db.doc('tracks/' + r.id).get()).data(), f = r.cut && await fullDoc(r.id);
       if (q) {
         const n = C.fit(r, q, o.dist, o.sec); for (const x of ['best', 'hz', 'pp']) if (n.run[x]) o[x] = n.run[x]; else delete o[x]; was = { q, f };
+        // closed halfway: the next start puts the track back to how the activity is then
+        const end = k => [k.t.at(-1), k.d ? k.d.at(-1) : 0]; await put('config/trim', { id: r.id, dist: o.dist, sec: o.sec, q: end(q), ...(f ? { f: end(f), o: f.o } : {}) });
         if (f) { const { o: old, ...k } = f, fs = o.sec / r.sec, m = C.fit({ ...r, ...old }, k, Math.round(old.dist * (r.dist ? o.dist / r.dist : 1)) || 0, Math.round(old.sec * fs)), O = {}; if (o.dk) m.run.dk = 1; if (o.sk) m.run.sk = 1; for (const x of TF) if (m.run[x] != null) O[x] = m.run[x]; o.cut = { a: r.cut.a * fs, b: r.cut.b * fs, o: O }; await put('tracks/' + r.id + '-full', { ...m.track, o: O }); }
         await put('tracks/' + r.id, n.track); tracks.set(r.id, n.track);
       }
     } catch (e) { if (was) await unfit(r.id, was); cutFail(e); return false; }
   }
   if (!await saveRun(o)) { if (was) await unfit(r.id, was); return false; }
+  if (was) await trimmed();
   edWas = { ...runs.find(x => x.id === o.id) }; edAt = edNow(); return true;
 };
 $('d-save').onclick = async () => { const id = cur; if (await saveEd()) { closeEd(); say('Saved'); vRun(id); } };
@@ -2368,10 +2389,12 @@ $('gm-on').onclick = () => gmail(true);
 $('gm-off').onclick = async () => { if (gmOn) return gmSay('Still reading. Try again in a moment.'); const o = { ...cfg }; delete o.gm; try { await saveCfg(o); vMail(); gmSay('Off. Contour no longer reads your workout emails. Your workouts stay here.'); } catch (e) { gmSay('Could not turn it off. Try again.'); } };
 // the email takes a few seconds to arrive after Claude is opened, so look again a few times
 // ---------- Apple Health, inside the iPhone app ----------
-const hkFree = async () => { while (busy || reading || !loaded || !goneOk || !segsOk) await wait(100); };
+let held = 0; // while a backup is put back nothing else comes in
+const hkFree = async () => { while (Date.now() - held < 60000 || busy || reading || !loaded || !goneOk || !segsOk) await wait(100); };
 if (window.contourHost) contourHost.ready({
   say: t => say(t), added: q => added(q), redraw: () => redraw(), run: id => runs.find(r => r.id === id),
-  fresh: async id => { const q = await stored(id); if (q) { runs = runs.filter(r => r.id !== id).concat(q); order(); } }, mend: async () => { await hkFree(); await mend(); },
+  fresh: async id => { const q = await stored(id); if (q) { runs = runs.filter(r => r.id !== id).concat(q); order(); } }, mend: async () => { await hkFree(); await mend(); agree().catch(() => {}); },
+  still: () => { if (held) held = Date.now(); }, hold: async on => { held = on ? Date.now() : 0; while (on && (busy || reading)) await wait(50); },
   open: () => cur, drop: async id => { await drop(id); redraw(); },
   add: async a => { await hkFree(); busy = true; try { return await store(a); } finally { settle(); } },
   days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) await contourHost.turn('health/y' + y, async () => { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; if (db) { const s = await db.doc('health/y' + y).get(); if (s.exists) for (const d in s.data().days || {}) o[d] = { ...o[d], ...s.data().days[d] }; } let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } Object.assign(health, o); if (new1) await put('health/y' + y, { days: o }); }); }

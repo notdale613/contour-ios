@@ -56,7 +56,7 @@ struct ActivityView: View {
         .fullScreenCover(isPresented: $more, onDismiss: { Task { try? await Task.sleep(for: .seconds(0.8)); await log.renew(id); if run == nil { dismiss() } } }) { WebEditor(hash: "run-" + id).task { if let run { await log.claim(run) } } }
         .confirmationDialog("Delete this activity?", isPresented: $dropping, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { if await log.drop(id) { dismiss() } else { stays = true } } }
-        } message: { Text(id.hasPrefix("a") ? "Its photos and comments go too. It stays in Apple Health, and Contour only brings it back when you ask for it under Restore a Backup." : "Its photos and comments go too. It is only in Contour, so this cannot be undone.") }
+        } message: { Text(id.hasPrefix("a") ? "Its photos and comments go too. So do its name, notes and anything else you added. It stays in Apple Health, and Contour only brings it back when you ask for it under Restore a Backup." : "Its photos and comments go too. It is only in Contour, so this cannot be undone.") }
         .toolbar(.hidden, for: .tabBar)
         .onAppear { if let run { places.want(run); if flat == nil { flat = run.line.isEmpty } } }
         .alert("Could not save. Try again.", isPresented: $failed) {}

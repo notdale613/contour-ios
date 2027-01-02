@@ -377,7 +377,8 @@ globalThis.Core = (() => {
   }
   // The owner corrected the distance or the time: the track, the laps and the best times follow. Gives the new numbers and the new track.
   function fit(r, k, dist, sec) {
-    const fd = r.dist > 0 && dist > 0 ? dist / r.dist : 1, fs = r.sec > 0 && sec > 0 ? sec / r.sec : 1, f = { ...k }, o = { ...r, dist, sec };
+    // a track that clearly tells another distance than the activity is measured by its own
+    const L = k.d ? k.d.at(-1) : 0, has = L > 0 && Math.abs(L - r.dist) > r.dist * .05 ? L : r.dist, fd = has > 0 && dist > 0 ? dist / has : 1, fs = r.sec > 0 && sec > 0 ? sec / r.sec : 1, f = { ...k }, o = { ...r, dist, sec };
     if (fs !== 1) { f.t = k.t.map(t => Math.round(t * fs * 10) / 10); if (k.m) f.m = k.m.map(t => Math.round(t * fs * 10) / 10); }
     if (fd !== 1 && k.d) f.d = k.d.map(d => Math.round(d * fd));
     if (k.laps) f.laps = k.laps.map(l => ({ ...l, ...(l.at != null ? { at: l.at * fs, end: l.end * fs } : {}), ...(l.sec != null ? { sec: l.sec * fs } : {}), ...(l.dist != null ? { dist: Math.round(l.dist * fd) } : {}) }));

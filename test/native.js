@@ -189,6 +189,16 @@ const phone = () => {
   await p.evaluate(() => { let n = 0; fake.full = x => x.startsWith('runs/') || /^tracks\/[^-]*$/.test(x) && n++ > 0; const e = document.querySelector('#tr-a'); e.value = 400; e.oninput({ target: e }); document.querySelector('#tr-s').click(); }); await p.waitForTimeout(700);
   s = await disk(); const half = s['tracks/' + ful.id].t.length; await p.reload(); await p.waitForTimeout(1500); s = await disk();
   ok('a full phone leaves nothing half shortened', half < ful.n && s['tracks/' + ful.id].t.length === ful.n && !s['tracks/' + ful.id + '-full'] && !s['config/trim'], { ful, half, now: s['tracks/' + ful.id].t.length });
+  // closed while a corrected distance was being saved: the track fits the run again
+  const shut = await p.evaluate(id => { const S = fake.S, k = JSON.parse(S['tracks/' + id]), r = JSON.parse(S['runs/' + id]); S['config/trim'] = JSON.stringify({ id, dist: 9000, sec: r.sec, q: [k.t.at(-1), k.d.at(-1)] }); S['tracks/' + id] = JSON.stringify({ ...k, d: k.d.map(x => Math.round(x * 1.5)) }); localStorage.disk = JSON.stringify(S); return k.d.at(-1); }, ful.id);
+  await p.reload(); await p.waitForTimeout(1500); s = await disk();
+  ok('a half saved correction is undone', Math.abs(s['tracks/' + ful.id].d.at(-1) - shut) < 3 && !s['config/trim'], [shut, s['tracks/' + ful.id].d.at(-1)]);
+  // a distance corrected by an older version
+  const old = await p.evaluate(() => { const S = fake.S, k = Object.keys(S).find(k => k.startsWith('runs/') && JSON.parse(S[k]).kind === 'walk'), r = JSON.parse(S[k]); r.dist = 3000; S[k] = JSON.stringify(r); delete S['config/agreed']; localStorage.disk = JSON.stringify(S); return k.slice(5); });
+  await p.reload(); await p.waitForTimeout(2500); s = await disk();
+  ok('the track follows a distance corrected long ago', Math.abs(s['tracks/' + old].d.at(-1) - 3000) < 5 && s['runs/' + old].dist === 3000 && s['config/agreed'], s['tracks/' + old] && s['tracks/' + old].d.at(-1));
+  // while a backup is put back nothing else comes in
+  ok('workouts wait for a backup', await p.evaluate(async () => { await contourHost.hold(true); let in1 = false; const m = contourHost.add(JSON.stringify(fake.work('walk', 70, 20, { move: 1, v: 1.4 })), 1, 1).then(() => { in1 = true; }); await new Promise(r => setTimeout(r, 400)); const before = in1; await contourHost.hold(false); await m; return !before && in1; }));
   // deleted workouts can come back when the owner asks for it
   ok('what was deleted is remembered', Object.keys(s['config/gone'].ids).length > 0);
   await p.evaluate(() => contourHost.revive()); await p.waitForTimeout(2500); s = await disk();

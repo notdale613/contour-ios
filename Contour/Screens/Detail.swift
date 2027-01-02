@@ -213,6 +213,9 @@ struct HealthView: View {
 
 struct PlanView: View {
     @EnvironmentObject private var log: Log
+    @State private var asking = false
+    @State private var busy = false
+    @State private var failed = false
     var body: some View {
         let next = log.plan.filter { $0.day >= Day.text(.now) }
         List {
@@ -224,7 +227,14 @@ struct PlanView: View {
                     if !p.note.isEmpty { Text(Units.words(p.note)).font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
+            if next.contains(where: \.auto) {
+                Button("Remove This Plan", role: .destructive) { asking = true }.disabled(busy)
+                    .confirmationDialog("The coming workouts of this plan go. What you added yourself and what you have done stays.", isPresented: $asking, titleVisibility: .visible) {
+                        Button("Remove It", role: .destructive) { busy = true; Task { for p in next where p.auto { if !(await WebHost.shared.remove("plan/" + p.id)) { failed = true; break } }; busy = false } }
+                    }
+            }
         }
+        .alert("Could not remove all of it. Try again.", isPresented: $failed) {}
         .navigationTitle("Training Plan").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink("Change plan") { WebPage(hash: "workouts", title: "Training plan") } } }
     }

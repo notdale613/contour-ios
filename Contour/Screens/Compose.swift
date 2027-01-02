@@ -227,7 +227,7 @@ struct AddView: View {
         Task {
             let c = Calendar.current.dateComponents([.hour, .minute], from: at), day = Day.text(at)
             var o: [String: Any] = ["day": day, "time": String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0), "kind": kind, "title": title.trimmingCharacters(in: .whitespaces), "from": "Typed in", "sec": sec, "dist": Int(metres.rounded())]
-            if !notes.isEmpty { o["notes"] = String(notes.prefix(2000)) }
+            if !notes.isEmpty { o["notes"] = notes }
             if let bpm { o["hr"] = Int(bpm) }
             if far, let e = number(climb), e > 0 { o["elev"] = Units.metric ? e : (e * 0.3048 * 100).rounded() / 100 }
             if kind == "run", let s = log.settings.shoes.first(where: { $0.id == log.settings.shoe }), day >= s.since { o["shoe"] = s.id }

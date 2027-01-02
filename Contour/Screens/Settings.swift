@@ -349,7 +349,7 @@ struct ShoesView: View {
         .alert("Rename Shoes", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { s in
             TextField("Name of the pair", text: $name)
             Button("Cancel", role: .cancel) {}
-            Button("Save") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { rewrite { $0.map { $0["id"] as? String == s.id ? $0.merging(["name": n]) { $1 } : $0 } } } }
+            Button("Save") { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { rewrite { $0.map { $0["id"] as? String == s.id ? $0.merging(["name": n]) { $1 } : $0 } } } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .confirmationDialog("Delete these shoes?", isPresented: Binding(get: { dropping != nil }, set: { if !$0 { dropping = nil } }), titleVisibility: .visible, presenting: dropping) { s in
             Button("Delete", role: .destructive) { rewrite(s.id == log.settings.shoe ? ["shoe": ""] : [:]) { $0.filter { $0["id"] as? String != s.id } } }
@@ -439,7 +439,7 @@ struct BackupView: View {
             } footer: { Text("What is missing gets added, and what you wrote on this iPhone stays. Activities you had trimmed or deleted before the backup are trimmed or deleted again.") }
             Section {
                 Button { reviving = true } label: { Label("Bring Back Deleted Workouts", systemImage: "arrow.uturn.backward") }.disabled(busy)
-                    .confirmationDialog("Every workout you deleted that is still in Apple Health comes back, without its photos and comments.", isPresented: $reviving, titleVisibility: .visible) { Button("Bring Them Back") { revive() } }
+                    .confirmationDialog("Every workout you deleted that is still in Apple Health comes back the way Apple Health has it, without the name, notes, photos or anything else you added.", isPresented: $reviving, titleVisibility: .visible) { Button("Bring Them Back") { revive() } }
             }
             if !note.isEmpty { Text(note) }
         }
@@ -452,7 +452,7 @@ struct BackupView: View {
     }
     private func revive() {
         busy = true; note = ""
-        Task { note = await WebHost.shared.revive() ? "Done. They come in again from Apple Health in a moment." : "Could not save. Try again."; busy = false }
+        Task { note = await WebHost.shared.revive() ? "Done. What you deleted comes in again when Apple Health can be read." : "Could not save. Try again."; busy = false }
     }
     private func make() {
         busy = true; note = ""
@@ -467,6 +467,7 @@ struct BackupView: View {
             defer { busy = false }
             let open = u.startAccessingSecurityScopedResource(); defer { if open { u.stopAccessingSecurityScopedResource() } }
             guard let b = await Task.detached(priority: .userInitiated, operation: { (try? Data(contentsOf: u, options: .mappedIfSafe)).flatMap { BackupFile($0) } }).value else { note = "That file is not a Contour backup."; return }
+            await WebHost.shared.hold(true); defer { Task { await WebHost.shared.hold(false) } }
             // Tracks and photos go first, so an activity never points at something that is not there yet.
             let same = b.phone == DocStore.phone
             var n = 0, bad = 0, away = 0, short: Set<String> = []
