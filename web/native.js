@@ -116,7 +116,9 @@
     },
     async days(text) { try { await app.days(toDays(JSON.parse(text))); return true; } catch (e) { return false; } },
     // the native screens change a document through here, so both sides stay the same
-    async save(p, t) { await db.doc(p).set(JSON.parse(t)); return true; },
+    save: (p, t) => turn(p, async () => { await db.doc(p).set(JSON.parse(t)); return true; }),
+    // only when it is still what the app has read, else the app reads it again
+    swap: (p, was, t) => turn(p, async () => { if (await call('get', { path: p }) !== was) return false; await db.doc(p).set(JSON.parse(t)); return true; }),
     edit: (p, t) => turn(p, async () => {
       const s = await db.doc(p).get(); if (!s.exists) return false; const o = { ...s.data() }, c = JSON.parse(t); for (const k in c) if (c[k] === null) delete o[k]; else o[k] = c[k];
       await db.doc(p).set(o); return true;

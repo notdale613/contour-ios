@@ -471,18 +471,23 @@ struct BackupView: View {
             let same = b.phone == DocStore.phone
             var n = 0, bad = 0, away = 0, short: Set<String> = []
             for p in b.names where !same && p.hasPrefix("runs/") {
-                guard let t = b[p], t.contains("\"cut\"") else { continue }
-                if let have = try? await DocStore.shared.get(p), Merge.trimmed(have, t) { short.insert("tracks/" + p.dropFirst(5)) }
+                guard let t = b[p], t.contains("\"cut\"") || t.contains("\"dk\"") || t.contains("\"sk\"") else { continue }
+                if let have = try? await DocStore.shared.get(p), Merge.trimmed(have, t) || Merge.corrected(have, t) { short.insert("tracks/" + p.dropFirst(5)) }
             }
             for p in b.names.filter({ !$0.hasPrefix("runs/") }) + b.names.filter({ $0.hasPrefix("runs/") }) {
                 if p == DocStore.extra { n += DocStore.choose(b[p] ?? ""); continue }
-                guard let t = b[p], let have = try? await DocStore.shared.get(p) else { bad += 1; continue }
-                if !have.isEmpty, !short.contains(p) {
-                    guard let more = Merge.fill(p, have, t, same: same) else { continue }
-                    if await WebHost.shared.save(p, more) { n += 1 } else { bad += 1 }
-                    continue
+                guard let t = b[p] else { bad += 1; continue }
+                // a workout can come in at the same moment: then it is read and filled in again
+                var left = 4, done = false
+                while !done, left > 0, let have = try? await DocStore.shared.get(p) {
+                    left -= 1
+                    if !have.isEmpty, !short.contains(p) {
+                        guard let more = Merge.fill(p, have, t, same: same) else { done = true; break }
+                        done = await WebHost.shared.swap(p, have, more)
+                    } else { done = await WebHost.shared.swap(p, have, t) }
+                    if done { n += 1 }
                 }
-                if await WebHost.shared.save(p, t) { n += 1 } else { bad += 1 }
+                if !done { bad += 1 }
             }
             // what was deleted before the backup stays deleted, also when Apple Health brought it back in the meantime
             if !same, let gone = b["config/gone"] {
@@ -536,10 +541,10 @@ struct ClaudeView: View {
         } footer: { Text("New workouts are sent by themselves, also while Contour is closed. That can take a while when the iPhone is locked or offline. Opening Contour sends everything at once.") }
         Section {
             Button(copied ? "Copied" : "Copy my Claude link", systemImage: copied ? "checkmark" : "doc.on.doc.fill") {
-                if let l = live.claudeLink { UIPasteboard.general.setItems([["public.utf8-plain-text": l]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)]); copied = true }
+                if let l = live.claudeLink { UIPasteboard.general.setItems([["public.utf8-plain-text": l]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)]); copied = true; Task { try? await Task.sleep(for: .seconds(600)); copied = false } }
             }
             if let l = live.claudeLink { ShareLink(item: l) { Label("Send it to my computer", systemImage: "square.and.arrow.up") } }
-        } header: { Text("Step 3") } footer: { Text("In Claude, add a custom connector and paste this link. Keep it private: anyone who has it can read your training.") }
+        } header: { Text("Step 3") } footer: { Text("In Claude, add a custom connector and paste this link. A copied link stays for 10 minutes, and only on this iPhone. Keep it private: anyone who has it can read your training.") }
         Section {
             Button("Replace the Claude link") { replacing = true }
                 .confirmationDialog("The old link stops working at once.", isPresented: $replacing, titleVisibility: .visible) { Button("Replace it") { act { try await live.newClaudeLink(); copied = false } } }

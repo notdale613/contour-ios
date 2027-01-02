@@ -133,6 +133,29 @@ const phone = () => {
   await p.evaluate(() => { document.querySelector('#d-dist').value = '2'; document.querySelector('#d-dur').value = '20:00'; document.querySelector('#d-save').click(); }); await p.waitForTimeout(700);
   await p.evaluate(() => contourHost.look()); await p.waitForTimeout(1200); s = await disk(); const fixed = s['runs/' + mill];
   ok('a corrected distance and time stay', fixed.sec === 1200 && Math.abs(fixed.dist - 3219) < 2 && s['tracks/' + mill], fixed);
+  ok('and its track, splits and best times follow', Math.abs(s['tracks/' + mill].d.at(-1) - 3219) < 15 && Math.abs(s['tracks/' + mill].t.at(-1) - 1200) < 8 && fixed.best['1 mile'] > 590 && fixed.best['1 mile'] < 610 && fixed.best['2 mile'] < 1215, { best: fixed.best, d: s['tracks/' + mill].d.at(-1), t: s['tracks/' + mill].t.at(-1) });
+  await p.evaluate(id => { location.hash = 'run-' + id; }, mill); await p.evaluate(id => contourHost.tools(id), mill); await p.waitForTimeout(200);
+  await p.evaluate(() => { document.querySelector('#d-dist').value = '4'; document.querySelector('#d-save').click(); }); await p.waitForTimeout(700); s = await disk();
+  ok('a longer distance gets its own best times', s['runs/' + mill].best['5 km'] > 0 || s['runs/' + mill].best['5K'] > 0, s['runs/' + mill].best);
+  // what was typed in the tools is saved before the activity is shortened, and when it is made whole
+  await p.evaluate(id => { location.hash = 'run-' + id; }, rid); await p.waitForTimeout(300); await p.evaluate(id => contourHost.tools(id), rid); await p.evaluate(() => document.querySelector('#d-cut').click()); await p.waitForTimeout(300);
+  await p.evaluate(() => { document.querySelector('#d-notes').value = 'Windy'; const e = document.querySelector('#tr-a'); e.value = 400; e.oninput({ target: e }); document.querySelector('#tr-s').click(); }); await p.waitForTimeout(900); s = await disk();
+  ok('notes typed before shortening stay', s['runs/' + rid].cut && s['runs/' + rid].notes === 'Windy', s['runs/' + rid]);
+  await p.evaluate(id => contourHost.tools(id), rid); await p.evaluate(() => { document.querySelector('#d-notes').value = 'Very windy'; document.querySelector('#d-full').click(); }); await p.waitForTimeout(900); s = await disk();
+  ok('and before it is made whole', !s['runs/' + rid].cut && s['runs/' + rid].notes === 'Very windy' && s['runs/' + rid].sec === both.sec, s['runs/' + rid]);
+  // a longer copy comes in while the sheet is open: saving only a note keeps the new numbers
+  const sid = await p.evaluate(async () => { const w = fake.work('walk', 50, 20, { move: 1, v: 1.4 }), h = structuredClone(w); h.info.t1 = h.info.t0 + 6e5; h.info.sec = 600; h.info.dist = 840; for (const k of ['hr', 'dist', 'steps', 'pow']) h[k] = h[k].filter(x => x[0] < h.info.t1); fake.long = w; await contourHost.add(JSON.stringify(h), 1, 1); return 'a' + Math.round(w.info.t0 / 1000); });
+  await p.waitForTimeout(200); await p.evaluate(id => { location.hash = 'run-' + id; }, sid); await p.evaluate(id => contourHost.tools(id), sid); await p.waitForTimeout(200);
+  await p.evaluate(() => contourHost.add(JSON.stringify(fake.long), 1, 1)); await p.evaluate(() => { document.querySelector('#d-notes').value = 'Only a note'; document.querySelector('#d-save').click(); }); await p.waitForTimeout(700); s = await disk();
+  ok('an open sheet does not bring old numbers back', s['runs/' + sid].sec === 1200 && !s['runs/' + sid].sk && !s['runs/' + sid].dk && s['runs/' + sid].notes === 'Only a note', s['runs/' + sid]);
+  // deleted while a better copy of it is being written
+  const came = await p.evaluate(async id => { const w = fake.long; for (let n = 0; n < 1200; n++) w.route.push([w.info.t0 + n * 1000, 51.5 + n * 1.4 / 111195, -0.12, 20]); fake.slow = 60; const m = contourHost.add(JSON.stringify(w), 1, 1); await new Promise(r => setTimeout(r, 30)); const d = await contourHost.drop(id); await m; await new Promise(r => setTimeout(r, 300)); fake.slow = 0; return [d, !!fake.S['runs/' + id], !!fake.S['tracks/' + id]]; }, sid);
+  ok('deleted while it is being filed: it stays deleted', came[0] && !came[1] && !came[2], came);
+  // an activity typed in during an import can be opened at once
+  ok('a new activity opens during an import', await p.evaluate(async () => { fake.slow = 200; const m = contourHost.add(JSON.stringify(fake.work('walk', 45, 20, { move: 1, v: 1.4 })), 1, 1); await new Promise(r => setTimeout(r, 100)); await contourHost.save('runs/m77', '{"day":"2026-12-01","kind":"walk","title":"Typed","sec":600,"dist":800,"from":"Typed in"}'); location.hash = 'run-m77'; const r = await contourHost.tools('m77'); await m; fake.slow = 0; return r; }));
+  await p.evaluate(async () => { document.querySelector('#d-x').click(); await contourHost.drop('m77'); const w = fake.work('walk', 45, 20).info.t0 / 1000; for (const k of Object.keys(fake.S)) if (k.startsWith('runs/a') && Math.abs(+k.slice(6) - w) < 600) await contourHost.drop(k.slice(5)); }); await p.waitForTimeout(300);
+  // putting a backup back only writes over what it has read
+  ok('a backup never writes over something newer', await p.evaluate(async () => { const was = fake.S['config/main'] || ''; const a = await contourHost.swap('config/main', was + ' ', '{}'), b = await contourHost.swap('posts/z', '', '{"day":"2026-12-01"}'); await contourHost.remove('posts/z'); return !a && b; }));
   // a title written at any moment while a better copy comes in: both stay
   const torn2 = await p.evaluate(async () => {
     const out = []; for (let i = 0; i < 14; i++) {

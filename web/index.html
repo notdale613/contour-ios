@@ -1096,6 +1096,8 @@ function medalPins(r, k, mp) {
 async function vRun(id) {
   paintAv();
   const r = runs.find(x => x.id === id);
+  // typed in a moment ago, while workouts are coming in: it is stored, but the list has to wait
+  if (!r && loaded) { const q = await stored(id); if (q && q.day && q.kind) { if (!runs.some(x => x.id === id)) { runs = runs.concat(q); order(); } return location.hash === '#run-' + id ? vRun(id) : undefined; } }
   if (!r) { if (loaded) location.hash = 'runs'; return; }
   const fresh = cur !== id; cur = id; vMark();
   $('d-t').textContent = name(r); $('d-k').textContent = cap(KN[r.kind] || 'activity'); { const p = place(r); $('d-when').innerHTML = kindPic(r) + `<span>${esc(when(r))}${p ? ` · <span id="d-pl">${esc(p)}</span>` : ''}</span>`; } $('d-tg').innerHTML = TAG[r.tag] ? `<i class="tg">${TAG[r.tag]}</i>` : ''; $('d-tg').hidden = !TAG[r.tag]; $('d-nt').textContent = r.notes || ''; $('d-nt').hidden = !r.notes; document.querySelector('#v-run .me').textContent = me();
@@ -1347,7 +1349,7 @@ $('d-pf').onchange = async e => {
   }
   say(unread ? unread === 1 ? 'One picture could not be read. Try another one.' : `${unread} pictures could not be read.` : F.length > room ? `Added ${n}. A run can hold six photos.` : n === 1 ? 'Photo added.' : n + ' photos added.');
 };
-const TF = ['sec', 'dist', 'hr', 'max', 'elev', 'best', 'line', 'laps', 'cad', 'pow', 'powm', 'hz', 'pp', 'cal', 'time'], whole = r => r.cut ? { ...r, ...r.cut.o } : r;
+const TF = ['sec', 'dist', 'hr', 'max', 'elev', 'best', 'line', 'laps', 'cad', 'pow', 'powm', 'hz', 'pp', 'cal', 'time', 'dk', 'sk'], whole = r => r.cut ? { ...r, ...r.cut.o } : r;
 let tw = null;
 function fillX(r) { const k = tracks.get(r.id); $('d-tr').hidden = true; $('d-cut').setAttribute('aria-expanded', 'false'); $('d-cut').hidden = !(r.tr && k && k.t.length > 20 && k.t.at(-1) > 120); $('d-full').hidden = !r.cut; $('d-out').hidden = $('d-rt').hidden = !(k && k.la); $('d-x2').hidden = false; }
 const fullDoc = async id => { if (!db) return null; const s = await db.doc('tracks/' + id + '-full').get(); return s.exists ? s.data() : null; };
@@ -1360,10 +1362,11 @@ function trShow() {
   $('tr-n').innerHTML = q ? [q.dist ? dist(q.dist) + ' ' + un() : '', clock(q.sec), q.dist ? rate(tw.r.kind, q.sec, q.dist) : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') : '<span>Leave at least a minute</span>'; $('tr-s').disabled = !q || !i && j === T.length - 1;
   const X = t => (t / end * 300).toFixed(1), c = $('tr-p').querySelectorAll('rect'); if (c.length) { c[0].setAttribute('width', Math.max(0, X(T[i]))); c[1].setAttribute('x', X(T[j])); c[1].setAttribute('width', Math.max(0, 300 - X(T[j])).toFixed(1)); }
 }
+const wind = async r => { const f = await fullDoc(r.id); tw = f ? { ...tw, k: f, r: { ...r, ...f.o } } : { ...tw, k: tracks.get(r.id), r: whole(r) }; tw.from = r; delete tw.r.cut; return f; };
 $('d-cut').onclick = async () => {
   const r = runs.find(x => x.id === cur), p = $('d-tr'); if (!r) return; if (!p.hidden) { p.hidden = true; $('d-cut').setAttribute('aria-expanded', 'false'); return; }
-  let f = null; try { f = await fullDoc(r.id); } catch (e) { $('d-err').textContent = 'Could not load the full activity. Try again.'; return; } if (cur !== r.id) return;
-  tw = f ? { k: f, r: { ...r, ...f.o } } : { k: tracks.get(r.id), r: whole(r) }; tw.from = r; delete tw.r.cut; const k = tw.k, end = k.t.at(-1), inv = s => Math.round(Math.sqrt(Math.max(0, Math.min(1, s / (end - 60)))) * 1000);
+  try { await wind(r); } catch (e) { $('d-err').textContent = 'Could not load the full activity. Try again.'; return; } if (cur !== r.id) return;
+  const k = tw.k, end = k.t.at(-1), inv = s => Math.round(Math.sqrt(Math.max(0, Math.min(1, s / (end - 60)))) * 1000);
   $('tr-a').value = r.cut ? inv(r.cut.a) : 0; $('tr-b').value = r.cut ? inv(end - r.cut.b) : 0;
   const N = 100, V = Array.from({ length: N }, () => [0, 0]); for (let i = 1; i < k.t.length; i++) { const b = V[Math.min(N - 1, Math.floor(k.t[i] / end * N))]; if (k.d) { b[0] += k.d[i] - k.d[i - 1]; b[1] += k.t[i] - k.t[i - 1]; } else if (k.h[i]) { b[0] += k.h[i]; b[1]++; } }
   const v = V.map((b, i) => b[1] ? b[0] / b[1] : null).map((x, i, A) => x ?? A[i - 1] ?? 0), m = [...v].sort((a, b) => a - b)[Math.floor(N * .97)] || 1, lo = k.d ? 0 : Math.min(...v) * .9;
@@ -1388,8 +1391,9 @@ const mend = async () => {
   await trimmed();
 };
 $('tr-s').onclick = async () => {
-  const r = runs.find(x => x.id === cur), b = $('tr-s'); if (!r || !tw || b.disabled) return; if (!db) { $('d-err').textContent = 'Saving is not available here.'; return; } b.disabled = true; $('d-err').textContent = '';
+  let r = runs.find(x => x.id === cur); const b = $('tr-s'); if (!r || !tw || b.disabled) return; if (!db) { $('d-err').textContent = 'Saving is not available here.'; return; } b.disabled = true; $('d-err').textContent = '';
   try {
+    if (edNow() !== edAt) { if (!await saveEd()) { b.disabled = false; return; } r = runs.find(x => x.id === cur); await wind(r); }
     const cutWas = tracks.get(r.id), { i, j, k, r: base } = tw, { run, track } = C.trim(base, k, i, j), o = {}; for (const f of TF) if (base[f] != null) o[f] = base[f];
     if (base.time) { const d = new Date(base.day + 'T' + base.time); d.setSeconds(k.t[i]); run.time = C.localTime(d); } run.cut = { a: k.t[i], b: k.t[j], o }; run.beats = track.h.some(Boolean) ? 1 : 0;
     // the full run is safe before anything shorter is written
@@ -1399,8 +1403,9 @@ $('tr-s').onclick = async () => {
   } catch (e) { cutFail(e); } b.disabled = false;
 };
 $('d-full').onclick = async () => {
-  const r = runs.find(x => x.id === cur), b = $('d-full'); if (!r || !r.cut || b.disabled) return; b.disabled = true;
+  let r = runs.find(x => x.id === cur); const b = $('d-full'); if (!r || !r.cut || b.disabled) return; b.disabled = true;
   try {
+    if (edNow() !== edAt) { if (!await saveEd()) { b.disabled = false; return; } r = runs.find(x => x.id === cur); }
     const f = await fullDoc(r.id); if (!f) throw Error('gone'); const { o, ...k } = f, n = { ...r }, cutWas = tracks.get(r.id); for (const x of TF) if (o[x] != null) n[x] = o[x]; else delete n[x]; delete n.cut; n.beats = k.h.some(Boolean) ? 1 : 0;
     await put('config/trim', { id: r.id }); await put('tracks/' + r.id, k); tracks.set(r.id, k); if (await saveRun(n, r)) { await trimmed(); await db.doc('tracks/' + r.id + '-full').delete(); await reSeg(n, k); reopen(r.id, 'The full activity is back'); }
     else if (cutWas) { tracks.set(r.id, cutWas); try { await put('tracks/' + r.id, cutWas); await trimmed(); } catch (e) { } }
@@ -1414,7 +1419,8 @@ const zipOne = (fn, t) => {
   const m = [[20, 2], [0x800, 2], [0, 2], [tm, 2], [dt, 2], [c, 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]], a = H([[0x04034b50, 4], ...m]), z = H([[0x02014b50, 4], [20, 2], ...m, [0, 2], [0, 2], [0, 2], [0, 4], [0, 4]]), at = a.length + n.length + d.length;
   return new Blob([a, n, d, z, n, H([[0x06054b50, 4], [0, 2], [0, 2], [1, 2], [1, 2], [z.length + n.length, 4], [at, 4], [0, 2]])], { type: 'application/zip' });
 };
-$('d-out').onclick = () => {
+$('d-out').onclick = async () => {
+  if (!await kept()) return;
   const r = runs.find(x => x.id === cur), k = tracks.get(cur); if (!r || !k || !k.la) return; const t = C.gpx({ ...r, title: name(r) }, k), fn = `${r.day} ${name(r)}`.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) + '.gpx'; closeEd(1); fileOut(t, fn, 'This run as a file that other running apps can open');
 };
 function fileOut(t, fn, why) {
@@ -1459,11 +1465,12 @@ async function sharePic(r) {
     if (matchMedia('(pointer:coarse)').matches) return hint(); const l = document.createElement('a'); l.href = u; l.download = fn; document.body.append(l); l.click(); l.remove();
   };
 }
-$('d-pic').onclick = () => { const r = runs.find(x => x.id === cur); closeEd(1); if (r) sharePic(r); };
+$('d-pic').onclick = async () => { if (!await kept()) return; const r = runs.find(x => x.id === cur); closeEd(1); if (r) sharePic(r); };
 // ---------- saved routes ----------
 let routes = [];
 const rtRuns = q => runs.filter(r => (!q.kind || r.kind === q.kind) && r.dist && r.sec && C.sameRoute(r, q)), rtFail = e => say(e.code === 'quota_exceeded' ? 'Your log is full. Delete some old activities first.' : 'Could not save. Check your connection and try again.');
-$('d-rt').onclick = () => {
+$('d-rt').onclick = async () => {
+  if (!await kept()) return;
   const r = runs.find(x => x.id === cur), k = tracks.get(cur); if (!r || !k || !k.la) return; const was = routes.find(q => (!q.kind || q.kind === r.kind) && C.sameRoute(r, q)); closeEd(1); if (was) return say(`This route is already saved as ${was.name}.`);
   ask1('Name this route', name(r), async n => {
     const q = mkRoute(n, r.kind, k.la.map((v, i) => k.e ? [v, k.lo[i], k.e[i]] : [v, k.lo[i]]), r.dist, r.elev || 0, r.day); q.line = r.line; if (!k.e) await addHeights(q); if (await keepRoute(q)) { vMark(); say('Saved. Find it under Maps, Your routes.'); }
@@ -1546,7 +1553,9 @@ const root = document.documentElement, slide = (e, on) => { if (!calm.matches &&
 function closeEd(now) { const e = $('d-ed'); if (e.hidden) return; document.activeElement?.blur?.(); const end = () => { e.hidden = true; e.style.transform = ''; $('d-bk').hidden = true; }; $('d-more').setAttribute('aria-expanded', 'false'); root.classList.remove('lock'); const a = !now && slide(e, 0); if (a) { $('d-bk').hidden = true; a.onfinish = end; } else end(); }
 $('d-more').onclick = () => { const r = runs.find(x => x.id === cur), e = $('d-ed'); if (!r) return; if (!e.hidden) return leaveEd(); fillEd(r); edAt = edNow(); e.hidden = $('d-bk').hidden = false; e.querySelector('.shb').scrollTop = 0; root.classList.add('lock'); $('d-more').setAttribute('aria-expanded', 'true'); slide(e, 1); $('d-x').focus({ preventScroll: true }); };
 // closing with something typed and not saved asks first
-const edNow = () => [...$('d-ed').querySelectorAll('input:not([type=file]),select,textarea')].map(e => e.value).join('\u0001'); let edAt = '';
+const edNow = () => [...$('d-ed').querySelectorAll('input:not([type=file]):not([type=range]),select,textarea')].map(e => e.value).join('\u0001'); let edAt = '';
+// before another tool closes the sheet, what was typed in it is saved
+const kept = async () => edNow() === edAt || await saveEd();
 const leaveEd = () => { if (edNow() === edAt || !runs.some(x => x.id === cur)) return closeEd(); act('Save your changes?', [['Save', () => { root.classList.add('lock'); $('d-save').click(); }], ['Don’t save', () => closeEd(), 1]], 'Keep editing'); };
 $('d-x').onclick = $('d-bk').onclick = leaveEd;
 { const g = $('d-gr'), e = $('d-ed'); let y0 = null; g.onpointerdown = v => { y0 = v.clientY; g.setPointerCapture(v.pointerId); }; g.onpointermove = v => { if (y0 != null) e.style.transform = `translateY(${Math.max(0, v.clientY - y0)}px)`; }; g.onpointerup = g.onpointercancel = v => { if (y0 == null) return; const d = v.clientY - y0; y0 = null; if (d > 90 && edNow() === edAt) closeEd(); else { e.style.transform = ''; if (d > 90) leaveEd(); } }; }
@@ -1582,24 +1591,40 @@ document.querySelectorAll('.why').forEach(p => { const h = p.previousElementSibl
 const span = t => { const p = t.trim().split(':').map(Number); return p.length < 2 || p.length > 3 || p.some((x, i) => !(x >= 0) || i && x >= 60) ? 0 : p.reduce((a, b) => a * 60 + b, 0); };
 // one check for typed-in and edited activities
 const wrong = r => !r.day ? 'Pick a date.' : Number.isNaN(r.dist) ? 'Write the distance as a number, like 3.1.' : Number.isNaN(r.sec) ? 'Write the time like 45:00 or 1:30:00.' : Number.isNaN(r.hr) ? 'Write the heart rate as a number, like 148.' : Number.isNaN(r.elev) ? 'Write the climb as a number, or leave it empty.' : r.day > today() ? 'That date is in the future. Planned workouts go under You, Workouts.' : !(r.sec > 0) ? 'Enter how long it took, like 45:00 or 1:30:00.' : r.sec > 4 * 86400 ? 'That time looks too long.' : r.kind !== 'strength' && r.kind !== 'other' && r.kind !== 'soccer' && !(r.dist > 0) ? 'Enter the distance.' : r.dist / r.sec > (r.kind === 'ride' ? 28 : 10.5) ? 'That pace is faster than possible. Check the distance and time.' : r.hr && (r.hr < 35 || r.hr > 230) ? 'Check the heart rate.' : r.elev < 0 || r.elev > 9000 ? 'Check the climb.' : '';
-$('d-save').onclick = async () => {
-  const r = runs.find(x => x.id === cur); if (!r) { closeEd(); say('This run was deleted on another page.'); location.hash = 'runs'; return; }
-  const o = { ...r, title: $('d-name').value.trim(), notes: $('d-notes').value.trim(), shoe: $('d-shoe').value, rpe: +$('d-rpe').value || 0, tag: $('d-tag').value, day: $('d-day').value, time: $('d-time').value, kind: $('d-kind').value };
-  if (!r.line) { if ($('d-dist').value !== (r.dist ? dist(r.dist) : '')) o.dist = Math.round(num('d-dist') * U()); if ($('d-dur').value !== clock(r.sec)) o.sec = span($('d-dur').value) || ($('d-dur').value.trim() ? NaN : 0); }
-  let hot = ''; if (!$('d-tw').hidden) { const t = $('d-temp').value.trim().replace(/[−–]/, '-').replace(',', '.').replace(/ ?°? ?[CF]?$/i, ''), v = inC() ? +t : (+t - 32) / 1.8; if (!t) { delete o.temp; delete o.tt; } else if (r.temp == null || +t !== parseInt(tempT(r.temp))) { if (v > -60 && v < 60) { o.temp = Math.round(v * 10) / 10; o.tt = 1; } else hot = `Write the temperature as a number, like ${inC() ? 18 : 65}, or leave it empty.`; } }
-  const bad = (r.line ? (o.day && o.day <= today() ? '' : 'Pick a date that is not in the future.') : wrong(o)) || hot; $('d-err').textContent = bad; if (bad) return;
+const unfit = async (id, { q, f }) => { tracks.set(id, q); try { await put('tracks/' + id, q); if (f) await put('tracks/' + id + '-full', f); } catch (e) { } };
+const saveEd = async () => {
+  const r = runs.find(x => x.id === cur); if (!r) { closeEd(); say('This run was deleted on another page.'); location.hash = 'runs'; return false; }
+  // the fields are compared with what the sheet opened with: a better copy can have come in since
+  const w = edWas || r, o = { ...r, title: $('d-name').value.trim(), notes: $('d-notes').value.trim(), shoe: $('d-shoe').value, rpe: +$('d-rpe').value || 0, tag: $('d-tag').value, day: $('d-day').value, time: $('d-time').value, kind: $('d-kind').value };
+  if (!r.line) { if ($('d-dist').value !== (w.dist ? dist(w.dist) : '')) o.dist = Math.round(num('d-dist') * U()); if ($('d-dur').value !== clock(w.sec)) o.sec = span($('d-dur').value) || ($('d-dur').value.trim() ? NaN : 0); }
+  let hot = ''; if (!$('d-tw').hidden) { const t = $('d-temp').value.trim().replace(/[−–]/, '-').replace(',', '.').replace(/ ?°? ?[CF]?$/i, ''), v = inC() ? +t : (+t - 32) / 1.8; if (t === (w.temp == null ? '' : String(parseInt(tempT(w.temp))))) { } else if (!t) { delete o.temp; delete o.tt; } else { if (v > -60 && v < 60) { o.temp = Math.round(v * 10) / 10; o.tt = 1; } else hot = `Write the temperature as a number, like ${inC() ? 18 : 65}, or leave it empty.`; } }
+  const bad = (r.line ? (o.day && o.day <= today() ? '' : 'Pick a date that is not in the future.') : wrong(o)) || hot; $('d-err').textContent = bad; if (bad) return false;
   if (edWas) for (const k of ['title', 'notes', 'shoe', 'rpe', 'day', 'time', 'kind']) if (String(o[k] || '') === String(edWas[k] || '')) { if (r[k] === undefined) delete o[k]; else o[k] = r[k]; }
   // the recorded start stays, so the same file is still recognised; a saved file gets the edited time
   const at = q => +new Date(q.day + 'T' + (q.time || '12:00')); if (r.ts && r.time && o.time && at(o) !== at(r)) o.mv = (r.mv || 0) + (at(o) - at(r)) / 1000;
   // what the owner corrected stays when the watch sends the rest of the activity later
   if (o.kind !== r.kind) o.kk = 1; if (o.shoe) delete o.ns; else if (r.shoe) o.ns = 1;
-  if (r.ts) { if (o.dist !== r.dist) o.dk = 1; if (o.sec !== r.sec) o.sk = 1; }
-  if (await saveRun(o)) { closeEd(); say('Saved'); vRun(o.id); }
+  let was = null;
+  if (r.ts && (o.dist !== r.dist || o.sec !== r.sec)) {
+    if (o.dist !== r.dist) o.dk = 1; if (o.sec !== r.sec) o.sk = 1;
+    if (r.tr) try {
+      const q = (await db.doc('tracks/' + r.id).get()).data(), f = r.cut && await fullDoc(r.id);
+      if (q) {
+        const n = C.fit(r, q, o.dist, o.sec); for (const x of ['best', 'hz', 'pp']) if (n.run[x]) o[x] = n.run[x]; else delete o[x]; was = { q, f };
+        if (f) { const { o: old, ...k } = f, fs = o.sec / r.sec, m = C.fit({ ...r, ...old }, k, Math.round(old.dist * (r.dist ? o.dist / r.dist : 1)) || 0, Math.round(old.sec * fs)), O = {}; if (o.dk) m.run.dk = 1; if (o.sk) m.run.sk = 1; for (const x of TF) if (m.run[x] != null) O[x] = m.run[x]; o.cut = { a: r.cut.a * fs, b: r.cut.b * fs, o: O }; await put('tracks/' + r.id + '-full', { ...m.track, o: O }); }
+        await put('tracks/' + r.id, n.track); tracks.set(r.id, n.track);
+      }
+    } catch (e) { if (was) await unfit(r.id, was); cutFail(e); return false; }
+  }
+  if (!await saveRun(o)) { if (was) await unfit(r.id, was); return false; }
+  edWas = { ...runs.find(x => x.id === o.id) }; edAt = edNow(); return true;
 };
+$('d-save').onclick = async () => { const id = cur; if (await saveEd()) { closeEd(); say('Saved'); vRun(id); } };
 // What was deleted is written down first, so it can not come back from Apple Health, and everything about it is read before the list forgets it.
-const drop = async id => {
+const drop = id => turn(id, () => drop1(id));
+const drop1 = async id => {
   const r = runs.find(x => x.id === id) || {}, was = gone;
-  if (id[0] === 'a') { const x = whole(r); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day } : 1 }; try { await put('config/gone', { ids: gone }); } catch (e) { gone = was; throw e; } }
+  if (id[0] === 'a') { const x = whole(r); gone = { ...gone, [id]: x.day ? { ts: x.ts || +id.slice(1), sec: x.sec, dist: x.dist, kind: x.kind, day: x.day, ...(r.dk || r.sk ? { dk: 1 } : {}) } : 1 }; try { await put('config/gone', { ids: gone }); } catch (e) { gone = was; throw e; } }
   if (db) {
     try { await db.doc('runs/' + id).delete(); } catch (e) { if (id[0] === 'a') { const { [id]: _, ...rest } = gone; gone = rest; await put('config/gone', { ids: rest }).catch(() => {}); } throw e; }
     // the activity is gone now; a leftover that can not be removed only takes some room
@@ -2242,14 +2267,16 @@ async function saveRun2(r, last, from) {
 }
 // ---------- saving imported activities ----------
 // Saves one imported activity. Says 'new', 'up' (made better), 'skip' (already here) or 'dead' (deleted before), and which run it ended up as.
+// with a corrected distance or time the numbers no longer tell that it is the same workout: then the start does
+const fixedOne = (x, n) => !!(x.dk || x.sk) && Math.abs(x.ts - n.ts) < 90 && isMove(x) === isMove(n);
 async function store(a, inbox) {
-  const n = a.run, dead = Object.values(gone).some(x => x.ts && (C.same(x, n) || isMove(x) && isMove(n) && C.overlap(x, n) * Math.min(x.sec, n.sec) >= n.sec * .5)); if (gone[a.id] || dead && !runs.some(r => r.id === a.id)) return ['dead', a.id];
-  const one = r => r.id === a.id || C.same(whole(r), n), rough = r => (inbox || r.src === 'inbox' || r.src === 'timer') && isMove(r) && isMove(n) && C.overlap(whole(r), n) >= .5;
+  const n = a.run, dead = Object.values(gone).some(x => x.ts && (C.same(x, n) || fixedOne(x, n) || isMove(x) && isMove(n) && C.overlap(x, n) * Math.min(x.sec, n.sec) >= n.sec * .5)); if (gone[a.id] || dead && !runs.some(r => r.id === a.id)) return ['dead', a.id];
+  const one = r => r.id === a.id || C.same(whole(r), n) || fixedOne(r, n), rough = r => (inbox || r.src === 'inbox' || r.src === 'timer') && isMove(r) && isMove(n) && C.overlap(whole(r), n) >= .5;
   const now = stored;
   let old = runs.find(r => r.id === a.id) || runs.find(r => r.ts && one(r)) || runs.find(rough) || runs.find(one); { const q = await now(old ? old.id : a.id); if (q) { runs = old ? runs.map(r => r.id === old.id ? q : r) : runs.concat(q); old = q; } }
   const beats = !!(a.track && a.track.h.some(Boolean));
   // calories and weather can arrive with a later import of a run that is otherwise complete
-  const more = old ? ['cal', 'temp', 'hum'].filter(k => n[k] != null && (old[k] == null || k === 'temp' && old.tt) && !(old.cut && k === 'cal')) : [], top = async () => { if (!more.length) return ['skip', old.id]; await turn(old.id, async () => { const x = { ...await now(old.id) || old }; for (const k of more) { x[k] = n[k]; if (k === 'temp') delete x.tt; } if (db) await put('runs/' + x.id, strip(x)); runs = runs.map(r => r.id === old.id ? x : r); }); return ['up', old.id]; };
+  const more = old ? ['cal', 'temp', 'hum'].filter(k => n[k] != null && (old[k] == null || k === 'temp' && old.tt) && !(old.cut && k === 'cal')) : [], top = async () => { if (!more.length) return ['skip', old.id]; await turn(old.id, async () => { const is = await now(old.id); if (!is && db && window.contourHost) return; const x = { ...is || old }; for (const k of more) { x[k] = n[k]; if (k === 'temp') delete x.tt; } if (db) await put('runs/' + x.id, strip(x)); runs = runs.map(r => r.id === old.id ? x : r); }); return ['up', old.id]; };
   if (old && old.cut) return top();          // shortened by hand: leave it that way
   if (old) {
     const typed = !old.tr && (!old.ts || old.src === 'timer'), better = inbox ? typed || old.src === 'inbox' && (n.dist > old.dist * 1.03 || !!n.hr && !old.hr && n.dist > old.dist * .95) : !a.track ? false : old.line && !n.line ? false : !old.dk && !old.sk && n.dist > old.dist * 1.1 && n.sec > old.sec * 1.1 || !old.tr || !old.line && !!n.line || old.src === 'inbox' || beats && old.beats === 0 || !!n.laps && !old.laps || !!n.cad && !old.cad || !!n.pow && !old.pow;
@@ -2260,7 +2287,11 @@ async function store(a, inbox) {
   wear(r); if (a.track) { r.tr = 1; r.beats = beats ? 1 : 0; tracks.set(a.id, a.track); await put('tracks/' + a.id, a.track); }
   return turn(old ? old.id : r.id, async () => {
   // what the owner changed while the track was being written
+  // deleted while its track was being written: then it stays deleted
+  if (window.contourHost && db && (gone[a.id] || old && !await now(old.id))) { await db.doc('tracks/' + a.id).delete().catch(() => {}); tracks.delete(a.id); runs = runs.filter(x => x.id !== a.id); return ['dead', a.id]; }
   if (old) { const q = await now(old.id); if (q) for (const k of ['title', 'notes', 'shoe', 'rpe', 'fav', 'keep', 'tag', 'ph', 'mus', 'kind', 'kk', 'ns', 'day', 'time', 'mv', 'dk', 'sk', ...(q.dk ? ['dist'] : []), ...(q.sk ? ['sec'] : [])]) if (JSON.stringify(q[k]) !== JSON.stringify(old[k])) { if (q[k] == null) delete r[k]; else r[k] = q[k]; } }
+  // what the owner corrected also counts for the newer track
+  if ((r.dk || r.sk) && a.track && (r.dist !== n.dist || r.sec !== n.sec)) { const q = C.fit(n, a.track, r.dk ? r.dist : n.dist, r.sk ? r.sec : n.sec); for (const x of ['best', 'hz', 'pp']) if (q.run[x]) r[x] = q.run[x]; else delete r[x]; tracks.set(a.id, q.track); await put('tracks/' + a.id, q.track); }
   // a file can cover several pieces the phone had split up
   const drop = runs.filter(x => x.id !== r.id && (old && x.id === old.id || !inbox && x.src === 'inbox' && rough(x)));
   { const ph = [...new Set([...(r.ph || []), ...drop.flatMap(x => x.ph || [])])]; if (ph.length) r.ph = ph.slice(0, 6); if (db) for (const p of ph.slice(6)) await db.doc('photos/' + p).delete(); }
@@ -2340,10 +2371,10 @@ $('gm-off').onclick = async () => { if (gmOn) return gmSay('Still reading. Try a
 const hkFree = async () => { while (busy || reading || !loaded || !goneOk || !segsOk) await wait(100); };
 if (window.contourHost) contourHost.ready({
   say: t => say(t), added: q => added(q), redraw: () => redraw(), run: id => runs.find(r => r.id === id),
-  fresh: async id => { const q = await stored(id); if (q) runs = runs.map(r => r.id === id ? q : r); }, mend: async () => { await hkFree(); await mend(); },
+  fresh: async id => { const q = await stored(id); if (q) { runs = runs.filter(r => r.id !== id).concat(q); order(); } }, mend: async () => { await hkFree(); await mend(); },
   open: () => cur, drop: async id => { await drop(id); redraw(); },
   add: async a => { await hkFree(); busy = true; try { return await store(a); } finally { settle(); } },
-  days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; if (db) { const s = await db.doc('health/y' + y).get(); if (s.exists) for (const d in s.data().days || {}) o[d] = { ...o[d], ...s.data().days[d] }; } let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } Object.assign(health, o); if (new1) await put('health/y' + y, { days: o }); } }
+  days: async D => { await hkFree(); const ys = {}; for (const d in D) (ys[d.slice(0, 4)] ||= {})[d] = D[d]; for (const y in ys) await contourHost.turn('health/y' + y, async () => { const o = {}; for (const d in health) if (d.slice(0, 4) === y) o[d] = { ...health[d] }; if (db) { const s = await db.doc('health/y' + y).get(); if (s.exists) for (const d in s.data().days || {}) o[d] = { ...o[d], ...s.data().days[d] }; } let new1 = 0; for (const d in ys[y]) { const n = { ...o[d], ...ys[y][d] }; if (JSON.stringify(n) !== JSON.stringify(o[d])) new1 = 1; o[d] = n; } Object.assign(health, o); if (new1) await put('health/y' + y, { days: o }); }); }
 });
 const gmSoon = () => { if (window.contourHost) return; if (document.hidden) return; gmT.forEach(clearTimeout); gmT = [1500, 15000, 35000, 70000, 120000].map(t => setTimeout(gmail, t)); };
 gmSoon(); document.addEventListener('visibilitychange', gmSoon); window.addEventListener('pageshow', gmSoon);

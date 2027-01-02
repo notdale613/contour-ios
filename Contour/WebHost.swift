@@ -81,6 +81,15 @@ final class WebHost: NSObject, ObservableObject {
         load(); return true
     }
 
+    /// Writes a document only when it is still what was read before.
+    func swap(_ path: String, _ was: String, _ text: String) async -> Bool {
+        if await engine("return await contourHost.swap(p, w, t)", ["p": path, "w": was, "t": text], 20) { return true }
+        // the page did not answer: written here, if nothing has changed
+        guard let now = try? await docs.get(path), now == was else { return false }
+        do { try await docs.set(path, text) } catch { return false }
+        load(); return true
+    }
+
     /// Changes only these fields, on what is stored at that very moment (NSNull removes one).
     func edit(_ path: String, _ change: [String: Any]) async -> Bool {
         guard let d = try? JSONSerialization.data(withJSONObject: change) else { return false }

@@ -375,6 +375,16 @@ globalThis.Core = (() => {
     }
     return out;
   }
+  // The owner corrected the distance or the time: the track, the laps and the best times follow. Gives the new numbers and the new track.
+  function fit(r, k, dist, sec) {
+    const fd = r.dist > 0 && dist > 0 ? dist / r.dist : 1, fs = r.sec > 0 && sec > 0 ? sec / r.sec : 1, f = { ...k }, o = { ...r, dist, sec };
+    if (fs !== 1) { f.t = k.t.map(t => Math.round(t * fs * 10) / 10); if (k.m) f.m = k.m.map(t => Math.round(t * fs * 10) / 10); }
+    if (fd !== 1 && k.d) f.d = k.d.map(d => Math.round(d * fd));
+    if (k.laps) f.laps = k.laps.map(l => ({ ...l, ...(l.at != null ? { at: l.at * fs, end: l.end * fs } : {}), ...(l.sec != null ? { sec: l.sec * fs } : {}), ...(l.dist != null ? { dist: Math.round(l.dist * fd) } : {}) }));
+    delete o.best; if (f.d && f.d.at(-1) > 0) { const b = efforts(f.t.map((t, i) => ({ t: t * 1000, D: f.d[i] }))); if (Object.keys(b).length) o.best = b; }
+    if (fs !== 1) { const q = hist(f), p = f.w && powBest(f.t, f.w); delete o.hz; delete o.pp; if (q) o.hz = q; if (p) o.pp = p; }
+    return { run: o, track: f };
+  }
   // Cuts a stored run to the samples from a to b. Gives the new numbers and the shorter track; the caller keeps the original.
   function trim(r, k, a, b) {
     const f = {}, n = k.t.length, J = Array.from({ length: b - a + 1 }, (_, i) => a + i), t0 = k.t[a];
@@ -953,5 +963,5 @@ globalThis.Core = (() => {
     }
     return out.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.n - a.n).map(({ n, ...x }) => x);
   }
-  return { health, challenges, trophies, calEst, RACE, raceOf, aim, goalSec, routePts, lineLen, gain, evenly, hist, histZones, powBest, powZones, PB, WZ, gpxRoute, trim, gpx, sameRoute, segTimes, intervals, threshold, PZ, paceZones, linePts, MI, BEST, read, build, efforts, splits, adjusted, zones, zoneOf, load, riegel, same, overlap, plan, outlook, paste, backup, restore, localDay, localTime, gpxPoints, tcxPoints };
+  return { health, challenges, trophies, calEst, RACE, raceOf, aim, goalSec, routePts, lineLen, gain, evenly, hist, histZones, powBest, powZones, PB, WZ, gpxRoute, trim, fit, gpx, sameRoute, segTimes, intervals, threshold, PZ, paceZones, linePts, MI, BEST, read, build, efforts, splits, adjusted, zones, zoneOf, load, riegel, same, overlap, plan, outlook, paste, backup, restore, localDay, localTime, gpxPoints, tcxPoints };
 })();

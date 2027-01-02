@@ -51,6 +51,12 @@ enum Merge {
         func read(_ t: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] ?? [:] }
         return !have.isEmpty && trimmed(read(have), read(old))
     }
+    /// The owner had corrected the distance or the time, and here it is not.
+    private static func corrected(_ have: [String: Any], _ old: [String: Any]) -> Bool { ["dk", "sk"].contains { have[$0] == nil && old[$0] != nil } && have["cut"] == nil && old["cut"] == nil }
+    static func corrected(_ have: String, _ old: String) -> Bool {
+        func read(_ t: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] ?? [:] }
+        return !have.isEmpty && corrected(read(have), read(old))
+    }
     /// Apple Health may have brought the workouts back before the backup does. This puts what the owner had added
     /// to them back, without changing anything written since. Nil when nothing is missing.
     /// A backup made by this same installation is older than what is here, so it corrects nothing.
@@ -86,7 +92,7 @@ enum Merge {
             // a corrected date, time or kind
             if empty(o["mv"]), !empty(b["mv"]) { for k in ["mv", "day", "time", "kk"] where !empty(b[k]) { o[k] = b[k] }; new = true }
             // a distance or time the owner corrected
-            for (k, mark) in [("dist", "dk"), ("sec", "sk")] where empty(o[mark]) && !empty(b[mark]) && !empty(b[k]) { o[k] = b[k]; o[mark] = 1; new = true }
+            if corrected(o, b) { for k in ["dist", "sec", "best", "hz", "pp", "dk", "sk"] { o[k] = empty(b[k]) ? nil : b[k] }; new = true }
             if let was = b["kind"] as? String, was != o["kind"] as? String, empty(o["kk"]) { o["kind"] = was; o["kk"] = 1; new = true }
             // a trimmed activity: its numbers and its short line belong to the trimmed track
             if trimmed(o, b) { for k in ["cut", "beats"] + cutKeys { o[k] = empty(b[k]) ? nil : b[k] }; new = true }
